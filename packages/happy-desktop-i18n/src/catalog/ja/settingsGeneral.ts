@@ -640,6 +640,7 @@ export default translation<"ja", typeof en>()({
         endpoint: "エンドポイント",
         token: "トークン",
         vendorApiKey: "{vendor} API キー",
+        keyPaste: "API キーを貼り付けてください",
         bedrockRegionHint:
             "サーバーのすべての Bedrock キーがこのリージョンにルーティングされます。空欄の場合は現在のリージョンを保持します。",
         setupTokenHint:

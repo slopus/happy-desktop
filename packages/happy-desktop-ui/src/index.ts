@@ -969,12 +969,14 @@ export {
     type CloudOnboardingDiscoveredItem,
     type CloudOnboardingDiscoveredState,
     cloudOnboardingProviderName,
+    type CloudAccountProvider,
     type CloudOnboardingProvider,
     type CloudOnboardingProviderAccount,
     type CloudOnboardingProviderRow,
 } from "./CloudOnboardingProviderRows";
 export {
     CloudOnboardingProviderDialog,
+    type CloudAccountDialogProvider,
     type CloudOnboardingProviderDialogProps,
     type CloudOnboardingProviderDialogProvider,
     type CloudOnboardingProviderWay,

@@ -7,12 +7,14 @@ import { Button } from "../../Button";
 import {
     CloudOnboardingProviderSaveLine,
     useCloudOnboardingProviderForm,
+    type CloudAccountDialogProvider,
     type CloudOnboardingProviderDialogProps,
 } from "../../CloudOnboardingProviderDialog";
 import {
     CloudOnboardingProviderMark,
     CloudOnboardingProviderRows,
     cloudOnboardingProviderName,
+    type CloudAccountProvider,
     type CloudOnboardingProviderRow,
 } from "../../CloudOnboardingProviderRows";
 import { Modal } from "../../Modal";
@@ -20,10 +22,10 @@ import { ModalOverlay } from "../../ModalOverlay";
 import { PluginMark } from "../plugins/pluginPresentation";
 
 export interface HappyAgentAccountAddDialogProps {
-    /** The providers, as onboarding's AI step lists them; each opens its form. */
-    readonly rows: readonly CloudOnboardingProviderRow[];
+    /** The providers, as onboarding's AI step lists them, and Google Gemini; each opens its form. */
+    readonly rows: readonly CloudOnboardingProviderRow<CloudAccountProvider>[];
     /** The chosen provider's form, once a row opened it. */
-    readonly provider?: CloudOnboardingProviderDialogProps;
+    readonly provider?: CloudOnboardingProviderDialogProps<CloudAccountDialogProvider>;
     /** Back from a provider: the list again, also where a link opened the provider directly. */
     onRowsShow(): void;
     onClose(): void;

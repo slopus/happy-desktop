@@ -640,7 +640,6 @@ export default translation<"de", typeof en>()({
         openAiKey: "OpenAI-API-Schlüssel",
         anthropicKey: "Anthropic-API-Schlüssel",
         xaiKey: "xAI-API-Schlüssel",
-        geminiKey: "Gemini-API-Schlüssel",
         bedrockKey: "Bedrock-API-Schlüssel",
         chatGptPlan: "ChatGPT-Abo",
         claudePlan: "Claude-Abo",
@@ -700,7 +699,6 @@ export default translation<"de", typeof en>()({
         addKeys: "Schlüssel hinzufügen",
         keyHint: "Happy prüft den Schlüssel bei {vendor}, bevor er gespeichert wird.",
         noKey: "Noch kein Schlüssel?",
-        keyPaste: "Füge den API-Schlüssel ein",
         createKey:
             "Erstelle einen auf der API-Schlüssel-Seite von {vendor} und füge ihn dann oben ein.",
         addKey: "Schlüssel hinzufügen",
@@ -715,7 +713,6 @@ export default translation<"de", typeof en>()({
         chatGptOffer: "ChatGPT-Abo oder OpenAI-API-Schlüssel",
         claudeOffer: "Claude-Abo oder Anthropic-API-Schlüssel",
         xaiOffer: "xAI-API-Schlüssel für Grok",
-        geminiOffer: "Gemini-API-Schlüssel",
         bedrockOffer: "AWS-Zugangsdaten",
         custom: "Eigener Endpunkt",
         customOffer: "OpenAI-kompatibler Server",

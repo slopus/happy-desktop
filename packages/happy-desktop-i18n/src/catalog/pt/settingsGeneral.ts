@@ -653,6 +653,7 @@ export default translation<"pt", typeof en>()({
         endpoint: "Endpoint",
         token: "Token",
         vendorApiKey: "Chave de API do {vendor}",
+        keyPaste: "Cole a chave de API",
         bedrockRegionHint:
             "Todas as chaves do Bedrock do servidor são direcionadas a esta região. Deixe vazio para manter a atual.",
         setupTokenHint: "Execute claude setup-token no seu computador e cole o que ele exibir.",

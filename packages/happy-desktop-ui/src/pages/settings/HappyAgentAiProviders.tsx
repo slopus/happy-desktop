@@ -3,7 +3,10 @@ import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
-import type { CloudOnboardingProviderDialogProps } from "../../CloudOnboardingProviderDialog";
+import type {
+    CloudAccountDialogProvider,
+    CloudOnboardingProviderDialogProps,
+} from "../../CloudOnboardingProviderDialog";
 import { EmptyState } from "../../EmptyState";
 import { Spinner } from "../../Spinner";
 import {
@@ -67,7 +70,7 @@ export interface HappyAgentAiProvidersProps {
         readonly rows: (to?: "team" | "private") => HappyAgentAccountAddDialogProps["rows"];
     };
     /** The chosen provider's form, as onboarding's, while it is open. */
-    readonly provider?: CloudOnboardingProviderDialogProps;
+    readonly provider?: CloudOnboardingProviderDialogProps<CloudAccountDialogProvider>;
     readonly plugin?: HappyAgentPluginProviderDialogProps | undefined;
     /** Fixtures pin the add card open; in the app it starts shut. */
     readonly defaultConnectOpen?: boolean;

@@ -668,6 +668,7 @@ export default translation<"fr", typeof en>()({
         endpoint: "Point de terminaison",
         token: "Jeton",
         vendorApiKey: "Clé d’API {vendor}",
+        keyPaste: "Collez la clé d’API",
         bedrockRegionHint:
             "Toutes les clés Bedrock du serveur sont routées vers cette région. Laissez vide pour conserver la région actuelle.",
         setupTokenHint:

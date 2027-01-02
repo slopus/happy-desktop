@@ -670,6 +670,7 @@ export default translation<"ca", typeof en>()({
         endpoint: "Punt d'accés",
         token: "Token",
         vendorApiKey: "Clau d'API de {vendor}",
+        keyPaste: "Enganxa la clau d'API",
         bedrockRegionHint:
             "Totes les claus de Bedrock del servidor apunten a aquesta regió. Deixa-ho buit per conservar l'actual.",
         setupTokenHint: "Executa claude setup-token a l'ordinador i enganxa el que mostri.",

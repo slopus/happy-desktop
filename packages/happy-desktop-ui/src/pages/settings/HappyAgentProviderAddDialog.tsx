@@ -202,7 +202,7 @@ function keyPlaceholders(): Record<HappyAgentProviderKeyVendor, string> {
         anthropic: "sk-ant-…",
         grok: "xai-…",
         // Google documents no shape for its keys, so none is hinted.
-        gemini: t().onboarding.providerDialog.keyPaste,
+        gemini: t().settingsGeneral.providerAdd.keyPaste,
         bedrock: "ABSK…",
     };
 }

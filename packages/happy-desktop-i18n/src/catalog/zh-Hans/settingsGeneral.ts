@@ -597,6 +597,7 @@ export default translation<"zh-Hans", typeof en>()({
         endpoint: "端点",
         token: "令牌",
         vendorApiKey: "{vendor} API 密钥",
+        keyPaste: "粘贴 API 密钥",
         bedrockRegionHint: "所有服务器 Bedrock 密钥都路由到此区域。留空则保留当前区域。",
         setupTokenHint: "在你的电脑上运行 claude setup-token，然后粘贴其输出内容。",
         setupTokenLabel: "设置令牌",

@@ -10,13 +10,10 @@ import { Spinner } from "./Spinner";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /** The providers Happy Cloud onboarding's AI step offers, in the order it lists them: plans first. */
-export type CloudOnboardingProvider =
-    | "chatgpt"
-    | "claude"
-    | "xai"
-    | "gemini"
-    | "bedrock"
-    | "custom";
+export type CloudOnboardingProvider = "chatgpt" | "claude" | "xai" | "bedrock" | "custom";
+
+/** The providers Settings' "Add account" lists: onboarding's, and Google Gemini, which only it offers. */
+export type CloudAccountProvider = CloudOnboardingProvider | "gemini";
 
 /** One connection, or a verified Happy Agent item the person can choose to import. */
 export interface CloudOnboardingProviderAccount {
@@ -31,8 +28,10 @@ export interface CloudOnboardingProviderAccount {
 }
 
 /** One provider's row. */
-export type CloudOnboardingProviderRow = (
-    | { readonly id: CloudOnboardingProvider }
+export type CloudOnboardingProviderRow<
+    Provider extends CloudAccountProvider = CloudOnboardingProvider,
+> = (
+    | { readonly id: Provider }
     | {
           readonly id: "plugin";
           readonly providerId: string;
@@ -54,27 +53,30 @@ export type CloudOnboardingProviderRow = (
 };
 
 function rows(): Readonly<
-    Record<CloudOnboardingProvider, { readonly name: string; readonly offer: string }>
+    Record<CloudAccountProvider, { readonly name: string; readonly offer: string }>
 > {
     const words = t().onboarding.providerRows;
     return {
         chatgpt: { name: "ChatGPT", offer: words.chatGptOffer },
         claude: { name: "Claude", offer: words.claudeOffer },
         xai: { name: "xAI", offer: words.xaiOffer },
-        gemini: { name: "Google Gemini", offer: words.geminiOffer },
+        gemini: {
+            name: "Google Gemini",
+            offer: t().settingsGeneral.providerAdd.vendorApiKey({ vendor: "Gemini" }),
+        },
         bedrock: { name: "Amazon Bedrock", offer: words.bedrockOffer },
         custom: { name: words.custom, offer: words.customOffer },
     };
 }
 
 /** The provider's name, as its row and its dialog say it. */
-export function cloudOnboardingProviderName(provider: CloudOnboardingProvider): string {
+export function cloudOnboardingProviderName(provider: CloudAccountProvider): string {
     return rows()[provider].name;
 }
 
 /** A provider's mark: the vendor's own where there is one, a glyph otherwise. */
 export function CloudOnboardingProviderMark(props: {
-    readonly provider: CloudOnboardingProvider | "plugin";
+    readonly provider: CloudAccountProvider | "plugin";
     readonly size: number;
 }) {
     switch (props.provider) {
@@ -139,7 +141,7 @@ function Account(props: {
 /** C-371 — The provider button and its accounts are siblings, so removing an account
  * can never open sign-in. Settings uses the compact provider picker inside a card. */
 export function CloudOnboardingProviderRows(props: {
-    readonly rows: readonly CloudOnboardingProviderRow[];
+    readonly rows: readonly CloudOnboardingProviderRow<CloudAccountProvider>[];
     readonly layout?: "cards" | "list";
     onConfirm?: (id: string) => void;
     /** Opens why a finding couldn't be imported. */

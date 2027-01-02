@@ -635,6 +635,7 @@ export default source({
         endpoint: "Endpoint",
         token: "Token",
         vendorApiKey: "{vendor} API key",
+        keyPaste: "Paste the API key",
         bedrockRegionHint:
             "Every server Bedrock key routes to this region. Leave it empty to keep the current one.",
         setupTokenHint: "Run claude setup-token on your computer and paste what it prints.",
