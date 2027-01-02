@@ -1,5 +1,5 @@
 import { agentArchived, agentArchivedAt } from "./agentArchived.js";
-import { agentMember, agentTreeFind } from "./agentSubtasks.js";
+import { agentApart, agentMember, agentTreeFind } from "./agentSubtasks.js";
 import { commandStatusFinal, type CommandStatuses } from "./commandStatuses.js";
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
 import { happyAgentFormRefRead } from "../happyAgent/happyAgentFormRequest.js";
@@ -1676,14 +1676,13 @@ const groupSessionCache = new WeakMap<
 const subtaskActivityCache = new WeakMap<Agent, HappyAgentSubtaskActivity>();
 
 /**
- * What the interactive children of one agent are doing. Each agent of a project works and is
- * stopped by itself, so a thread or main agent there is never said of the one above it, as the
- * server's own counts leave it out; the project's row asks every agent of its tree
- * (`happyAgentTeamProjectActivity`). Only a project's threads have a type.
+ * What the interactive children of one agent are doing. A project's threads and main agents are
+ * left out (`agentApart`), as the server's own counts do; the project's row asks every agent of
+ * its tree (`happyAgentTeamProjectActivity`).
  */
 function subtaskActivityOf(agent: Agent): HappyAgentSubtaskActivity | undefined {
     const children = (agent.subtasks ?? []).filter(
-        (child) => !agentArchived(child) && !agentMember(child) && child.threadType == null,
+        (child) => !agentArchived(child) && !agentApart(child),
     );
     if (children.length === 0) return undefined;
     const cached = subtaskActivityCache.get(agent);
@@ -1734,7 +1733,7 @@ function subagentsRunningOf(agent: Agent, activity: AgentActivityResponse | unde
     if (agent.subagents.running > 0) return true;
     if ((subtaskActivityOf(agent)?.activity ?? "idle") !== "idle") return true;
     return (activity?.subagents ?? []).some(
-        (child) => !agentArchived(child) && agentWorkRunning(child),
+        (child) => !agentArchived(child) && !agentApart(child) && agentWorkRunning(child),
     );
 }
 
@@ -1903,7 +1902,8 @@ function projectSubagents(
     parent: Agent,
     activity: AgentActivityResponse | undefined,
 ): SessionState["subagents"] {
-    return (activity?.subagents ?? []).map((agent) => {
+    const helpers = (activity?.subagents ?? []).filter((agent) => !agentApart(agent));
+    return helpers.map((agent) => {
         // The non-experimental desktop still builds against published client
         // 0.0.98. Validate this additive activity field at that wire boundary.
         const totalTokens = (agent as { totalTokens?: unknown }).totalTokens;

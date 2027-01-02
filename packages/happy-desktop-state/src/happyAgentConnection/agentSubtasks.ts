@@ -6,6 +6,14 @@ export function agentMember(agent: Pick<Agent, "ownerKind">): boolean {
     return agent.ownerKind === "member";
 }
 
+/**
+ * Whether this agent of a project works and is stopped by itself, so that nothing of it is said
+ * of the one above it: a main agent, or a thread. Only a project's threads have a type.
+ */
+export function agentApart(agent: Pick<Agent, "ownerKind" | "threadType">): boolean {
+    return agentMember(agent) || agent.threadType != null;
+}
+
 /** Whether its parent's tree lists this agent: a subtask, or a project member's main agent. */
 function agentListed(agent: Agent): boolean {
     return agent.subtask === true || agentMember(agent);

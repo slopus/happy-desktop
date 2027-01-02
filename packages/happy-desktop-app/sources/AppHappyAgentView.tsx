@@ -4579,8 +4579,11 @@ function rowAgentLinkMenuItems(
     const shared = agentId !== undefined && happyAgent.session?.shares !== undefined;
     // A private document is shared with people, by its owner; a link to it opens for nobody else.
     const document = privateDocumentOf(tasks, agentId);
+    // A project has nothing to open in a window before its reader has an agent there.
+    const task = tasks.find((entry) => entry.workspaceId === rowId);
+    const windowed = task === undefined || taskOpens(happyAgent, task) !== undefined;
     const lead: MenuItem[] = [
-        ...(windowOffered && agentId !== undefined ? [chatWindowOpenMenuItem()] : []),
+        ...(windowOffered && agentId !== undefined && windowed ? [chatWindowOpenMenuItem()] : []),
         ...(document
             ? happyAgent.session?.peopleShare?.()?.taskTarget(document)
                 ? [shareMenuItem()]
