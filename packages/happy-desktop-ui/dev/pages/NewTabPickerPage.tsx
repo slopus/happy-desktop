@@ -79,7 +79,7 @@ const GO_TO: readonly NewTabGoTo[] = [
 
 const PROJECT: NewTabCreate = {
     id: "project",
-    animation: "seedling",
+    animation: "alien-monster",
     label: "Project",
     detail: "Work as a team",
     onCreate: noop,
