@@ -1895,9 +1895,11 @@ export interface HappyAgentWorkspaceStore {
     /**
      * Applies an addressed group that holds no conversation, giving it a composer
      * whose first submission starts one. Releases any open conversation, since
-     * the URL now names a group rather than a conversation.
+     * the URL now names a group rather than a conversation. On one of a
+     * project's own pages, such as its task list, the reader stays where they
+     * are; otherwise a project takes them on to their own agent.
      */
-    groupOpen(groupId: HappyAgentGroupId): void;
+    groupOpen(groupId: HappyAgentGroupId, place?: { readonly page: string }): void;
     /** Releases the open conversation; the workspace is addressing no conversation. */
     conversationClose(): void;
     /** Retries a failed authoritative conversation-list read. */
@@ -8441,6 +8443,8 @@ export function happyAgentWorkspaceStoreCreate(
     };
     /** The project whose own agent is being looked for, for the address the reader is on. */
     let teamProjectOpening: HappyAgentGroupId | undefined;
+    /** The project the reader is on a page of, which holds them there. */
+    let teamProjectPaged: HappyAgentGroupId | undefined;
     /**
      * Takes a reader who is on a project, and on no conversation of it, to
      * their own agent there, made first when they have none. What they wrote
@@ -8450,7 +8454,10 @@ export function happyAgentWorkspaceStoreCreate(
     const teamProjectOpenApply = (): void => {
         const { groupId } = address;
         const here = (): boolean =>
-            !disposed && address.groupId === groupId && address.conversationId === undefined;
+            !disposed &&
+            address.groupId === groupId &&
+            address.conversationId === undefined &&
+            teamProjectPaged !== groupId;
         if (groupId === undefined || !here()) {
             teamProjectOpening = undefined;
             return;
@@ -10568,8 +10575,15 @@ export function happyAgentWorkspaceStoreCreate(
             conversationRead(conversationId, conversationSummaryFind(conversationId)?.unread);
             openConversation(conversationId);
         },
-        groupOpen: (groupId) => {
+        groupOpen: (groupId, place) => {
             addressApply(groupId, undefined);
+            teamProjectPaged = place === undefined ? undefined : groupId;
+            // A page stands in main itself, over whatever view stood there.
+            if (place !== undefined && groupId === addressedGroupId) {
+                activeMainViewId = undefined;
+                activeMainViewGroupId = undefined;
+                displayedMainViewId = undefined;
+            }
             if (groupId !== addressedGroupId) {
                 mainViewLeave();
                 displayedMainViewId = undefined;

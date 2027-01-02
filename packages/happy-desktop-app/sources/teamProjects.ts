@@ -8,8 +8,9 @@ import {
     type HappyMessagingPerson,
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
-import type { MenuItem, TabItem } from "happy-desktop-ui";
+import type { IconName, MenuItem, TabItem } from "happy-desktop-ui";
 import { ownerInitials } from "./agentFaces";
+import type { HappyAgentProjectPageId } from "./navigation/happyAgentRoute";
 
 /*
  * A Happy Cloud project in the window: a task several people work in, each
@@ -86,6 +87,31 @@ export function teamProjectFaceOf(
     };
 }
 
+/** One of a project's own pages, as its tab: everyone in the project has the same ones. */
+export interface TeamProjectPage {
+    readonly id: HappyAgentProjectPageId;
+    readonly label: string;
+    readonly icon: IconName;
+    readonly unread?: boolean;
+    /** How often the reader is mentioned in what they have not read there. */
+    readonly mentions?: number;
+}
+
+const PAGE_TAB = "team-project-page:";
+
+/** The tab of a page, whose ID never reads as an agent's. */
+export function teamProjectPageTab(page: HappyAgentProjectPageId): string {
+    return `${PAGE_TAB}${page}`;
+}
+
+/** The page a tab is, or undefined for a person's. */
+export function teamProjectTabPage(
+    view: TeamProjectView,
+    tabId: string,
+): HappyAgentProjectPageId | undefined {
+    return view.pages?.find(({ id }) => teamProjectPageTab(id) === tabId)?.id;
+}
+
 /** A project as the window over it reads it. */
 export interface TeamProjectView {
     readonly task: HappyAgentTask;
@@ -93,6 +119,8 @@ export interface TeamProjectView {
     readonly project?: HappyAgentTeamProject;
     readonly people: TeamProjectPeople;
     readonly viewerId: string | undefined;
+    /** Its pages, in the order their tabs stand. */
+    readonly pages?: readonly TeamProjectPage[];
 }
 
 /** Whether the reader is one of its members; until it was read, whether it is in their list. */
@@ -114,9 +142,10 @@ export function teamProjectOwnAgent({
 }
 
 /**
- * The strip over main: the reader's own agent, always and first, then everyone
- * whose agent has something in it, by joining. Each tab is a person, and says
- * how that one agent stands.
+ * The strip over main: first what everyone in the project shares, its pages,
+ * then the reader's own agent, always, then everyone whose agent has something
+ * in it, by joining. Each of those is a person, and says how that one agent
+ * stands.
  */
 export function teamProjectTabs(view: TeamProjectView, titleShimmerEnabled: boolean): TabItem[] {
     const { task, project, people, viewerId } = view;
@@ -138,6 +167,19 @@ export function teamProjectTabs(view: TeamProjectView, titleShimmerEnabled: bool
         };
     };
     return [
+        ...(view.pages ?? []).map(
+            (page): TabItem => ({
+                id: teamProjectPageTab(page.id),
+                label: page.label,
+                icon: page.icon,
+                pinned: true,
+                closable: false,
+                unread: page.unread === true,
+                ...(page.mentions === undefined || page.mentions === 0
+                    ? {}
+                    : { badge: page.mentions }),
+            }),
+        ),
         ...(viewerId !== undefined && viewerIn(view)
             ? [tabOf(viewerId, teamProjectOwnAgent(view))]
             : []),

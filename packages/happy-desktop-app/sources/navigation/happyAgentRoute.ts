@@ -10,6 +10,17 @@ export type HappyAgentQuestPlace =
       }
     | { readonly kind: "view" };
 
+/** The pages a project has beside its conversations. */
+const HAPPY_AGENT_PROJECT_PAGES = ["tasks"] as const;
+export type HappyAgentProjectPageId = (typeof HAPPY_AGENT_PROJECT_PAGES)[number];
+
+/** A project's page written into an address, or nothing for one this build lacks. */
+export function happyAgentProjectPageIdParse(
+    value: string | undefined,
+): HappyAgentProjectPageId | undefined {
+    return HAPPY_AGENT_PROJECT_PAGES.find((page) => page === value);
+}
+
 /** Carried by the pages the quest window opens over, so a reload or a link reopens it. */
 interface HappyAgentQuestOver {
     readonly quest?: HappyAgentQuestPlace;
@@ -71,6 +82,13 @@ export type HappyAgentRoute =
           readonly path: string;
       } & HappyAgentQuestOver)
     | { readonly kind: "group"; readonly happyAgentId: string; readonly groupId: string }
+    /** One of a project's own pages, which everyone in it shares, such as its task list. */
+    | {
+          readonly kind: "projectPage";
+          readonly happyAgentId: string;
+          readonly groupId: string;
+          readonly pageId: HappyAgentProjectPageId;
+      }
     | { readonly kind: "home" }
     | { readonly kind: "inbox"; readonly happyAgentId: string }
     /** The plugins one machine offers and its team installed. */
@@ -255,6 +273,8 @@ function happyAgentRoutePagePath(route: HappyAgentRoute): string {
         }
         case "group":
             return `/chats/${part(route.happyAgentId)}/${part(route.groupId)}`;
+        case "projectPage":
+            return `/chats/${part(route.happyAgentId)}/${part(route.groupId)}/page/${part(route.pageId)}`;
         case "home":
             return "/";
         case "inbox":
@@ -433,6 +453,12 @@ function segmentsParse(segments: readonly string[]): HappyAgentRoute | undefined
             }
             if (fourth === undefined)
                 return { chatId: third, groupId: second, kind: "chat", happyAgentId: first };
+            if (third === "page" && segments.length === 5) {
+                const pageId = happyAgentProjectPageIdParse(fourth);
+                return (
+                    pageId && { groupId: second, kind: "projectPage", happyAgentId: first, pageId }
+                );
+            }
             if (fourth === "file" && segments.length === 7) {
                 const fileKind = fileKindOf(fifth);
                 return fileKind && sixth
@@ -742,6 +768,14 @@ function pageParse(value: unknown): HappyAgentRoute | undefined {
             const groupId = fieldOf(record, "groupId");
             return happyAgentId && groupId ? { groupId, kind: "group", happyAgentId } : undefined;
         }
+        case "projectPage": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            const groupId = fieldOf(record, "groupId");
+            const pageId = happyAgentProjectPageIdParse(fieldOf(record, "pageId"));
+            return happyAgentId && groupId && pageId
+                ? { groupId, kind: "projectPage", happyAgentId, pageId }
+                : undefined;
+        }
         case "home":
             return HAPPY_AGENT_ROUTE_HOME;
         case "inbox": {
@@ -912,7 +946,7 @@ export function happyAgentRouteInConnection(route: HappyAgentRoute, happyAgentId
 
 /**
  * Whether a place sits inside one machine's group — the group itself, a
- * conversation, or a file in it. Everything else exists in its own right and
+ * conversation, a page or a file in it. Everything else exists in its own right and
  * outlives the group going away.
  */
 export function happyAgentRouteInGroup(
@@ -921,7 +955,10 @@ export function happyAgentRouteInGroup(
     groupId: string,
 ): boolean {
     return (
-        (route.kind === "group" || route.kind === "chat" || route.kind === "file") &&
+        (route.kind === "group" ||
+            route.kind === "projectPage" ||
+            route.kind === "chat" ||
+            route.kind === "file") &&
         route.happyAgentId === happyAgentId &&
         route.groupId === groupId
     );
