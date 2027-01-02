@@ -168,7 +168,7 @@ export default translation<"ca", typeof en>()({
         note: "Afegeix aquests valors a la regla de confiança del teu núvol. Compara el subjecte sencer i exacte, sense comodins.",
         noIssuerTitle: "Ara mateix no hi ha emissor",
         noIssuerBody:
-            "Aquest servidor no pot emetre testimonis, de manera que els agents no poden fer servir aquesta identitat. Consulta-ho amb la propietat del servidor.",
+            "Els agents no poden fer servir aquesta identitat. Pot ser que el nom del servidor no serveixi en una adreça web: qui és propietari del servidor el pot canviar.",
         copyIssuer: "Copia l'emissor",
         copySubject: "Copia el subjecte",
         copyAudience: "Copia l'audiència",

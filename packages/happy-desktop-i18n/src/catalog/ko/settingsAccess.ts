@@ -144,7 +144,7 @@ export default translation<"ko", typeof en>()({
         note: "클라우드의 신뢰 규칙에 이 값을 추가하세요. 주체는 와일드카드 없이 전체를 정확히 일치시키세요.",
         noIssuerTitle: "지금은 발급자가 없어요",
         noIssuerBody:
-            "이 서버는 토큰을 발급할 수 없어서 에이전트가 이 ID를 쓸 수 없어요. 서버 소유자에게 문의하세요.",
+            "지금은 에이전트가 이 ID를 쓸 수 없어요. 서버 이름을 웹 주소에 쓸 수 없어서일 수 있어요. 서버 소유자가 이름을 바꿀 수 있어요.",
         copyIssuer: "발급자 복사",
         copySubject: "주체 복사",
         copyAudience: "대상 복사",

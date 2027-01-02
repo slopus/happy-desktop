@@ -143,7 +143,8 @@ export default translation<"zh-Hant", typeof en>()({
         title: "信任規則",
         note: "將這些值加入雲端服務的信任規則。請完整且精確地比對整個主體，不要使用萬用字元。",
         noIssuerTitle: "目前沒有簽發方",
-        noIssuerBody: "此伺服器無法簽發權杖，因此代理程式無法使用此身分。請聯絡伺服器所有者。",
+        noIssuerBody:
+            "代理程式目前無法使用此身分。伺服器名稱可能不能用於網址，伺服器所有者可以更改它。",
         copyIssuer: "複製簽發方",
         copySubject: "複製主體",
         copyAudience: "複製受眾",

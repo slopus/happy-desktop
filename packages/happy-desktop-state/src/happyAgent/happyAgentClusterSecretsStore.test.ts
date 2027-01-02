@@ -4,6 +4,7 @@ import type {
     HappyAgentSync,
     HappyAgentSyncInput,
 } from "../happyAgentConnection/happyAgentSync.js";
+import { HappyCloudRequestRefusal } from "./happyAgentProviderCredentials.js";
 import {
     happyAgentClusterSecretsStoreCreate,
     type HappyAgentClusterSecretsStore,
@@ -965,6 +966,37 @@ describe("OIDC identities", () => {
         const { store } = openOidc({ [LIST]: listOf(silent) });
         await vi.waitFor(() => expect(store.get().loading).toBe(false));
         expect(store.get().secrets[0]).toMatchObject({ oidc: { issuer: null } });
+    });
+
+    it("keeps the agents shown when a save or a move is refused as stale", async () => {
+        const agents = [{ id: agentId, name: "Deploy bot", via: "grant" }];
+        const attached = { ...identity, reach: { ...identity.reach, agents } };
+        // As the server answers: the whole secret, without its reach.
+        const { reach: _, ...current } = { ...identity, version: "v-oidc-9" };
+        const wire = cluster({ [LIST]: listOf(attached) });
+        const store = happyAgentClusterSecretsStoreCreate({
+            client: new HappyAgentClient({ endpoint: "http://cloud.test", fetch: wire.fetch }),
+            request: async (method) => {
+                if (method !== "PATCH") return { granted: ["secrets.manage"] };
+                throw new HappyCloudRequestRefusal("The secret has changed.", "conflict", 409, {
+                    secret: current,
+                });
+            },
+            ...supported,
+        });
+        opened.push(store);
+        store.subscribe(() => undefined);
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        const shown: unknown[] = [];
+        store.subscribe(() => shown.push(store.get().secrets[0]?.reach.agents));
+
+        const audience = { audience: "vault", variable: "OIDC_TOKEN" };
+        await expect(
+            store.secretUpdate(identity.id, "old", { public: audience }),
+        ).rejects.toThrow();
+        await expect(store.secretOwnerChange(identity.id, "old", "me")).rejects.toThrow();
+        expect(shown.length).toBeGreaterThan(0);
+        for (const each of shown) expect(each).toEqual(agents);
     });
 
     it("creates one without material and gives its ID, then changes its audience with no value", async () => {

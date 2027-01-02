@@ -205,7 +205,7 @@ export default translation<"pl", typeof en>()({
         note: "Dodaj te wartości do reguły zaufania w swojej chmurze. Porównuj cały podmiot dokładnie, bez symboli wieloznacznych.",
         noIssuerTitle: "Obecnie brak wystawcy",
         noIssuerBody:
-            "Ten serwer nie może wydawać tokenów, więc agenci nie mogą używać tej tożsamości. Skontaktuj się z właścicielem serwera.",
+            "Agenci nie mogą teraz używać tej tożsamości. Nazwa serwera może nie pasować do adresu internetowego; właściciel serwera może ją zmienić.",
         copyIssuer: "Kopiuj wystawcę",
         copySubject: "Kopiuj podmiot",
         copyAudience: "Kopiuj odbiorcę",

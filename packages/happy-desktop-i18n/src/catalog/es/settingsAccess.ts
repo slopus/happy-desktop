@@ -171,7 +171,7 @@ export default translation<"es", typeof en>()({
         note: "Añade estos valores a la regla de confianza de tu nube. Compara el sujeto completo y exacto, sin comodines.",
         noIssuerTitle: "Sin emisor por ahora",
         noIssuerBody:
-            "Este servidor no puede emitir tokens, así que los agentes no pueden usar esta identidad. Consulta con la propiedad del servidor.",
+            "Los agentes no pueden usar esta identidad ahora. Puede que el nombre del servidor no sirva en una dirección web; un propietario del servidor puede cambiarlo.",
         copyIssuer: "Copiar emisor",
         copySubject: "Copiar sujeto",
         copyAudience: "Copiar audiencia",

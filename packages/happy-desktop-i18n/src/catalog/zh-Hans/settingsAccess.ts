@@ -143,7 +143,8 @@ export default translation<"zh-Hans", typeof en>()({
         title: "信任规则",
         note: "将这些值添加到云服务的信任规则中。请完整且精确地匹配整个主体，不要使用通配符。",
         noIssuerTitle: "当前没有签发方",
-        noIssuerBody: "此服务器无法签发令牌，因此智能体无法使用此身份。请联系服务器所有者。",
+        noIssuerBody:
+            "智能体目前无法使用此身份。服务器名称可能不能用于网址，服务器所有者可以更改它。",
         copyIssuer: "复制签发方",
         copySubject: "复制主体",
         copyAudience: "复制受众",

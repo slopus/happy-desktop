@@ -714,19 +714,20 @@ export function happyAgentClusterSecretsStoreCreate(
         }
     };
 
+    /** Shows the current secret a `409` carries. */
+    const conflictShow = (current: HappyAgentClusterSecretWire): void => {
+        const secret = happyAgentClusterSecretProject(current);
+        // A conflict's secret carries no reach; the shown one stands until the read after it.
+        const shown = store.getState().secrets.find((each) => each.id === secret.id);
+        secretAdopt(
+            "reach" in current || shown === undefined ? secret : { ...secret, reach: shown.reach },
+        );
+    };
+
     /** Adopts the current secret a `409` carries and says why nothing changed. */
     const conflictAdopt = (error: HappyAgentApiError): UserError => {
         const current = happyAgentClusterSecretRead(error.body?.secret);
-        if (current) {
-            const secret = happyAgentClusterSecretProject(current);
-            // A conflict's secret carries no reach; the shown one stands until the read after it.
-            const shown = store.getState().secrets.find((each) => each.id === secret.id);
-            secretAdopt(
-                "reach" in current || shown === undefined
-                    ? secret
-                    : { ...secret, reach: shown.reach },
-            );
-        }
+        if (current) conflictShow(current);
         return new UserError(CONFLICT_MESSAGE, "conflict", error);
     };
 
@@ -758,7 +759,7 @@ export function happyAgentClusterSecretsStoreCreate(
                 const current = happyAgentClusterSecretRead(
                     (error.body as { readonly secret?: unknown } | undefined)?.secret,
                 );
-                if (current) secretAdopt(happyAgentClusterSecretProject(current));
+                if (current) conflictShow(current);
                 throw new UserError(CONFLICT_MESSAGE, "conflict", error);
             }
             if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
@@ -946,7 +947,7 @@ export function happyAgentClusterSecretsStoreCreate(
                         const current = happyAgentClusterSecretRead(
                             (error.body as { readonly secret?: unknown } | undefined)?.secret,
                         );
-                        if (current) secretAdopt(happyAgentClusterSecretProject(current));
+                        if (current) conflictShow(current);
                         throw new UserError(CONFLICT_MESSAGE, "conflict", error);
                     }
                     if (error instanceof HappyCloudRequestRefusal && error.status === 404) {

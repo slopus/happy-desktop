@@ -180,7 +180,7 @@ export default translation<"fr", typeof en>()({
         note: "Ajoutez ces valeurs à la règle de confiance de votre cloud. Comparez le sujet entier et exact, sans caractères génériques.",
         noIssuerTitle: "Aucun émetteur pour le moment",
         noIssuerBody:
-            "Ce serveur ne peut pas émettre de jetons, donc les agents ne peuvent pas utiliser cette identité. Adressez-vous à un propriétaire du serveur.",
+            "Les agents ne peuvent pas utiliser cette identité pour le moment. Le nom du serveur ne convient peut-être pas à une adresse web ; un propriétaire du serveur peut le changer.",
         copyIssuer: "Copier l’émetteur",
         copySubject: "Copier le sujet",
         copyAudience: "Copier l’audience",

@@ -152,7 +152,7 @@ export default translation<"de", typeof en>()({
         note: "Trage diese Werte in die Vertrauensregel deiner Cloud ein. Vergleiche das ganze Subject exakt, ohne Platzhalter.",
         noIssuerTitle: "Derzeit kein Aussteller",
         noIssuerBody:
-            "Dieser Server kann keine Tokens ausstellen, daher können Agenten diese Identität nicht nutzen. Frag eine Person, der der Server gehört.",
+            "Agenten können diese Identität nicht nutzen. Der Servername eignet sich vielleicht nicht für eine Webadresse. Wem der Server gehört, kann ihn ändern.",
         copyIssuer: "Aussteller kopieren",
         copySubject: "Subject kopieren",
         copyAudience: "Audience kopieren",

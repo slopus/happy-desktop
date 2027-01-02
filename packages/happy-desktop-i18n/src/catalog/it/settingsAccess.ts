@@ -166,7 +166,7 @@ export default translation<"it", typeof en>()({
         note: "Aggiungi questi valori alla regola di attendibilità del tuo cloud. Confronta il soggetto intero ed esatto, senza caratteri jolly.",
         noIssuerTitle: "Nessun emittente al momento",
         noIssuerBody:
-            "Questo server non può emettere token, quindi gli agenti non possono usare questa identità. Chiedi a chi possiede il server.",
+            "Gli agenti non possono usare questa identità ora. Il nome del server potrebbe non essere valido in un indirizzo web; chi possiede il server può cambiarlo.",
         copyIssuer: "Copia emittente",
         copySubject: "Copia soggetto",
         copyAudience: "Copia audience",

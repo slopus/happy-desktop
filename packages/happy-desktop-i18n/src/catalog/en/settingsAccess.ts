@@ -144,7 +144,7 @@ export default source({
         note: "Add these to your cloud’s trust rule. Match the whole subject exactly, without wildcards.",
         noIssuerTitle: "No issuer right now",
         noIssuerBody:
-            "This server can’t issue tokens, so agents can’t use this identity. Ask a server owner.",
+            "Agents can’t use this identity now. The server’s name may not work in a web address; a server owner can change it.",
         copyIssuer: "Copy issuer",
         copySubject: "Copy subject",
         copyAudience: "Copy audience",
