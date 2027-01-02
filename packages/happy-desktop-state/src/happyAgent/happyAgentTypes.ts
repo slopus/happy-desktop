@@ -8,6 +8,7 @@
 import type { ConversationSummary } from "../conversation/conversationSummary.js";
 import type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
 import type { HappyAgentProviderGroup } from "./happyAgentProviderGroup.js";
+import type { HappyAgentPerpetual } from "../teamProjects/perpetual.js";
 import type { HappyAgentTaskLayout } from "./happyAgentTaskLayout.js";
 
 export type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
@@ -331,6 +332,8 @@ export interface HappyAgentBotSubtask {
     readonly member?: true;
     /** The person it acts for, whoever writes to it; absent where nobody is named. */
     readonly actsForUserId?: string;
+    /** The standing job it does in rounds; absent for any but a project's perpetual thread. */
+    readonly perpetual?: HappyAgentPerpetual;
     readonly conversation: ConversationSummary;
     readonly subtasks: readonly HappyAgentBotSubtask[];
     /**

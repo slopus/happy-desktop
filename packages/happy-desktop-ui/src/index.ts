@@ -717,6 +717,8 @@ export {
     HappyAgentActivityPanel,
     type HappyAgentActivityPanelProps,
 } from "./HappyAgentActivityPanel";
+export { HappyAgentPerpetualBar, type HappyAgentPerpetualBarProps } from "./HappyAgentPerpetualBar";
+export { perpetualRest, perpetualRestText, type PerpetualRest } from "./perpetualText";
 export { HappyAgentThreadsPanel, type HappyAgentThreadsPanelProps } from "./HappyAgentThreadsPanel";
 export {
     HappyAgentActivitySections,

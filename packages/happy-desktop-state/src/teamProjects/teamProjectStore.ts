@@ -7,6 +7,7 @@ import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSessionId } from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { UserError } from "../types.js";
+import type { HappyAgentPerpetualChange } from "./perpetual.js";
 import { teamProjectRead, type HappyAgentTeamProject } from "./teamProject.js";
 
 /** How often a change is sent before it is given up. */
@@ -44,6 +45,11 @@ export interface HappyAgentTeamProjects {
      * which the project's `agentFailure` says why.
      */
     agentEnsure(projectId: string, userId: string): Promise<HappyAgentSessionId | undefined>;
+    /**
+     * Changes how a perpetual thread goes on. What comes of it arrives with the thread itself;
+     * rejects with the server's reason.
+     */
+    perpetualChange(agentId: string, change: HappyAgentPerpetualChange): Promise<void>;
     [Symbol.dispose](): void;
 }
 
@@ -213,6 +219,23 @@ export function teamProjectsCreate(deps: {
             },
         };
     };
+    /** Asked once: what was lost on the way is the reader's to press again. */
+    const perpetualChange = async (
+        agentId: string,
+        change: HappyAgentPerpetualChange,
+    ): Promise<void> => {
+        try {
+            await request(
+                "POST",
+                `v0/agents/${encodeURIComponent(agentId)}/perpetual`,
+                { ...change, mutationId: idCreate() },
+                undefined,
+                AbortSignal.any([life.signal, AbortSignal.timeout(RESPONSE_MS)]),
+            );
+        } catch (caught) {
+            throw happyAgentUserError(caught);
+        }
+    };
     const entryOf = (projectId: string) => {
         let entry = entries.get(projectId);
         if (entry === undefined) {
@@ -227,6 +250,7 @@ export function teamProjectsCreate(deps: {
         project: (projectId) => entryOf(projectId).store,
         agentEnsure: (projectId, userId) =>
             disposed ? Promise.resolve(undefined) : entryOf(projectId).agentEnsure(userId),
+        perpetualChange,
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;

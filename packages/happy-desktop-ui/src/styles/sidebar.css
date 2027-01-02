@@ -1522,6 +1522,14 @@
     color: var(--text-secondary);
 }
 
+.happy-sidebar__item-activity:is([data-activity="asleep"], [data-activity="paused"]) {
+    color: var(--text-secondary);
+}
+
+.happy-sidebar__item-activity:is([data-activity="retrying"], [data-activity="gaveUp"]) {
+    color: var(--box-warning-text);
+}
+
 .happy-sidebar__item-activity[data-activity="awaitingInput"] {
     color: var(--status-error);
 }

@@ -1269,6 +1269,7 @@ function agentSubtasksProject(
                 ...(scope ? { scope } : {}),
                 ...(agentMember(child) ? { member: true as const } : {}),
                 ...(child.actsForUserId == null ? {} : { actsForUserId: child.actsForUserId }),
+                ...(child.perpetual == null ? {} : { perpetual: child.perpetual }),
                 path:
                     child.workspaceId === owner.workspaceId
                         ? computePath(owner.compute)

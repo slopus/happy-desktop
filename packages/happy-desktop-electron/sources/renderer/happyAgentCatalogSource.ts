@@ -370,6 +370,7 @@ function subtasksProject(tasks: BotGroup["subtasks"]): readonly HappyAgentBotSub
             ...(task.scope === undefined ? {} : { scope: task.scope }),
             ...(task.member === undefined ? {} : { member: task.member }),
             ...(task.actsForUserId === undefined ? {} : { actsForUserId: task.actsForUserId }),
+            ...(task.perpetual === undefined ? {} : { perpetual: task.perpetual }),
             conversation: happyAgentConversationSummaryProject(conversation),
             subtasks: subtasksProject(task.subtasks),
         };

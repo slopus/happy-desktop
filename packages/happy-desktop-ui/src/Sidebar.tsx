@@ -20,6 +20,7 @@ import {
 } from "react";
 import { Avatar, type AvatarTint, type ToneName } from "./Avatar";
 import { ChangeStats } from "./ChangeStats";
+import type { PerpetualRest } from "./perpetualText";
 import { escapeLayerRegister } from "./escapeLayers";
 import { fixedBlockMeasure } from "./fixedBlock";
 import { frameMovesKeep } from "./frameMoves";
@@ -63,6 +64,14 @@ import {
     type SidebarSearchFieldConfig,
 } from "./SidebarSearchField";
 import { WindowShortcuts } from "./WindowShortcuts";
+/** The mark of a perpetual thread between its rounds. */
+const PERPETUAL_ICONS = {
+    asleep: "moon",
+    retrying: "alert",
+    paused: "pause",
+    gaveUp: "alert",
+} as const satisfies Record<PerpetualRest, IconName>;
+
 /** One control on a row: its glyph, what it does, and when it shows. */
 export type SidebarItemAction = {
     icon: IconName;
@@ -147,9 +156,12 @@ export type SidebarItem = {
      * The row's `action`, if any, takes the place of `time`.
      * `actor` is whom the work acts for, in a place where several people's
      * stands together: their face and name lead the second line.
+     * `rest` is how a perpetual thread stands between its rounds, which is
+     * neither work nor done: its mark at rest is a moon, a pause or an alert.
      */
     report?: {
         readonly status: string;
+        readonly rest?: PerpetualRest;
         readonly text?: string;
         readonly time?: string;
         readonly actor?: {
@@ -3235,14 +3247,22 @@ function SidebarRow({
                         (activityMark(18) ?? (
                             <span
                                 className="happy-sidebar__item-activity"
-                                data-activity="idle"
+                                data-activity={item().report!.rest ?? "idle"}
                                 data-happy-desktop-ui="sidebar-item-activity"
                             >
-                                <Octicon
-                                    aria-label={item().report!.status}
-                                    name="issue-draft"
-                                    size={16}
-                                />
+                                {item().report!.rest === undefined ? (
+                                    <Octicon
+                                        aria-label={item().report!.status}
+                                        name="issue-draft"
+                                        size={16}
+                                    />
+                                ) : (
+                                    <Icon
+                                        aria-label={item().report!.status}
+                                        name={PERPETUAL_ICONS[item().report!.rest!]}
+                                        size={18}
+                                    />
+                                )}
                             </span>
                         ))
                     ) : item().imageMark ? (

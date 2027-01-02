@@ -67,6 +67,7 @@ import type {
 } from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentSync } from "./happyAgentSync.js";
 import type { HappyAgentArtifactHistoryReads } from "../artifacts/artifactHistoryRead.js";
+import type { HappyAgentPerpetual } from "../teamProjects/perpetual.js";
 import type { LinkPreviewReadsWriter } from "../linkPreviews/linkPreviewsStore.js";
 import type { UserEnvironmentReport } from "./userEnvironment.js";
 import type { UserProfile } from "./userProfiles.js";
@@ -978,6 +979,8 @@ export interface BotSubtaskGroup {
     member?: true;
     /** The person it acts for; absent where the server does not say or it acts for nobody. */
     actsForUserId?: string;
+    /** The standing job it does in rounds; absent for any but a project's perpetual thread. */
+    perpetual?: HappyAgentPerpetual;
     session: GroupSession;
     subtasks: readonly BotSubtaskGroup[];
 }

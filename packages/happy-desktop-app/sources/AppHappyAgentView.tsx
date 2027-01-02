@@ -543,6 +543,9 @@ import {
     type NewTabCreate,
     type NewTabPickerProps,
     HappyAgentPrivateTaskBar,
+    HappyAgentPerpetualBar,
+    perpetualRest,
+    perpetualRestText,
     PrivateToggle,
     TaskAudienceSwitch,
     HappyAgentProjectCloneDialog,
@@ -5634,22 +5637,34 @@ function threadReportOf(
     item: SidebarItem,
     conversation: HappyAgentBotSubtask["conversation"] | undefined,
     now: number,
+    perpetual?: HappyAgentBotSubtask["perpetual"],
 ): NonNullable<SidebarItem["report"]> {
     const words = t().conversation.activityPanel.threadStatus;
+    const resting = item.status === undefined || item.status === "ready";
+    const at = conversation?.lastActivityAt ?? conversation?.updatedAt;
+    const time = at === undefined ? {} : { time: localAgoTime(at, now) };
+    // Between its rounds a perpetual thread is neither at work nor done: it says when it goes on.
+    if (perpetual !== undefined && resting && item.lifecycle === undefined) {
+        const rest = perpetualRest(perpetual);
+        const text = perpetualRestText(perpetual, now);
+        return {
+            status: rest === "asleep" ? t().shell.perpetual.asleep : text,
+            rest,
+            text,
+            ...time,
+        };
+    }
     const status =
         item.lifecycleLabel ??
-        words[item.status === undefined || item.status === "ready" ? "idle" : item.status];
+        (perpetual !== undefined && item.status === "working"
+            ? t().shell.perpetual.round({ count: perpetual.rounds })
+            : words[item.status === undefined || item.status === "ready" ? "idle" : item.status]);
     // A question and a place not there yet outrank what the agent last wrote.
     const text =
         item.lifecycle === undefined && item.status !== "awaitingInput"
             ? conversation?.statusLine?.text
             : undefined;
-    const at = conversation?.lastActivityAt ?? conversation?.updatedAt;
-    return {
-        status,
-        ...(text ? { text } : {}),
-        ...(at === undefined ? {} : { time: localAgoTime(at, now) }),
-    };
+    return { status, ...(text ? { text } : {}), ...time };
 }
 
 /**
@@ -5676,10 +5691,11 @@ function teamProjectThreadRowsOf(
         item: SidebarItem,
         conversation: HappyAgentBotSubtask["conversation"] | undefined,
         actor: string | undefined,
+        perpetual?: HappyAgentBotSubtask["perpetual"],
     ): SidebarItem => ({
         ...item,
         report: {
-            ...threadReportOf(item, conversation, now),
+            ...threadReportOf(item, conversation, now, perpetual),
             ...(actor === undefined ? {} : { actor: teamProjectFaceOf(actor, people, task) }),
         },
         ...(stoppable && conversation !== undefined && conversation.activity !== "idle"
@@ -5702,7 +5718,12 @@ function teamProjectThreadRowsOf(
             repositories?.tasks.get(task.id),
         ).map(({ repositories: _repositories, contextAvatars: _contextAvatars, ...item }) => {
             const entry = entries.get(item.id);
-            return rowOf(item, entry?.conversation, entry?.actsForUserId ?? undefined);
+            return rowOf(
+                item,
+                entry?.conversation,
+                entry?.actsForUserId ?? undefined,
+                entry?.perpetual,
+            );
         }),
         coordinator: rowOf(
             {
@@ -15034,6 +15055,35 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 selfDestructAt={headTask.selfDestructAt ?? null}
             />
         ) : undefined;
+    // A perpetual thread says in its header when it goes on, and is paused, run and changed there.
+    const perpetualThread =
+        teamProject === undefined
+            ? undefined
+            : happyAgentBotSubtasks([teamProject]).find(
+                  (entry) => entry.conversation.id === props.chatId,
+              );
+    const perpetualChange = props.teamProjects?.perpetualChange;
+    const openThreadPerpetualBar =
+        perpetualThread?.perpetual === undefined ? undefined : (
+            <HappyAgentPerpetualBar
+                key={perpetualThread.conversation.id}
+                activity={perpetualThread.conversation.activity}
+                {...(availability.online ? {} : { disabled: true })}
+                now={now}
+                {...(perpetualChange === undefined ||
+                teamProject?.canEdit === false ||
+                teamProject?.archived === true
+                    ? {}
+                    : {
+                          onChange: (change) =>
+                              perpetualChange(perpetualThread.conversation.id, change).then(
+                                  () => undefined,
+                                  (error: UserError) => error.message,
+                              ),
+                      })}
+                perpetual={perpetualThread.perpetual}
+            />
+        );
     // A draft chooses who can read it in the header, beside the side pane's
     // toggle: Shared or Private. A project is shared unless its lock is set.
     const openTaskAudience =
@@ -18414,6 +18464,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             ) : null}
             {openTaskAudience}
             {openTaskPrivateBar}
+            {openThreadPerpetualBar}
             {teamProject === undefined ? (
                 <>
                     {chatShare}

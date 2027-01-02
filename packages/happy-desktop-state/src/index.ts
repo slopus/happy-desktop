@@ -435,6 +435,7 @@ export {
     type HappyAgentTeamProject,
     type HappyAgentTeamProjectMember,
 } from "./teamProjects/teamProject.js";
+export type { HappyAgentPerpetual, HappyAgentPerpetualChange } from "./teamProjects/perpetual.js";
 export type {
     HappyAgentTeamProjects,
     HappyAgentTeamProjectSnapshot,

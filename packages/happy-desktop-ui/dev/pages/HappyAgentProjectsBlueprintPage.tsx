@@ -8,6 +8,7 @@ import { ConversationView } from "../../src/ConversationView";
 import { FileBrowser } from "../../src/FileBrowser";
 import type { FileTreeNode } from "../../src/FileTree";
 import { HappyAgentActivitySections } from "../../src/HappyAgentActivitySections";
+import { HappyAgentPerpetualBar } from "../../src/HappyAgentPerpetualBar";
 import { HappyAgentThreadsPanel } from "../../src/HappyAgentThreadsPanel";
 import { HeaderPill } from "../../src/HeaderPill";
 import { happyAgentComposerModelControlProps } from "../../src/happyAgentComposerModelControl";
@@ -18,6 +19,7 @@ import { TabbedPane } from "../../src/TabbedPane";
 import { TabStripHeading } from "../../src/TabStripHeading";
 import type { TabItem } from "../../src/Tabs";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
+import { PERPETUAL_NOW, perpetualFixture, perpetualRow } from "./perpetualFixtures";
 import { happyAgentMenus, message } from "./happyAgentChatFixtures";
 import { newTabWithProjectScreen } from "./NewTabPickerPage";
 import { TaskWindow } from "./taskWindowFixture";
@@ -453,6 +455,32 @@ function strips() {
     );
 }
 
+const releases: readonly ConversationEntry[] = [
+    message(
+        "r1",
+        "agent",
+        "**Stripe 2026-12 is out.** It retires the `source` field our saved-card flow still sends, from 15 March. The change is two calls in `checkout/payment.ts`. Nothing else in the notes touches us.",
+    ),
+    said("r2", "Maya Okafor", "Good catch. Watch Adyen’s changelog too."),
+    message(
+        "r3",
+        "agent",
+        "Added. I read both changelogs each round and write only when something touches checkout.",
+    ),
+];
+
+/** The threads of a project with perpetual ones among them, each standing differently. */
+const perpetualThreads = (): readonly SidebarItem[] => [
+    threads[0]!,
+    perpetualRow("releases", "Payment provider changelogs", "asleep", PEOPLE.maya),
+    perpetualRow("prices", "Competitor shipping prices", "working", PEOPLE.jonas),
+    perpetualRow("reviews", "App store reviews about checkout", "awaitingInput", PEOPLE.priya),
+    perpetualRow("errors", "Checkout errors in production", "retrying", PEOPLE.maya),
+    perpetualRow("carts", "Abandoned carts, every morning", "paused", PEOPLE.jonas),
+    perpetualRow("status", "Status pages of our providers", "gaveUp", PEOPLE.priya),
+    threads[2]!,
+];
+
 /** A New Tab in the window, on Project. */
 function newTab(main: ReactNode) {
     return (
@@ -474,6 +502,7 @@ export function HappyAgentProjectsBlueprintPage() {
             number={componentNumber}
             summary="A project: made blank with one press on a New Tab, one tab over the chat for each member's agent that has something in it, every thread beside them with whom it acts for and the coordinator after them, and one row in the sidebar."
             title="Projects"
+            width={1380}
         >
             <FullScreenSpecimen
                 detail="Project is the second card. Pressing it makes a blank one and opens it."
@@ -629,6 +658,54 @@ export function HappyAgentProjectsBlueprintPage() {
             >
                 {strips()}
             </FullScreenSpecimen>
+            {(
+                [
+                    ["asleep", "releases", "Asleep: a moon, and when it goes on. Nothing moves."],
+                    ["working", "prices", "On a round, as any thread at work, with which one."],
+                    ["awaitingInput", "reviews", "A round that asks waits, and no other comes."],
+                    ["paused", "carts", "Paused by a person, until it is resumed."],
+                    ["gaveUp", "status", "Paused by itself, after eight failed rounds in a row."],
+                ] as const
+            ).map(([state, openThreadId, detail], at) => (
+                <FullScreenSpecimen
+                    detail={detail}
+                    key={state}
+                    label={`Perpetual thread, ${state}`}
+                    number={String(at + 9).padStart(2, "0")}
+                    screen={`${String(at + 9).padStart(2, "0")}-perpetual-${state}`}
+                    window={WIDE}
+                >
+                    {project(
+                        openThreadId,
+                        <ConversationView
+                            dock={dock("Message Happy")}
+                            entries={releases}
+                            viewerId="happy-agent:owner"
+                        />,
+                        {
+                            threads: perpetualThreads(),
+                            openThreadId,
+                            controls: (
+                                <>
+                                    <HappyAgentPerpetualBar
+                                        {...perpetualFixture(state)}
+                                        now={PERPETUAL_NOW}
+                                        onChange={() => Promise.resolve(undefined)}
+                                    />
+                                    <Button
+                                        aria-label="More"
+                                        icon="more"
+                                        iconOnly
+                                        onClick={noop}
+                                        size="small"
+                                        variant="ghost"
+                                    />
+                                </>
+                            ),
+                        },
+                    )}
+                </FullScreenSpecimen>
+            ))}
         </ComponentPage>
     );
 }

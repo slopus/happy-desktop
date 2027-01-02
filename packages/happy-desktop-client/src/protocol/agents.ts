@@ -63,6 +63,36 @@ export const agentStatusSchema = Type.Union([
 ]);
 export type AgentStatus = Static<typeof agentStatusSchema>;
 
+/**
+ * What makes a project's thread perpetual: the standing job it does in rounds, sleeping in between.
+ * `state`, `pausedBy` and `lastOutcome` are open sets. Sent only by Happy Cloud.
+ */
+export const agentPerpetualSchema = Type.Object({
+    /** `active` or `paused`. */
+    state: Type.String(),
+    /** `person`, or `failures` after too many failed rounds in a row; null while active. */
+    pausedBy: Nullable(Type.String()),
+    job: Type.String(),
+    /** The interval people set; null while the thread chooses each delay itself. */
+    everyMs: Nullable(Type.Integer({ minimum: 1 })),
+    /** When its next round comes; null while it works or is paused. */
+    nextAt: Nullable(timestampSchema),
+    lastStartedAt: Nullable(timestampSchema),
+    lastEndedAt: Nullable(timestampSchema),
+    /** `quiet`, `news`, `failed` or `stopped`. */
+    lastOutcome: Nullable(Type.String()),
+    /** Rounds started since it became perpetual. */
+    rounds: Type.Integer({ minimum: 0 }),
+    /** Failed rounds in a row. */
+    failures: Type.Integer({ minimum: 0 }),
+    /** Its own runs since then; `costUsd` is null when no provider said. */
+    spent: Type.Object({
+        costUsd: Nullable(Type.Number()),
+        tokens: Type.Integer({ minimum: 0 }),
+    }),
+});
+export type AgentPerpetual = Static<typeof agentPerpetualSchema>;
+
 /** The interval of an active durable scheduling wait. */
 export const agentWaitSchema = Type.Object({
     startedAt: Type.Integer({ minimum: 0 }),
@@ -209,6 +239,8 @@ export const agentSchema = Type.Recursive((agent) =>
         ownerKind: Type.Optional(Type.String()),
         /** `null` when no agent manages this one; otherwise the managing parent. */
         parentAgentId: Nullable(cuid2Schema),
+        /** Present on a perpetual thread of a project alone; null once it stopped being one. */
+        perpetual: Type.Optional(Nullable(agentPerpetualSchema)),
         /** The open question when the run is waiting on the person. */
         pendingQuestionId: Nullable(cuid2Schema),
         /** How many background processes started by this agent are running now. */
