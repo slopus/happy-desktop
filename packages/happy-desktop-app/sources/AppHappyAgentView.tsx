@@ -145,6 +145,7 @@ import { AppWidgetsContext, useConversationWidgets, type AppWidgetsHost } from "
 import { HappyAgentPictureCropDialog } from "./views/HappyAgentPictureCropDialog";
 import { HappyAgentWidgetsSurface } from "./views/HappyAgentWidgetsSurface";
 import { HappyAgentMemorySurface } from "./views/HappyAgentMemorySurface";
+import { HappyAgentProjectTasksSurface } from "./views/HappyAgentProjectTasksSurface";
 import { AppHandbookTab } from "./views/AppHandbookTab";
 import {
     happyAgentComputeStoreNoop,
@@ -679,7 +680,7 @@ import {
     useQuestSupport,
     type QuestWindow,
 } from "./views/HappyAgentQuestMissionsSurface";
-import type { HappyAgentQuestPlace } from "./navigation/happyAgentRoute";
+import type { HappyAgentProjectPageId, HappyAgentQuestPlace } from "./navigation/happyAgentRoute";
 import {
     commandPaletteIndexMove,
     commandPalettePlaces,
@@ -790,6 +791,8 @@ import {
     teamProjectMenuAction,
     teamProjectMenuItems,
     teamProjectOwnAgent,
+    teamProjectPageTab,
+    teamProjectTabPage,
     teamProjectTabs,
     teamProjectViewer,
     type TeamProjectView,
@@ -1862,6 +1865,13 @@ export interface AppHappyAgentViewProps {
      */
     groupId?: string;
     chatId?: string;
+    /** The page of the addressed project on screen, in place of a conversation. */
+    projectPageId?: HappyAgentProjectPageId | undefined;
+    onProjectPageSelect?(
+        happyAgentId: string,
+        groupId: string,
+        pageId: HappyAgentProjectPageId,
+    ): void;
     /**
      * Addresses a Happy Agent, a group in it, and optionally one of that group's
      * sessions; no group means that Happy Agent's list.
@@ -5764,8 +5774,9 @@ function teamProjectEmpty(text: string | undefined): ReactNode {
     );
 }
 
-/** The conversation one of a project's tabs is; undefined while the reader's own is being made. */
+/** The conversation one of a project's tabs is; undefined for a page, and while the reader's own is being made. */
 function teamProjectTabAgent(view: TeamProjectView, tabId: string): string | undefined {
+    if (teamProjectTabPage(view, tabId) !== undefined) return undefined;
     return tabId === TEAM_PROJECT_OWN_TAB ? teamProjectOwnAgent(view) : tabId;
 }
 
@@ -10703,6 +10714,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     onChatSelect={(groupId, chatId, replace) => {
                         props.onChatSelect(active.id, groupId, chatId, replace);
                     }}
+                    projectPageId={props.projectPageId}
+                    onProjectPageSelect={(groupId, pageId) =>
+                        props.onProjectPageSelect?.(active.id, groupId, pageId)
+                    }
                     {...(props.chatWindow
                         ? { chatWindow: props.chatWindow }
                         : {
@@ -14777,6 +14792,9 @@ interface HappyAgentWorkspaceSurfaceProps {
     viewerId: string;
     groupId?: string;
     chatId?: string;
+    /** See the window's own `projectPageId`. */
+    projectPageId?: HappyAgentProjectPageId | undefined;
+    onProjectPageSelect(groupId: string, pageId: HappyAgentProjectPageId): void;
     onChatSelect(groupId: string | undefined, chatId?: string, replace?: boolean): void;
     onChatClose(groupId: string, chatId: string, fallbackChatId?: string): boolean;
     /** Selects a chat of this Happy Agent and brings its row into view in the sidebar. */
@@ -14939,6 +14957,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         ...(teamProjectRead?.project === undefined ? {} : { project: teamProjectRead.project }),
         people: newTabMessaging.people,
         viewerId: viewerUserId,
+        pages: [{ id: "tasks", label: t().projectTasks.tab, icon: "tasks" }],
         threadTabs: workspace.teamProjectThreadTabs ?? [],
         ...(props.chatId === undefined
             ? {}
@@ -14953,6 +14972,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                   },
               }),
     };
+    // The project's page on screen; its conversations are then all closed.
+    const teamProjectPage =
+        teamProject && props.teamProjects && props.chatId === undefined
+            ? props.projectPageId
+            : undefined;
     const teamProjectChat = teamProjectView && teamProjectChatOf(teamProjectView, props.chatId);
     const teamProjectWords = teamProjectChat && teamProjectChatWords(teamProjectChat);
     // A materialized workspace is a Happy Agent lifetime, not a connection lifetime.
@@ -15508,7 +15532,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // Whether the main pane draws the conversation, which is also when the
     // reader counts as looking at the session.
     const mainConversationDisplayed =
-        !displayedMainTool && activeReview === undefined && displayedFile === undefined;
+        !displayedMainTool &&
+        activeReview === undefined &&
+        displayedFile === undefined &&
+        teamProjectPage === undefined;
     const openInRecent = workspace.openInRecent;
     const conversation = workspace.conversation;
     // Files are a computer's, so a chat in the cloud has them only while it is
@@ -16429,6 +16456,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         }
         const current = props.workspace.get();
         const tabId = current.activeMainViewId ?? current.address.conversationId;
+        // A project's page is everyone's and always there: closing leaves it.
+        if (!tabId && teamProjectPage !== undefined) return;
         if (props.chatWindow && (!tabId || tabId === props.chatId)) props.chatWindow.close();
         else if (tabId) tabCloseRequest(tabId);
         else if (openGroup) props.workspace.groupArchiveOpen(openGroup.id);
@@ -16966,6 +16995,20 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 {teamProjectRead.agentFailure.message}
             </Banner>
         );
+    const teamProjectPageBody = (page: HappyAgentProjectPageId): ReactNode => {
+        switch (page) {
+            case "tasks":
+                return teamProjectView && props.teamProjects ? (
+                    <HappyAgentProjectTasksSurface
+                        onThreadOpen={(agentId) =>
+                            props.onChatSelect(teamProjectView.task.workspaceId, agentId)
+                        }
+                        tasks={props.teamProjects.tasks(teamProjectView.task.conversation.id)}
+                        view={teamProjectView}
+                    />
+                ) : null;
+        }
+    };
     const mainConversationBody =
         openGroup === undefined ? undefined : access.readRefusal !== undefined ? (
             // A place the reader has lost outright is not loaded at all: its
@@ -18968,9 +19011,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     activeId={
                                         teamProjectView === undefined
                                             ? (workspace.activeMainViewId ?? props.chatId ?? "")
-                                            : teamProjectChat?.kind === "own"
-                                              ? TEAM_PROJECT_OWN_TAB
-                                              : (props.chatId ?? "")
+                                            : teamProjectPage !== undefined
+                                              ? teamProjectPageTab(teamProjectPage)
+                                              : teamProjectChat?.kind === "own"
+                                                ? TEAM_PROJECT_OWN_TAB
+                                                : (props.chatId ?? "")
                                     }
                                     // Who else is looking at the session, while the
                                     // session is what the main pane shows, in the pill
@@ -19022,7 +19067,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     // A chat runs to the pane's top edge with the strip
                                     // or without it, so a second tab arriving over it
                                     // moves none of its rows.
-                                    barFloat={taskPanes !== undefined || mainConversationDisplayed}
+                                    barFloat={
+                                        teamProjectPage === undefined &&
+                                        (taskPanes !== undefined || mainConversationDisplayed)
+                                    }
                                     tabSizing="content"
                                     // A person's name is short, so what their agent is doing
                                     // stands beside it: over it, it would hide most of it.
@@ -19068,6 +19116,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                           })}
                                     onSelect={(tabId) => {
                                         if (teamProjectView !== undefined) {
+                                            const page = teamProjectTabPage(teamProjectView, tabId);
+                                            if (page !== undefined) {
+                                                props.onProjectPageSelect(openGroup.id, page);
+                                                return;
+                                            }
                                             props.onChatSelect(
                                                 openGroup.id,
                                                 teamProjectTabAgent(teamProjectView, tabId),
@@ -19298,27 +19351,34 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     >
                                         <DeferredPane
                                             current={
-                                                displayedMainTool
-                                                    ? undefined
-                                                    : activeReview
-                                                      ? {
-                                                            id: activeReview.id,
-                                                            content: mainReviewBody(activeReview),
-                                                        }
-                                                      : displayedFile
+                                                teamProjectPage !== undefined
+                                                    ? {
+                                                          id: `${openGroup.id}:${teamProjectPageTab(teamProjectPage)}`,
+                                                          content:
+                                                              teamProjectPageBody(teamProjectPage),
+                                                      }
+                                                    : displayedMainTool
+                                                      ? undefined
+                                                      : activeReview
                                                         ? {
-                                                              id:
-                                                                  displayedFile.displayedPresentationId ??
-                                                                  displayedFile.presentationId,
-                                                              content: mainFileBody(displayedFile),
+                                                              id: activeReview.id,
+                                                              content: mainReviewBody(activeReview),
                                                           }
-                                                        : openConversationView
-                                                          ? // Drawn among the kept views below.
-                                                            undefined
-                                                          : {
-                                                                id: `conversation:${openGroup.id}:empty`,
-                                                                content: mainConversationBody,
+                                                        : displayedFile
+                                                          ? {
+                                                                id:
+                                                                    displayedFile.displayedPresentationId ??
+                                                                    displayedFile.presentationId,
+                                                                content:
+                                                                    mainFileBody(displayedFile),
                                                             }
+                                                          : openConversationView
+                                                            ? // Drawn among the kept views below.
+                                                              undefined
+                                                            : {
+                                                                  id: `conversation:${openGroup.id}:empty`,
+                                                                  content: mainConversationBody,
+                                                              }
                                             }
                                             fallback={
                                                 <EmptyState
