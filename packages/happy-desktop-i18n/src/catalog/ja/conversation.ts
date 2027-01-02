@@ -47,6 +47,12 @@ export default translation<"ja", typeof en>()({
         context: "コンテキスト",
         contextEmpty: "タスクのファイルはまだありません。",
         threadsEmpty: "スレッドはまだありません。",
+        threadStatus: {
+            working: "作業中",
+            waiting: "待機中",
+            awaitingInput: "あなたの回答を待っています",
+            idle: "アイドル",
+        },
         goalStatus: {
             active: "アクティブ",
             blocked: "ブロック中",

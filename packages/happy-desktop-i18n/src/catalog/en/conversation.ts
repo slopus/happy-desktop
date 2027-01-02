@@ -47,6 +47,12 @@ export default source({
         context: "Context",
         contextEmpty: "No task files yet.",
         threadsEmpty: "No threads yet.",
+        threadStatus: {
+            working: "Working",
+            waiting: "Waiting",
+            awaitingInput: "Needs your answer",
+            idle: "Idle",
+        },
         goalStatus: {
             active: "Active",
             blocked: "Blocked",

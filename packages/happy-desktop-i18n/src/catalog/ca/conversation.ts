@@ -65,6 +65,12 @@ export default translation<"ca", typeof en>()({
         context: "Context",
         contextEmpty: "Encara no hi ha fitxers de la tasca.",
         threadsEmpty: "Encara no hi ha fils.",
+        threadStatus: {
+            working: "Treballant",
+            waiting: "En espera",
+            awaitingInput: "Espera la teva resposta",
+            idle: "Inactiu",
+        },
         goalStatus: {
             active: "Actiu",
             blocked: "Bloquejat",

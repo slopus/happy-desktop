@@ -28,7 +28,7 @@ import { CountBadge, KeyCap, type CountBadgeProps } from "./Badge";
 import { Button } from "./Button";
 import { happyWordmarkLightUrl } from "./assets";
 import { Icon, type IconName } from "./Icon";
-import { VectorGlyphIcon, type VectorGlyph } from "./vectorIcons/VectorIcon";
+import { Octicon, VectorGlyphIcon, type VectorGlyph } from "./vectorIcons/VectorIcon";
 import { IconTile, type IconTileTone } from "./IconTile";
 import {
     commandShortcut,
@@ -139,8 +139,13 @@ export type SidebarItem = {
      * fans out into a list of them when the pointer rests on it.
      */
     repositories?: readonly RepositoryStackEntry[];
-    /** A list of nothing but one kind of thing: no row wears a mark before its name. */
-    markHidden?: boolean;
+    /**
+     * Draws the row on two lines and led by what it is doing, for a list read
+     * for how each thing stands: its status as a mark, one for a row at rest
+     * too, its name over `text`, and when that was at the far edge. `status`
+     * is the row's status in a word, told in place of a `text` it lacks.
+     */
+    report?: { readonly status: string; readonly text?: string; readonly time?: string };
     /** The row's glyph. A `person`/`agent`/`project` row paints it inside the avatar tile. */
     icon?: IconName;
     /**
@@ -872,7 +877,7 @@ function leadingIcon(item: SidebarItem): IconName {
  * carries it.
  */
 function showsLeadingSlot(item: SidebarItem): boolean {
-    if (item.markHidden) return false;
+    if (item.report) return true;
     if (item.contextAvatars?.length || item.repositories?.length) return true;
     if ((item.depth ?? 0) === 0) return true;
     if (item.kind === "person" || item.kind === "agent" || item.kind === "project") return true;
@@ -2759,7 +2764,7 @@ function SidebarRow({
        exchange places at the trailing edge, and it is the square a glyph
        occupies at the leading one. */
     const spinnerSight = use(SidebarSpinnerSight);
-    const activityMark = () => {
+    const activityMark = (size: 14 | 18 = 14) => {
         const state = activity();
         if (!state) return undefined;
         return (
@@ -2772,13 +2777,13 @@ function SidebarRow({
                 {state.kind === "spinner" ? (
                     <Spinner
                         label={state.label}
-                        size={14}
+                        size={size}
                         tone={state.tone}
                         variant={item().workingIndicator === "circle" ? "circle" : undefined}
                     />
                 ) : (
                     <span aria-label={state.label} role="img">
-                        <Icon name={state.icon} size={14} />
+                        <Icon name={state.icon} size={size} />
                     </span>
                 )}
             </span>
@@ -3104,7 +3109,7 @@ function SidebarRow({
             data-depth={depth() > 0 ? String(depth()) : undefined}
             data-item-id={item().id}
             data-kind={item().kind}
-            data-mark-hidden={item().markHidden ? "" : undefined}
+            data-report={item().report ? "" : undefined}
             data-mentioned={mentioned() ? "" : undefined}
             data-happy-desktop-ui={props.half ? "sidebar-split-face" : "sidebar-item"}
             data-lifecycle={lifecycle()}
@@ -3213,7 +3218,21 @@ function SidebarRow({
                         none when it folds: the branch line beside it already says
                         what it is, and opening the lane for the chevron must not
                         put back the glyph that line replaced. */}
-                    {item().imageMark ? (
+                    {item().report ? (
+                        (activityMark(18) ?? (
+                            <span
+                                className="happy-sidebar__item-activity"
+                                data-activity="idle"
+                                data-happy-desktop-ui="sidebar-item-activity"
+                            >
+                                <Octicon
+                                    aria-label={item().report!.status}
+                                    name="issue-draft"
+                                    size={16}
+                                />
+                            </span>
+                        ))
+                    ) : item().imageMark ? (
                         <img
                             alt={item().imageMark!.alt ?? ""}
                             className="happy-sidebar__image-mark"
@@ -3315,280 +3334,328 @@ function SidebarRow({
                     {unreadMarkElement()}
                 </span>
             ) : null}
-            <>
-                {((marks: ReactNode) =>
-                    /* With trailing folds, what the row is doing follows its name: the
+            {item().report ? (
+                <span
+                    className="happy-sidebar__item-report"
+                    data-happy-desktop-ui="sidebar-item-report"
+                >
+                    <span className="happy-sidebar__item-report-line">
+                        <span
+                            className="happy-sidebar__item-label"
+                            data-happy-desktop-ui="sidebar-item-label"
+                            title={props.tooltip === undefined ? item().label : undefined}
+                        >
+                            {item().label}
+                        </span>
+                        {item().report!.time === undefined ? null : (
+                            <span
+                                className="happy-sidebar__item-report-time"
+                                data-happy-desktop-ui="sidebar-item-report-time"
+                            >
+                                {item().report!.time}
+                            </span>
+                        )}
+                    </span>
+                    <span className="happy-sidebar__item-report-line">
+                        <span
+                            className="happy-sidebar__item-report-text"
+                            data-happy-desktop-ui="sidebar-item-report-text"
+                            title={item().report!.text}
+                        >
+                            {item().report!.text ?? item().report!.status}
+                        </span>
+                        {hasChangeStats() ? (
+                            <ChangeStats
+                                added={item().changeStats!.added}
+                                className="happy-sidebar__item-change-stats"
+                                data-happy-desktop-ui="sidebar-item-change-stats"
+                                deleted={item().changeStats!.deleted}
+                            />
+                        ) : null}
+                    </span>
+                </span>
+            ) : (
+                <>
+                    {((marks: ReactNode) =>
+                        /* With trailing folds, what the row is doing follows its name: the
                    name gives up its width first, so the mark is never pushed off
                    or under the chevron, and the controls at the far edge hold one
                    column whatever the name says. */
-                    lanes ? (
-                        <span
-                            className="happy-sidebar__item-main"
-                            data-happy-desktop-ui="sidebar-item-main"
-                        >
-                            {marks}
-                        </span>
-                    ) : (
-                        marks
-                    ))(
-                    <>
-                        {((name: ReactNode) =>
-                            /* Outside the lanes the name takes the row's free space,
+                        lanes ? (
+                            <span
+                                className="happy-sidebar__item-main"
+                                data-happy-desktop-ui="sidebar-item-main"
+                            >
+                                {marks}
+                            </span>
+                        ) : (
+                            marks
+                        ))(
+                        <>
+                            {((name: ReactNode) =>
+                                /* Outside the lanes the name takes the row's free space,
                                so what it carries after it would be pushed to the far
                                edge beside the row's report. The name and its marks
                                share one run instead, and the run takes the space. */
-                            !lanes &&
-                            (item().kindMark || item().mark || item().tag || item().voiceFocus) ? (
-                                <span
-                                    className="happy-sidebar__item-name"
-                                    data-happy-desktop-ui="sidebar-item-name"
-                                >
-                                    {name}
-                                </span>
-                            ) : (
-                                name
-                            ))(
-                            <>
-                                <span
-                                    aria-label={
-                                        props.rename
-                                            ? t().shell.sidebar.renameNamed({
-                                                  name: props.rename.initialValue,
-                                              })
-                                            : undefined
-                                    }
-                                    aria-multiline={props.rename ? false : undefined}
-                                    className={
-                                        props.rename
-                                            ? "happy-sidebar__item-label happy-sidebar__item-rename"
-                                            : "happy-sidebar__item-label"
-                                    }
-                                    contentEditable={props.rename ? "plaintext-only" : undefined}
-                                    data-escape-own={props.rename ? "" : undefined}
-                                    data-happy-desktop-ui="sidebar-item-label"
-                                    data-placeholder={
-                                        item().labelPlaceholder && !props.rename ? "" : undefined
-                                    }
-                                    onBlur={
-                                        props.rename
-                                            ? (event) =>
-                                                  renameFinish(
-                                                      event.currentTarget.textContent ?? "",
-                                                  )
-                                            : undefined
-                                    }
-                                    onClick={
-                                        props.rename
-                                            ? (event) => event.stopPropagation()
-                                            : undefined
-                                    }
-                                    onContextMenu={
-                                        props.rename
-                                            ? (event) => event.stopPropagation()
-                                            : undefined
-                                    }
-                                    onPointerDown={
-                                        props.rename
-                                            ? (event) => event.stopPropagation()
-                                            : undefined
-                                    }
-                                    onPaste={
-                                        props.rename
-                                            ? (event) => {
-                                                  event.preventDefault();
-                                                  // insertText preserves the browser's undo history for single-line paste.
-                                                  document.execCommand(
-                                                      "insertText",
-                                                      false,
-                                                      event.clipboardData
-                                                          .getData("text/plain")
-                                                          .replace(/[\r\n]+/g, " "),
-                                                  );
-                                              }
-                                            : undefined
-                                    }
-                                    onKeyDown={
-                                        props.rename
-                                            ? (event) => {
-                                                  event.stopPropagation();
-                                                  if (event.nativeEvent.isComposing) return;
-                                                  if (
-                                                      event.key === "Enter" ||
-                                                      event.key === "Escape"
-                                                  ) {
-                                                      event.preventDefault();
-                                                      if (event.repeat) return;
-                                                      renameRestoreFocus.current = true;
+                                !lanes &&
+                                (item().kindMark ||
+                                    item().mark ||
+                                    item().tag ||
+                                    item().voiceFocus) ? (
+                                    <span
+                                        className="happy-sidebar__item-name"
+                                        data-happy-desktop-ui="sidebar-item-name"
+                                    >
+                                        {name}
+                                    </span>
+                                ) : (
+                                    name
+                                ))(
+                                <>
+                                    <span
+                                        aria-label={
+                                            props.rename
+                                                ? t().shell.sidebar.renameNamed({
+                                                      name: props.rename.initialValue,
+                                                  })
+                                                : undefined
+                                        }
+                                        aria-multiline={props.rename ? false : undefined}
+                                        className={
+                                            props.rename
+                                                ? "happy-sidebar__item-label happy-sidebar__item-rename"
+                                                : "happy-sidebar__item-label"
+                                        }
+                                        contentEditable={
+                                            props.rename ? "plaintext-only" : undefined
+                                        }
+                                        data-escape-own={props.rename ? "" : undefined}
+                                        data-happy-desktop-ui="sidebar-item-label"
+                                        data-placeholder={
+                                            item().labelPlaceholder && !props.rename
+                                                ? ""
+                                                : undefined
+                                        }
+                                        onBlur={
+                                            props.rename
+                                                ? (event) =>
                                                       renameFinish(
-                                                          event.key === "Enter"
-                                                              ? (event.currentTarget.textContent ??
-                                                                    "")
-                                                              : undefined,
+                                                          event.currentTarget.textContent ?? "",
+                                                      )
+                                                : undefined
+                                        }
+                                        onClick={
+                                            props.rename
+                                                ? (event) => event.stopPropagation()
+                                                : undefined
+                                        }
+                                        onContextMenu={
+                                            props.rename
+                                                ? (event) => event.stopPropagation()
+                                                : undefined
+                                        }
+                                        onPointerDown={
+                                            props.rename
+                                                ? (event) => event.stopPropagation()
+                                                : undefined
+                                        }
+                                        onPaste={
+                                            props.rename
+                                                ? (event) => {
+                                                      event.preventDefault();
+                                                      // insertText preserves the browser's undo history for single-line paste.
+                                                      document.execCommand(
+                                                          "insertText",
+                                                          false,
+                                                          event.clipboardData
+                                                              .getData("text/plain")
+                                                              .replace(/[\r\n]+/g, " "),
                                                       );
                                                   }
-                                              }
-                                            : undefined
-                                    }
-                                    ref={props.rename ? renameLabelRef : undefined}
-                                    role={props.rename ? "textbox" : undefined}
-                                    suppressContentEditableWarning={props.rename !== undefined}
-                                    tabIndex={props.rename ? 0 : undefined}
-                                    // A name ends in an ellipsis when the row's marks need
-                                    // its room, and names that share a prefix then read
-                                    // alike, so the whole name stays a hover away.
-                                    title={
-                                        props.rename || props.tooltip !== undefined
-                                            ? undefined
-                                            : item().label
-                                    }
-                                >
-                                    {/* The row's own colour, with a near-white band wiping through
+                                                : undefined
+                                        }
+                                        onKeyDown={
+                                            props.rename
+                                                ? (event) => {
+                                                      event.stopPropagation();
+                                                      if (event.nativeEvent.isComposing) return;
+                                                      if (
+                                                          event.key === "Enter" ||
+                                                          event.key === "Escape"
+                                                      ) {
+                                                          event.preventDefault();
+                                                          if (event.repeat) return;
+                                                          renameRestoreFocus.current = true;
+                                                          renameFinish(
+                                                              event.key === "Enter"
+                                                                  ? (event.currentTarget
+                                                                        .textContent ?? "")
+                                                                  : undefined,
+                                                          );
+                                                      }
+                                                  }
+                                                : undefined
+                                        }
+                                        ref={props.rename ? renameLabelRef : undefined}
+                                        role={props.rename ? "textbox" : undefined}
+                                        suppressContentEditableWarning={props.rename !== undefined}
+                                        tabIndex={props.rename ? 0 : undefined}
+                                        // A name ends in an ellipsis when the row's marks need
+                                        // its room, and names that share a prefix then read
+                                        // alike, so the whole name stays a hover away.
+                                        title={
+                                            props.rename || props.tooltip !== undefined
+                                                ? undefined
+                                                : item().label
+                                        }
+                                    >
+                                        {/* The row's own colour, with a near-white band wiping through
                         it. Busy is a passing state, so it may not restyle the name:
                         an unread row is already heavier and darker than its
                         neighbours, and painting the name again here would stack a
                         second emphasis on top of one the row had already earned.
                         Only the travelling band is new. */}
-                                    {props.rename ? (
-                                        props.rename.initialValue
-                                    ) : shimmerLabel() ? (
-                                        <ShimmerText sweep="sheen" tone="inherit">
-                                            {item().label}
-                                        </ShimmerText>
-                                    ) : (
-                                        item().label
-                                    )}
-                                </span>
-                                {item().kindMark ? (
-                                    <span
-                                        aria-label={item().kindMark!.label}
-                                        className="happy-sidebar__item-mark"
-                                        data-happy-desktop-ui="sidebar-item-kind-mark"
-                                        data-testid="sidebar-item-kind-mark"
-                                        role="img"
-                                        title={item().kindMark!.label}
-                                    >
-                                        <Icon name={item().kindMark!.icon} size={12} />
+                                        {props.rename ? (
+                                            props.rename.initialValue
+                                        ) : shimmerLabel() ? (
+                                            <ShimmerText sweep="sheen" tone="inherit">
+                                                {item().label}
+                                            </ShimmerText>
+                                        ) : (
+                                            item().label
+                                        )}
                                     </span>
-                                ) : null}
-                                {item().mark ? (
-                                    // The row's own `title` precedent: a bubble would be clipped
-                                    // by the list's scrollport and drawn under the next row.
-                                    <span
-                                        aria-label={item().mark!.label}
-                                        className="happy-sidebar__item-mark"
-                                        data-happy-desktop-ui="sidebar-item-mark"
-                                        data-testid="sidebar-item-mark"
-                                        role="img"
-                                        title={[item().mark!.label, item().mark!.detail]
-                                            .filter(Boolean)
-                                            .join("\n")}
-                                    >
-                                        <Icon name={item().mark!.icon} size={12} />
-                                    </span>
-                                ) : null}
-                                {item().tag ? (
-                                    <span
-                                        className="happy-sidebar__item-tag"
-                                        data-happy-desktop-ui="sidebar-item-tag"
-                                        data-testid="sidebar-item-tag"
-                                    >
-                                        {item().tag}
-                                    </span>
-                                ) : null}
-                                {item().attention ? (
-                                    <span
-                                        className="happy-sidebar__item-attention"
-                                        data-happy-desktop-ui="sidebar-item-attention"
-                                        data-testid="sidebar-item-attention"
-                                        title={item().attention!.label}
-                                    >
-                                        <span className="happy-sidebar__item-attention-count">
-                                            {String(item().attention!.count)}
+                                    {item().kindMark ? (
+                                        <span
+                                            aria-label={item().kindMark!.label}
+                                            className="happy-sidebar__item-mark"
+                                            data-happy-desktop-ui="sidebar-item-kind-mark"
+                                            data-testid="sidebar-item-kind-mark"
+                                            role="img"
+                                            title={item().kindMark!.label}
+                                        >
+                                            <Icon name={item().kindMark!.icon} size={12} />
                                         </span>
-                                        <span className="happy-sidebar__item-attention-label">
-                                            {item().attention!.label}
+                                    ) : null}
+                                    {item().mark ? (
+                                        // The row's own `title` precedent: a bubble would be clipped
+                                        // by the list's scrollport and drawn under the next row.
+                                        <span
+                                            aria-label={item().mark!.label}
+                                            className="happy-sidebar__item-mark"
+                                            data-happy-desktop-ui="sidebar-item-mark"
+                                            data-testid="sidebar-item-mark"
+                                            role="img"
+                                            title={[item().mark!.label, item().mark!.detail]
+                                                .filter(Boolean)
+                                                .join("\n")}
+                                        >
+                                            <Icon name={item().mark!.icon} size={12} />
                                         </span>
-                                    </span>
-                                ) : null}
-                                {item().voiceFocus ? (
-                                    <span
-                                        aria-label={t().shell.sidebar.voiceFocus}
-                                        className="happy-sidebar__item-voice"
-                                        data-happy-desktop-ui="sidebar-item-voice"
-                                        role="img"
-                                    >
-                                        <Icon name="mic" size={12} />
-                                    </span>
-                                ) : null}
-                            </>,
-                        )}
-                        {props.shortcut && props.shortcutAlwaysVisible ? (
-                            <KeyCap
-                                className="happy-sidebar__item-shortcut"
-                                decorative
-                                keys={props.shortcut.caps}
-                            />
-                        ) : null}
-                        {mentioned() ? (
-                            <CountBadge
-                                className="happy-sidebar__item-badge"
-                                count={item().badge!}
-                                max={99}
-                                mention={item().badgeMention === true}
-                                tone={item().badgeTone ?? "accent"}
-                            />
-                        ) : null}
-
-                        {showLifecycle() ? (
-                            <span
-                                className="happy-sidebar__item-lifecycle"
-                                data-happy-desktop-ui="sidebar-item-lifecycle"
-                                data-lifecycle={lifecycle()}
-                            >
-                                {item().lifecycleLabel}
-                            </span>
-                        ) : null}
-                        {showStatus() ? (
-                            <>
-                                {item().status === "working" ? (
-                                    <span
-                                        className="happy-sidebar__item-working"
-                                        data-happy-desktop-ui="sidebar-item-working"
-                                    >
-                                        {t().shell.sidebar.working}
-                                    </span>
-                                ) : null}
-                                <span
-                                    aria-hidden="true"
-                                    className="happy-sidebar__item-status"
-                                    data-happy-desktop-ui="sidebar-item-status"
-                                    data-status={item().status}
+                                    ) : null}
+                                    {item().tag ? (
+                                        <span
+                                            className="happy-sidebar__item-tag"
+                                            data-happy-desktop-ui="sidebar-item-tag"
+                                            data-testid="sidebar-item-tag"
+                                        >
+                                            {item().tag}
+                                        </span>
+                                    ) : null}
+                                    {item().attention ? (
+                                        <span
+                                            className="happy-sidebar__item-attention"
+                                            data-happy-desktop-ui="sidebar-item-attention"
+                                            data-testid="sidebar-item-attention"
+                                            title={item().attention!.label}
+                                        >
+                                            <span className="happy-sidebar__item-attention-count">
+                                                {String(item().attention!.count)}
+                                            </span>
+                                            <span className="happy-sidebar__item-attention-label">
+                                                {item().attention!.label}
+                                            </span>
+                                        </span>
+                                    ) : null}
+                                    {item().voiceFocus ? (
+                                        <span
+                                            aria-label={t().shell.sidebar.voiceFocus}
+                                            className="happy-sidebar__item-voice"
+                                            data-happy-desktop-ui="sidebar-item-voice"
+                                            role="img"
+                                        >
+                                            <Icon name="mic" size={12} />
+                                        </span>
+                                    ) : null}
+                                </>,
+                            )}
+                            {props.shortcut && props.shortcutAlwaysVisible ? (
+                                <KeyCap
+                                    className="happy-sidebar__item-shortcut"
+                                    decorative
+                                    keys={props.shortcut.caps}
                                 />
-                            </>
-                        ) : null}
-                        {lanes && showCount() ? (
-                            <span
-                                className="happy-sidebar__item-count"
-                                data-happy-desktop-ui="sidebar-item-count"
-                            >
-                                {String(item().count)}
-                            </span>
-                        ) : null}
-                        {lanes && !activityLeading() ? activityMark() : null}
-                    </>,
-                )}
+                            ) : null}
+                            {mentioned() ? (
+                                <CountBadge
+                                    className="happy-sidebar__item-badge"
+                                    count={item().badge!}
+                                    max={99}
+                                    mention={item().badgeMention === true}
+                                    tone={item().badgeTone ?? "accent"}
+                                />
+                            ) : null}
 
-                {showMeta() && item().trailingWidth === undefined ? (
-                    <span
-                        className="happy-sidebar__item-meta"
-                        data-happy-desktop-ui="sidebar-item-meta"
-                    >
-                        {item().meta}
-                    </span>
-                ) : null}
+                            {showLifecycle() ? (
+                                <span
+                                    className="happy-sidebar__item-lifecycle"
+                                    data-happy-desktop-ui="sidebar-item-lifecycle"
+                                    data-lifecycle={lifecycle()}
+                                >
+                                    {item().lifecycleLabel}
+                                </span>
+                            ) : null}
+                            {showStatus() ? (
+                                <>
+                                    {item().status === "working" ? (
+                                        <span
+                                            className="happy-sidebar__item-working"
+                                            data-happy-desktop-ui="sidebar-item-working"
+                                        >
+                                            {t().shell.sidebar.working}
+                                        </span>
+                                    ) : null}
+                                    <span
+                                        aria-hidden="true"
+                                        className="happy-sidebar__item-status"
+                                        data-happy-desktop-ui="sidebar-item-status"
+                                        data-status={item().status}
+                                    />
+                                </>
+                            ) : null}
+                            {lanes && showCount() ? (
+                                <span
+                                    className="happy-sidebar__item-count"
+                                    data-happy-desktop-ui="sidebar-item-count"
+                                >
+                                    {String(item().count)}
+                                </span>
+                            ) : null}
+                            {lanes && !activityLeading() ? activityMark() : null}
+                        </>,
+                    )}
 
-                {((state, controls, stats, swaps, count, mark) =>
-                    /* One lane at the trailing edge, and everything in it is ranged
+                    {showMeta() && item().trailingWidth === undefined ? (
+                        <span
+                            className="happy-sidebar__item-meta"
+                            data-happy-desktop-ui="sidebar-item-meta"
+                        >
+                            {item().meta}
+                        </span>
+                    ) : null}
+
+                    {((state, controls, stats, swaps, count, mark) =>
+                        /* One lane at the trailing edge, and everything in it is ranged
                    right. The Git delta is the last thing in flow, so at rest it
                    ends the row on the same column as the marks above and below
                    it. Work adds the activity cell after the delta and moves it
@@ -3597,102 +3664,103 @@ function SidebarRow({
                    controls are laid over the lane rather than placed in it, so
                    arriving and leaving costs no reflow: what they cover is
                    hidden where it stands. */
-                    state ||
-                    controls ||
-                    stats ||
-                    count !== undefined ||
-                    mark !== undefined ||
-                    item().trailingWidth !== undefined ? (
-                        <span
-                            className="happy-sidebar__item-trailing"
-                            data-happy-desktop-ui="sidebar-item-trailing"
-                            data-fixed={item().trailingWidth !== undefined ? "" : undefined}
-                            /* `alone` when the controls are all the lane holds: it
+                        state ||
+                        controls ||
+                        stats ||
+                        count !== undefined ||
+                        mark !== undefined ||
+                        item().trailingWidth !== undefined ? (
+                            <span
+                                className="happy-sidebar__item-trailing"
+                                data-happy-desktop-ui="sidebar-item-trailing"
+                                data-fixed={item().trailingWidth !== undefined ? "" : undefined}
+                                /* `alone` when the controls are all the lane holds: it
                                takes no width until they show. `covers` when they
                                lie over marks the lane reports at rest. Either way
                                the lane claims the same room while they show. */
-                            data-swaps={
-                                controls && swaps
-                                    ? state ||
-                                      stats ||
-                                      count !== undefined ||
-                                      mark !== undefined ||
-                                      item().trailingWidth !== undefined
-                                        ? "covers"
-                                        : "alone"
-                                    : undefined
-                            }
-                            style={{
-                                columnGap: SIDEBAR_TRAILING_GAP,
-                                ...(lanes
-                                    ? { minWidth: 0 }
-                                    : controls && swaps
-                                      ? {}
-                                      : { minWidth: trailingLaneMinWidth() }),
-                                ...(item().trailingWidth !== undefined
-                                    ? {
-                                          width: item().trailingWidth,
-                                          minWidth: item().trailingWidth,
-                                      }
-                                    : {}),
-                            }}
-                        >
-                            {showMeta() && item().trailingWidth !== undefined ? (
-                                <span
-                                    className="happy-sidebar__item-meta"
-                                    data-happy-desktop-ui="sidebar-item-meta"
-                                >
-                                    {item().meta}
-                                </span>
-                            ) : null}
-                            {count !== undefined ? (
-                                <span
-                                    className="happy-sidebar__item-count"
-                                    data-happy-desktop-ui="sidebar-item-count"
-                                >
-                                    {String(count)}
-                                </span>
-                            ) : null}
-                            {stats ? (
-                                <ChangeStats
-                                    added={stats.added}
-                                    className="happy-sidebar__item-change-stats"
-                                    data-happy-desktop-ui="sidebar-item-change-stats"
-                                    deleted={stats.deleted}
-                                />
-                            ) : null}
-                            {/* One cell at the edge: a mention outranks the
+                                data-swaps={
+                                    controls && swaps
+                                        ? state ||
+                                          stats ||
+                                          count !== undefined ||
+                                          mark !== undefined ||
+                                          item().trailingWidth !== undefined
+                                            ? "covers"
+                                            : "alone"
+                                        : undefined
+                                }
+                                style={{
+                                    columnGap: SIDEBAR_TRAILING_GAP,
+                                    ...(lanes
+                                        ? { minWidth: 0 }
+                                        : controls && swaps
+                                          ? {}
+                                          : { minWidth: trailingLaneMinWidth() }),
+                                    ...(item().trailingWidth !== undefined
+                                        ? {
+                                              width: item().trailingWidth,
+                                              minWidth: item().trailingWidth,
+                                          }
+                                        : {}),
+                                }}
+                            >
+                                {showMeta() && item().trailingWidth !== undefined ? (
+                                    <span
+                                        className="happy-sidebar__item-meta"
+                                        data-happy-desktop-ui="sidebar-item-meta"
+                                    >
+                                        {item().meta}
+                                    </span>
+                                ) : null}
+                                {count !== undefined ? (
+                                    <span
+                                        className="happy-sidebar__item-count"
+                                        data-happy-desktop-ui="sidebar-item-count"
+                                    >
+                                        {String(count)}
+                                    </span>
+                                ) : null}
+                                {stats ? (
+                                    <ChangeStats
+                                        added={stats.added}
+                                        className="happy-sidebar__item-change-stats"
+                                        data-happy-desktop-ui="sidebar-item-change-stats"
+                                        deleted={stats.deleted}
+                                    />
+                                ) : null}
+                                {/* One cell at the edge: a mention outranks the
                                 spinner, and the spinner outranks the plain dot,
                                 which comes back once the work is done. */}
-                            {mark === "mentioned" || (mark === "unread" && !state) ? (
-                                <span
-                                    className="happy-sidebar__item-unread-cell"
-                                    data-happy-desktop-ui="sidebar-item-unread-cell"
-                                >
-                                    {unreadMarkElement()}
-                                </span>
-                            ) : state ? (
-                                activityMark()
-                            ) : null}
-                            {controls ? trailingLane() : null}
-                        </span>
-                    ) : null)(
-                    lanes || activityLeading() ? undefined : activity(),
-                    trailingActions().length > 0,
-                    hasChangeStats() ? item().changeStats! : undefined,
-                    // Beside a trailing fold the controls take a place of their own:
-                    // nothing a row reports is covered while the pointer is on it.
-                    !lanes && swapsTrailing(),
-                    !lanes && showCount() ? item().count : undefined,
-                    leading() ? undefined : unreadMark(),
-                )}
-                {/* Only a row that folds has a fold at its edge. Revealed on hover, it
+                                {mark === "mentioned" || (mark === "unread" && !state) ? (
+                                    <span
+                                        className="happy-sidebar__item-unread-cell"
+                                        data-happy-desktop-ui="sidebar-item-unread-cell"
+                                    >
+                                        {unreadMarkElement()}
+                                    </span>
+                                ) : state ? (
+                                    activityMark()
+                                ) : null}
+                                {controls ? trailingLane() : null}
+                            </span>
+                        ) : null)(
+                        lanes || activityLeading() ? undefined : activity(),
+                        trailingActions().length > 0,
+                        hasChangeStats() ? item().changeStats! : undefined,
+                        // Beside a trailing fold the controls take a place of their own:
+                        // nothing a row reports is covered while the pointer is on it.
+                        !lanes && swapsTrailing(),
+                        !lanes && showCount() ? item().count : undefined,
+                        leading() ? undefined : unreadMark(),
+                    )}
+                    {/* Only a row that folds has a fold at its edge. Revealed on hover, it
                 is laid over the trailing lane and takes the delta's place while
                 it shows; always shown, it is the row's last column and the delta
                 stands left of it. A row with nothing to fold keeps no empty
                 column: what it reports ends at the row's edge. */}
-                {lanes ? foldControl() : null}
-            </>
+                    {lanes ? foldControl() : null}
+                </>
+            )}
         </Row>
     );
 }

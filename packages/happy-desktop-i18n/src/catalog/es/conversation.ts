@@ -65,6 +65,12 @@ export default translation<"es", typeof en>()({
         context: "Contexto",
         contextEmpty: "Aún no hay archivos de la tarea.",
         threadsEmpty: "Aún no hay hilos.",
+        threadStatus: {
+            working: "Trabajando",
+            waiting: "En espera",
+            awaitingInput: "Espera tu respuesta",
+            idle: "Inactivo",
+        },
         goalStatus: {
             active: "Activo",
             blocked: "Bloqueado",

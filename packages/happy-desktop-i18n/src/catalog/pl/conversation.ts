@@ -70,6 +70,12 @@ export default translation<"pl", typeof en>()({
         context: "Kontekst",
         contextEmpty: "Nie ma jeszcze plików zadania.",
         threadsEmpty: "Nie ma jeszcze wątków.",
+        threadStatus: {
+            working: "Pracuje",
+            waiting: "Czeka",
+            awaitingInput: "Czeka na twoją odpowiedź",
+            idle: "Bezczynny",
+        },
         goalStatus: {
             active: "Aktywny",
             blocked: "Zablokowany",

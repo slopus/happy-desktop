@@ -47,6 +47,12 @@ export default translation<"zh-Hans", typeof en>()({
         context: "上下文",
         contextEmpty: "还没有任务文件。",
         threadsEmpty: "还没有线程。",
+        threadStatus: {
+            working: "工作中",
+            waiting: "等待中",
+            awaitingInput: "正在等待你的回答",
+            idle: "空闲",
+        },
         goalStatus: {
             active: "进行中",
             blocked: "受阻",

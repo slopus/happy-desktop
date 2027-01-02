@@ -45,6 +45,12 @@ export default translation<"ko", typeof en>()({
         context: "컨텍스트",
         contextEmpty: "아직 작업 파일이 없습니다.",
         threadsEmpty: "아직 스레드가 없습니다.",
+        threadStatus: {
+            working: "작업 중",
+            waiting: "대기 중",
+            awaitingInput: "답변을 기다리고 있어요",
+            idle: "유휴",
+        },
         goalStatus: {
             active: "진행 중",
             blocked: "막힘",

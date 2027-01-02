@@ -18,7 +18,11 @@ export const threadRows: readonly SidebarItem[] = [
         kind: "workspace",
         label: "Server: stream activity sections",
         labelShimmer: false,
-        markHidden: true,
+        report: {
+            status: "Working",
+            text: "Streaming sections; the last two tests are running",
+            time: "now",
+        },
         depth: 0,
         status: "working",
         changeStats: { added: 57, deleted: 7 },
@@ -28,7 +32,11 @@ export const threadRows: readonly SidebarItem[] = [
         kind: "workspace",
         label: "Write the migration",
         labelShimmer: false,
-        markHidden: true,
+        report: {
+            status: "Waiting",
+            text: "Waiting for the staging backup to finish",
+            time: "12m",
+        },
         depth: 1,
         status: "waiting",
     },
@@ -37,7 +45,7 @@ export const threadRows: readonly SidebarItem[] = [
         kind: "workspace",
         label: "Desktop: second level of tabs",
         labelShimmer: false,
-        markHidden: true,
+        report: { status: "Needs your answer", time: "3h" },
         depth: 0,
         status: "awaitingInput",
     },
@@ -46,7 +54,7 @@ export const threadRows: readonly SidebarItem[] = [
         kind: "workspace",
         label: "Review",
         labelShimmer: false,
-        markHidden: true,
+        report: { status: "Idle", time: "Thu" },
         depth: 0,
     },
 ];
@@ -108,11 +116,11 @@ export function HappyAgentThreadsPanelPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Activity's Threads section for a task: its own live activity when it has one, then its task tree without the task itself, in the sidebar's own rows without avatars or headings, dragged into order as they are there."
+            summary="Activity's Threads section for a task: its own live activity when it has one, then its task tree without the task itself, in the sidebar's own rows: each led by its status, over the line its agent last wrote about it, and dragged into order as they are there."
             title="HappyAgentThreadsPanel"
         >
             <Specimen detail="380 px pane" label="Threads" number="00" stage="surface">
-                <div style={{ display: "flex", height: 240, width: 380 }}>
+                <div style={{ display: "flex", height: 260, width: 380 }}>
                     <ThreadsFixture />
                 </div>
             </Specimen>
@@ -127,7 +135,7 @@ export function HappyAgentThreadsPanelPage() {
                 </div>
             </Specimen>
             <Specimen detail="250 px pane" label="Narrow" number="02" stage="surface">
-                <div style={{ display: "flex", height: 240, width: 250 }}>
+                <div style={{ display: "flex", height: 260, width: 250 }}>
                     <ThreadsFixture />
                 </div>
             </Specimen>

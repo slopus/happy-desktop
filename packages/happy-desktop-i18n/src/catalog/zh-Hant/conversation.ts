@@ -47,6 +47,12 @@ export default translation<"zh-Hant", typeof en>()({
         context: "上下文",
         contextEmpty: "還沒有任務檔案。",
         threadsEmpty: "還沒有討論串。",
+        threadStatus: {
+            working: "運作中",
+            waiting: "等待中",
+            awaitingInput: "正在等待你的回覆",
+            idle: "閒置",
+        },
         goalStatus: {
             active: "進行中",
             blocked: "受阻",

@@ -70,6 +70,12 @@ export default translation<"ru", typeof en>()({
         context: "Контекст",
         contextEmpty: "Файлов задачи пока нет.",
         threadsEmpty: "Веток пока нет.",
+        threadStatus: {
+            working: "Работает",
+            waiting: "Ожидает",
+            awaitingInput: "Ждёт вашего ответа",
+            idle: "Простаивает",
+        },
         goalStatus: {
             active: "Активна",
             blocked: "Заблокирована",

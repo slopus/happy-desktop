@@ -5500,7 +5500,9 @@ function activitySettingsDialogsOf(
 /**
  * The open conversation's active subtasks as the sidebar rows they are, without
  * the conversation itself: its own at the top level, each followed by its own.
- * They are all threads, so none wears a mark of what it works in. Absent for a conversation no bot or task holds.
+ * They are all threads, so none wears a mark of what it works in: each leads
+ * with how it stands, over the line its agent last wrote about that. Absent for
+ * a conversation no bot or task holds.
  */
 function activityThreadsOf(
     bots: readonly HappyAgentBot[],
@@ -5508,7 +5510,28 @@ function activityThreadsOf(
     chatId: string | undefined,
     projects: readonly HappyAgentProjectGroup[],
     repositories: TaskRepositories | undefined,
+    now: number,
 ): readonly SidebarItem[] | undefined {
+    const reportOf = (
+        item: SidebarItem,
+        conversation: HappyAgentBotSubtask["conversation"] | undefined,
+    ): NonNullable<SidebarItem["report"]> => {
+        const words = t().conversation.activityPanel.threadStatus;
+        const status =
+            item.lifecycleLabel ??
+            words[item.status === undefined || item.status === "ready" ? "idle" : item.status];
+        // A question and a place not there yet outrank what the agent last wrote.
+        const text =
+            item.lifecycle === undefined && item.status !== "awaitingInput"
+                ? conversation?.statusLine?.text
+                : undefined;
+        const at = conversation?.lastActivityAt ?? conversation?.updatedAt;
+        return {
+            status,
+            ...(text ? { text } : {}),
+            ...(at === undefined ? {} : { time: localAgoTime(at, now) }),
+        };
+    };
     const rowsIn = (
         root: HappyAgentBot | HappyAgentTask,
         listed: readonly HappyAgentTaskRepository[] | undefined,
@@ -5516,22 +5539,25 @@ function activityThreadsOf(
         const open = [root, ...happyAgentBotSubtasks([root])].find(
             (entry) => entry.conversation.id === chatId,
         );
-        return open === undefined
-            ? undefined
-            : botSubtaskSidebarItems(
-                  open.subtasks,
-                  projects,
-                  false,
-                  "shown",
-                  0,
-                  repositories,
-                  listed,
-              ).map(
-                  ({ repositories: _repositories, contextAvatars: _contextAvatars, ...item }) => ({
-                      ...item,
-                      markHidden: true,
-                  }),
-              );
+        if (open === undefined) return undefined;
+        const conversations = new Map(
+            happyAgentBotSubtasks([open]).map((entry) => [
+                entry.conversation.id,
+                entry.conversation,
+            ]),
+        );
+        return botSubtaskSidebarItems(
+            open.subtasks,
+            projects,
+            false,
+            "shown",
+            0,
+            repositories,
+            listed,
+        ).map(({ repositories: _repositories, contextAvatars: _contextAvatars, ...item }) => ({
+            ...item,
+            report: reportOf(item, conversations.get(item.id)),
+        }));
     };
     for (const bot of bots) {
         const rows = rowsIn(bot, undefined);
@@ -15728,6 +15754,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         props.chatId,
         rows,
         props.taskRepositories,
+        now,
     );
     const workList =
         floatyPlaces.length > 0 || floatyOutputs.length > 0 ? (
