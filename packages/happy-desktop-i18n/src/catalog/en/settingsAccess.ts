@@ -41,9 +41,8 @@ export default source({
         andMore: plural({ one: "{names} and {count} more", other: "{names} and {count} more" }),
     },
     secretField: {
-        audience: "Audience",
+        audiences: "Audiences",
         subject: "Subject",
-        variable: "Variable name",
         name: "Name",
         description: "Description",
         usedBy: "Used by",
@@ -75,7 +74,7 @@ export default source({
     secretType: {
         oidc: "OIDC identity",
         oidcDescription:
-            "Signs agents in to AWS, Google Cloud, Azure or Vault with no stored key. Each use gets a new token that lasts 5 minutes.",
+            "Signs agents in to AWS, Google Cloud, Azure or Vault with no stored key. Agents ask for a token when they need one. It lasts 5 minutes.",
         endpoint: "Endpoint",
         endpointDescription:
             "Headers the network proxy adds to agents’ requests to the hosts you choose. Agents call the API without seeing the value.",
@@ -110,6 +109,7 @@ export default source({
     secretErrors: {
         audienceEmpty: "Enter an audience.",
         audienceInvalid: "Use up to {max} letters, digits and symbols, without spaces.",
+        audiencesMax: "Use up to {max} audiences.",
         totpKeyEmpty: "Paste the setup key or the setup link.",
         totpLinkKind: "Happy makes time-based codes only. This link is for another kind.",
         totpLinkUnreadable: "This link can’t be read. Copy it again from the site.",
@@ -147,7 +147,7 @@ export default source({
             "Agents can’t use this identity now. The server’s name may not work in a web address; a server owner can change it.",
         copyIssuer: "Copy issuer",
         copySubject: "Copy subject",
-        copyAudience: "Copy audience",
+        anyAudience: "Any audience",
     },
     secretAgents: {
         oidcNote:
@@ -376,11 +376,10 @@ export default source({
         viewOnly: "View only",
     },
     secretForm: {
-        audienceHint: "The audience your cloud expects. Google Cloud and Vault set their own.",
-        oidcVariableHint: "The environment variable that holds the token.",
+        limitAudiences: "Limit audiences",
+        limitAudiencesHint: "Agents can get tokens for any audience.",
+        audiencesHint: "One per line. Agents get tokens only for these.",
         oidcNoValue: "There is no value to store. You get the trust rule after creating it.",
-        algorithmAutomatic: "Automatic",
-        algorithmHint: "Automatic works with AWS, Google Cloud, Azure and Vault.",
         ownerHintTeam: "The whole team can use it. Agents get it only through a grant.",
         ownerHintMe: "Yours alone. Only runs you start can use it, and nobody else sees it.",
         valuesHidden:

@@ -92,9 +92,8 @@ export default translation<"ru", typeof en>()({
         }),
     },
     secretField: {
-        audience: "Аудитория",
+        audiences: "Аудитории",
         subject: "Субъект (subject)",
-        variable: "Имя переменной",
         name: "Название",
         description: "Описание",
         usedBy: "Где используется",
@@ -126,7 +125,7 @@ export default translation<"ru", typeof en>()({
     secretType: {
         oidc: "OIDC-идентичность",
         oidcDescription:
-            "Даёт агентам вход в AWS, Google Cloud, Azure или Vault без сохранённого ключа. При каждом использовании выдаётся новый токен на 5 минут.",
+            "Даёт агентам вход в AWS, Google Cloud, Azure или Vault без сохранённого ключа. Агент запрашивает токен, когда он нужен. Токен действует 5 минут.",
         endpoint: "Эндпоинт",
         endpointDescription:
             "Заголовки, которые сетевой прокси добавляет к запросам агентов к выбранным хостам. Агенты вызывают API, не видя значения.",
@@ -167,6 +166,7 @@ export default translation<"ru", typeof en>()({
     secretErrors: {
         audienceEmpty: "Введите аудиторию.",
         audienceInvalid: "Не более {max} букв, цифр и символов, без пробелов.",
+        audiencesMax: "Не более {max} аудиторий.",
         totpKeyEmpty: "Вставьте ключ или ссылку настройки.",
         totpLinkKind: "Happy создаёт только коды на основе времени. Эта ссылка для другого типа.",
         totpLinkUnreadable: "Не удаётся прочитать ссылку. Скопируйте её с сайта ещё раз.",
@@ -204,7 +204,7 @@ export default translation<"ru", typeof en>()({
             "Агенты сейчас не могут использовать эту идентичность. Возможно, имя сервера не подходит для веб-адреса: владелец сервера может его изменить.",
         copyIssuer: "Скопировать издателя",
         copySubject: "Скопировать субъект",
-        copyAudience: "Скопировать аудиторию",
+        anyAudience: "Любая аудитория",
     },
     secretAgents: {
         oidcNote:
@@ -445,11 +445,10 @@ export default translation<"ru", typeof en>()({
         viewOnly: "Только просмотр",
     },
     secretForm: {
-        audienceHint: "Аудитория, которую ожидает ваше облако. В Google Cloud и Vault она своя.",
-        oidcVariableHint: "Переменная окружения, в которой будет токен.",
+        limitAudiences: "Ограничить аудитории",
+        limitAudiencesHint: "Агенты могут получать токены для любой аудитории.",
+        audiencesHint: "По одной в строке. Агенты получают токены только для них.",
         oidcNoValue: "Сохранять значение не нужно. Правило доверия появится после создания.",
-        algorithmAutomatic: "Автоматически",
-        algorithmHint: "Автоматический выбор подходит для AWS, Google Cloud, Azure и Vault.",
         ownerHintTeam:
             "Использовать его может вся команда. Агенты получают его только через выдачу доступа.",
         ownerHintMe:

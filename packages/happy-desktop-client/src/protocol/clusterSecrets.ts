@@ -133,13 +133,6 @@ const environmentPublicInputSchema = Type.Object({
     variables: Type.Optional(Type.Array(secretEnvironmentVariableNameSchema, { maxItems: 256 })),
 });
 
-/** How the cluster signs an identity's tokens. */
-export const clusterOidcAlgorithmSchema = Type.Union([
-    Type.Literal("ES256"),
-    Type.Literal("RS256"),
-]);
-export type ClusterOidcAlgorithm = Static<typeof clusterOidcAlgorithmSchema>;
-
 /** Printable ASCII without spaces. */
 const oidcAudienceSchema = Type.String({
     maxLength: 256,
@@ -147,26 +140,26 @@ const oidcAudienceSchema = Type.String({
     pattern: "^[\\x21-\\x7E]+$",
 });
 
-/** An OIDC identity's settings. `algorithm` is there only when someone chose it. */
+/**
+ * The only audiences an OIDC identity's tokens are made for, compared as whole
+ * strings. An empty list allows any audience.
+ */
 export const clusterOidcPublicSchema = Type.Object({
-    algorithm: Type.Optional(clusterOidcAlgorithmSchema),
-    audience: oidcAudienceSchema,
-    variable: secretEnvironmentVariableNameSchema,
+    audiences: Type.Array(oidcAudienceSchema, { maxItems: 32 }),
 });
 export type ClusterOidcPublic = Static<typeof clusterOidcPublicSchema>;
 
-/** An OIDC identity's settings as sent; `variable` defaults to `OIDC_TOKEN`. */
-export const clusterOidcPublicInputSchema = Type.Object({
-    algorithm: Type.Optional(clusterOidcAlgorithmSchema),
-    audience: oidcAudienceSchema,
-    variable: Type.Optional(secretEnvironmentVariableNameSchema),
-});
+/** An OIDC identity's settings as sent; without `audiences` any audience is allowed. */
+export const clusterOidcPublicInputSchema = Type.Object(
+    { audiences: Type.Optional(Type.Array(oidcAudienceSchema, { maxItems: 32 })) },
+    { additionalProperties: false },
+);
 export type ClusterOidcPublicInput = Static<typeof clusterOidcPublicInputSchema>;
 
 /** What an outside service is told to trust, as the cluster signs it now. */
 export const clusterOidcIdentitySchema = Type.Object({
-    algorithm: clusterOidcAlgorithmSchema,
-    audience: Type.String(),
+    /** Empty for any audience. */
+    audiences: Type.Array(Type.String()),
     /** `null` while the server cannot issue tokens. */
     issuer: Nullable(Type.String()),
     subject: Type.String(),
@@ -180,6 +173,8 @@ export const clusterSecretUseSchema = Type.Union([
     Type.Literal("ssh"),
     Type.Literal("mcp"),
     Type.Literal("environment"),
+    /** Agents get its tokens with `get_oidc_token`. */
+    Type.Literal("oidc"),
 ]);
 export type ClusterSecretUse = Static<typeof clusterSecretUseSchema>;
 
@@ -190,7 +185,7 @@ const environmentUsesSchema = Type.Array(
     Type.Union([Type.Literal("environment"), Type.Literal("mcp")]),
 );
 
-const oidcUsesSchema = Type.Array(Type.Literal("environment"));
+const oidcUsesSchema = Type.Array(Type.Literal("oidc"));
 
 export const clusterSecretTypeSchema = Type.Union([
     Type.Literal("endpoint"),
@@ -451,13 +446,13 @@ export const createClusterSecretRequestSchema = Type.Union([
         },
         { additionalProperties: false },
     ),
-    /** An identity has no material: the cluster signs a token at each use. */
+    /** An identity has no material: the cluster signs a token each time an agent asks for one. */
     Type.Object(
         {
             ...createFields,
-            public: clusterOidcPublicInputSchema,
+            public: Type.Optional(clusterOidcPublicInputSchema),
             type: Type.Literal("oidc"),
-            uses: oidcUsesSchema,
+            uses: Type.Optional(oidcUsesSchema),
         },
         { additionalProperties: false },
     ),

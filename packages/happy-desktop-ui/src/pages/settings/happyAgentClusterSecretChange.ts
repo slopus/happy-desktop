@@ -216,9 +216,8 @@ export function happyAgentClusterSecretShapeDraftOf(
         case "oidc":
             return {
                 type: "oidc",
-                audience: current.public.audience,
-                variable: current.public.variable,
-                algorithm: current.public.algorithm ?? "",
+                limited: current.public.audiences.length > 0,
+                audiences: current.public.audiences.join("\n"),
             };
     }
 }
@@ -559,13 +558,11 @@ function publicRows(
         ];
     }
     if (a.type === "oidc" && b.type === "oidc") {
-        const algorithm = (p: HappyAgentClusterOidcPublic) =>
-            text(p.algorithm ?? t().settingsAccess.secretForm.algorithmAutomatic);
-        return [
-            [field.audience, text(a.public.audience), text(b.public.audience)],
-            [field.variable, text(a.public.variable), text(b.public.variable)],
-            [field.algorithm, algorithm(a.public), algorithm(b.public)],
-        ];
+        const audiences = (p: HappyAgentClusterOidcPublic) =>
+            p.audiences.length === 0
+                ? text(t().settingsAccess.secretOidc.anyAudience)
+                : list(p.audiences);
+        return [[field.audiences, audiences(a.public), audiences(b.public)]];
     }
     return [];
 }

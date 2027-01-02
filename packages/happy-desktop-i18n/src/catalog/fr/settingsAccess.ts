@@ -70,9 +70,8 @@ export default translation<"fr", typeof en>()({
         }),
     },
     secretField: {
-        audience: "Audience",
+        audiences: "Audiences",
         subject: "Sujet (subject)",
-        variable: "Nom de variable",
         name: "Nom",
         description: "Description",
         usedBy: "Utilisé par",
@@ -104,7 +103,7 @@ export default translation<"fr", typeof en>()({
     secretType: {
         oidc: "Identité OIDC",
         oidcDescription:
-            "Connecte les agents à AWS, Google Cloud, Azure ou Vault sans clé enregistrée. Chaque utilisation reçoit un nouveau jeton valable 5 minutes.",
+            "Connecte les agents à AWS, Google Cloud, Azure ou Vault sans clé enregistrée. Les agents demandent un jeton quand ils en ont besoin. Il dure 5 minutes.",
         endpoint: "Point de terminaison",
         endpointDescription:
             "Des en-têtes que le proxy réseau ajoute aux requêtes des agents vers les hôtes choisis. Les agents appellent l’API sans voir la valeur.",
@@ -144,6 +143,7 @@ export default translation<"fr", typeof en>()({
     secretErrors: {
         audienceEmpty: "Saisissez une audience.",
         audienceInvalid: "Utilisez jusqu’à {max} lettres, chiffres et symboles, sans espaces.",
+        audiencesMax: "Utilisez jusqu’à {max} audiences.",
         totpKeyEmpty: "Collez la clé ou le lien de configuration.",
         totpLinkKind:
             "Happy ne génère que des codes basés sur le temps. Ce lien est d’un autre type.",
@@ -183,7 +183,7 @@ export default translation<"fr", typeof en>()({
             "Les agents ne peuvent pas utiliser cette identité pour le moment. Le nom du serveur ne convient peut-être pas à une adresse web ; un propriétaire du serveur peut le changer.",
         copyIssuer: "Copier l’émetteur",
         copySubject: "Copier le sujet",
-        copyAudience: "Copier l’audience",
+        anyAudience: "Toute audience",
     },
     secretAgents: {
         oidcNote:
@@ -425,13 +425,11 @@ export default translation<"fr", typeof en>()({
         viewOnly: "Lecture seule",
     },
     secretForm: {
-        audienceHint:
-            "L’audience attendue par votre cloud. Google Cloud et Vault définissent la leur.",
-        oidcVariableHint: "La variable d’environnement qui contient le jeton.",
+        limitAudiences: "Limiter les audiences",
+        limitAudiencesHint: "Les agents peuvent obtenir des jetons pour toute audience.",
+        audiencesHint: "Une par ligne. Les agents n’obtiennent des jetons que pour celles-ci.",
         oidcNoValue:
             "Il n’y a aucune valeur à enregistrer. La règle de confiance s’affiche après la création.",
-        algorithmAutomatic: "Automatique",
-        algorithmHint: "Automatique fonctionne avec AWS, Google Cloud, Azure et Vault.",
         ownerHintTeam: "Toute l’équipe peut l’utiliser. Un agent ne l’obtient que par attribution.",
         ownerHintMe:
             "Rien qu’à vous. Seules les exécutions que vous lancez peuvent l’utiliser, et personne d’autre ne le voit.",

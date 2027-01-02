@@ -42,9 +42,8 @@ export default translation<"zh-Hans", typeof en>()({
         andMore: plural({ other: "{names}等 {count} 项" }),
     },
     secretField: {
-        audience: "受众",
+        audiences: "受众",
         subject: "主体",
-        variable: "变量名称",
         name: "名称",
         description: "描述",
         usedBy: "使用方",
@@ -76,7 +75,7 @@ export default translation<"zh-Hans", typeof en>()({
     secretType: {
         oidc: "OIDC 身份",
         oidcDescription:
-            "无需存储密钥，即可让智能体登录 AWS、Google Cloud、Azure 或 Vault。每次使用都会获得一个有效期 5 分钟的新令牌。",
+            "无需存储密钥，即可让智能体登录 AWS、Google Cloud、Azure 或 Vault。智能体在需要时获取有效期 5 分钟的令牌。",
         endpoint: "端点",
         endpointDescription:
             "网络代理在智能体向你所选主机发出的请求中添加的标头。智能体调用 API 时看不到其值。",
@@ -111,6 +110,7 @@ export default translation<"zh-Hans", typeof en>()({
     secretErrors: {
         audienceEmpty: "请输入受众。",
         audienceInvalid: "请使用最多 {max} 个字母、数字和符号，不含空格。",
+        audiencesMax: "最多使用 {max} 个受众。",
         totpKeyEmpty: "请粘贴设置密钥或设置链接。",
         totpLinkKind: "Happy 仅生成基于时间的验证码。此链接属于其他类型。",
         totpLinkUnreadable: "无法读取此链接。请从网站重新复制。",
@@ -147,7 +147,7 @@ export default translation<"zh-Hans", typeof en>()({
             "智能体目前无法使用此身份。服务器名称可能不能用于网址，服务器所有者可以更改它。",
         copyIssuer: "复制签发方",
         copySubject: "复制主体",
-        copyAudience: "复制受众",
+        anyAudience: "任何受众",
     },
     secretAgents: {
         oidcNote: "你关联的智能体可以用此身份行事。它的子任务和助手不会获得此身份。",
@@ -366,11 +366,10 @@ export default translation<"zh-Hans", typeof en>()({
         viewOnly: "仅查看",
     },
     secretForm: {
-        audienceHint: "你的云服务所要求的受众。Google Cloud 和 Vault 使用各自设定的值。",
-        oidcVariableHint: "存放令牌的环境变量。",
+        limitAudiences: "限制受众",
+        limitAudiencesHint: "智能体可以获取面向任何受众的令牌。",
+        audiencesHint: "每行一个。智能体只能获取面向这些受众的令牌。",
         oidcNoValue: "无需存储任何值。创建后会显示信任规则。",
-        algorithmAutomatic: "自动",
-        algorithmHint: "自动适用于 AWS、Google Cloud、Azure 和 Vault。",
         ownerHintTeam: "整个团队都可以使用。智能体只能通过授权获得。",
         ownerHintMe: "仅限你本人。只有你启动的运行可以使用，其他人看不到。",
         valuesHidden: "值只发送一次，你和其他任何人都无法回读，也永远不会显示在此列表中。",

@@ -42,9 +42,8 @@ export default translation<"zh-Hant", typeof en>()({
         andMore: plural({ other: "{names}等 {count} 項" }),
     },
     secretField: {
-        audience: "受眾",
+        audiences: "受眾",
         subject: "主體",
-        variable: "變數名稱",
         name: "名稱",
         description: "描述",
         usedBy: "使用方",
@@ -76,7 +75,7 @@ export default translation<"zh-Hant", typeof en>()({
     secretType: {
         oidc: "OIDC 身分",
         oidcDescription:
-            "無需儲存金鑰，即可讓代理程式登入 AWS、Google Cloud、Azure 或 Vault。每次使用都會獲得一個有效期 5 分鐘的新權杖。",
+            "無需儲存金鑰，即可讓代理程式登入 AWS、Google Cloud、Azure 或 Vault。代理程式在需要時取得有效期 5 分鐘的權杖。",
         endpoint: "端點",
         endpointDescription:
             "網路 Proxy 在代理程式向你所選主機發出的請求中新增的標頭。代理程式呼叫 API 時看不到其值。",
@@ -111,6 +110,7 @@ export default translation<"zh-Hant", typeof en>()({
     secretErrors: {
         audienceEmpty: "請輸入受眾。",
         audienceInvalid: "請使用最多 {max} 個字母、數字和符號，不含空格。",
+        audiencesMax: "最多使用 {max} 個受眾。",
         totpKeyEmpty: "請貼上設定金鑰或設定連結。",
         totpLinkKind: "Happy 僅產生基於時間的驗證碼。此連結屬於其他類型。",
         totpLinkUnreadable: "無法讀取此連結。請從網站重新複製。",
@@ -147,7 +147,7 @@ export default translation<"zh-Hant", typeof en>()({
             "代理程式目前無法使用此身分。伺服器名稱可能不能用於網址，伺服器所有者可以更改它。",
         copyIssuer: "複製簽發方",
         copySubject: "複製主體",
-        copyAudience: "複製受眾",
+        anyAudience: "任何受眾",
     },
     secretAgents: {
         oidcNote: "你附加的代理程式可以用此身分行事。它的子任務和助手不會獲得此身分。",
@@ -366,11 +366,10 @@ export default translation<"zh-Hant", typeof en>()({
         viewOnly: "僅查看",
     },
     secretForm: {
-        audienceHint: "你的雲端服務所要求的受眾。Google Cloud 和 Vault 使用各自設定的值。",
-        oidcVariableHint: "存放權杖的環境變數。",
+        limitAudiences: "限制受眾",
+        limitAudiencesHint: "代理程式可以取得面向任何受眾的權杖。",
+        audiencesHint: "每行一個。代理程式只能取得面向這些受眾的權杖。",
         oidcNoValue: "無需儲存任何值。建立後會顯示信任規則。",
-        algorithmAutomatic: "自動",
-        algorithmHint: "自動適用於 AWS、Google Cloud、Azure 和 Vault。",
         ownerHintTeam: "整個團隊都可以使用。代理程式只能透過授權獲得。",
         ownerHintMe: "僅限你本人。只有你啟動的執行可以使用，其他人看不到。",
         valuesHidden: "值只傳送一次，你和其他任何人都無法讀回，也永遠不會顯示在此清單中。",

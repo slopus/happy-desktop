@@ -28,6 +28,8 @@ import {
     endpointHeaders,
     gitValueDraft,
     HAPPY_AGENT_CLUSTER_OIDC_AUDIENCES,
+    happyAgentClusterOidcAudiencesFrom,
+    happyAgentClusterOidcAudiencesText,
     HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT,
     HAPPY_AGENT_CLUSTER_SECRET_TYPES,
     HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT,
@@ -41,7 +43,6 @@ import {
     happyAgentClusterTotpSettingsText,
     type HappyAgentClusterGitMethod,
     type HappyAgentClusterGitOperation,
-    type HappyAgentClusterOidcAlgorithm,
     type HappyAgentClusterSecretCreateDraft,
     type HappyAgentClusterSecretCreateInput,
     type HappyAgentClusterSecretErrors,
@@ -115,7 +116,6 @@ const EXAMPLES = {
     variable: "SENTRY_DSN",
     totpKey: "JBSW Y3DP EHPK 3PXP",
     audience: "sts.amazonaws.com",
-    oidcVariable: "OIDC_TOKEN",
 } as const;
 
 function messageOf(reason: unknown): string {
@@ -356,7 +356,8 @@ export function HappyAgentClusterSecretCreateDialog(
                                 }
                                 value={draft.description}
                             />
-                            {props.temporary ? null : (
+                            {/* An identity keeps nothing that could go stale. */}
+                            {props.temporary || draft.shape.type === "oidc" ? null : (
                                 <Select
                                     disabled={disabled}
                                     hint={
@@ -905,117 +906,63 @@ function ShapeFields(props: ShapeFieldsProps) {
                 </>
             );
         }
-        case "oidc":
+        case "oidc": {
+            const typed = happyAgentClusterOidcAudiencesFrom(shape.audiences);
+            const audiences = (next: string) =>
+                props.onChange({ ...draft, shape: { ...shape, audiences: next } });
             return (
-                <>
-                    <Box className="happy-agent-cluster-secret-form__field happy-agent-cluster-secret-form__field--wide">
-                        <TextField
-                            autoComplete="off"
-                            disabled={disabled}
-                            error={error("audience")}
-                            fullWidth
-                            hint={words.audienceHint}
-                            label={field.audience}
-                            labelAside={aside(field.audience)}
-                            onSubmit={props.onSubmit}
-                            onValueChange={(audience) =>
-                                props.onChange({ ...draft, shape: { ...shape, audience } })
-                            }
-                            placeholder={EXAMPLES.audience}
-                            value={shape.audience}
-                        />
-                        <Box className="happy-agent-cluster-secret-form__checks">
-                            {HAPPY_AGENT_CLUSTER_OIDC_AUDIENCES.map(({ name, audience }) => (
-                                <Button
-                                    aria-pressed={shape.audience.trim() === audience}
-                                    disabled={disabled}
-                                    key={name}
-                                    onClick={() =>
-                                        props.onChange({ ...draft, shape: { ...shape, audience } })
-                                    }
-                                    size="small"
-                                    title={audience}
-                                    variant="secondary"
-                                >
-                                    {name}
-                                </Button>
-                            ))}
-                        </Box>
-                    </Box>
-                    {diff(field.audience)}
-                    <TextField
-                        autoComplete="off"
+                <Box className="happy-agent-cluster-secret-form__field happy-agent-cluster-secret-form__field--wide">
+                    <Checkbox
+                        checked={shape.limited}
                         disabled={disabled}
-                        error={error("variable")}
-                        fullWidth
-                        hint={words.oidcVariableHint}
-                        label={field.variable}
-                        labelAside={aside(field.variable)}
-                        onSubmit={props.onSubmit}
-                        onValueChange={(variable) =>
-                            props.onChange({ ...draft, shape: { ...shape, variable } })
+                        label={words.limitAudiences}
+                        onChange={(limited) =>
+                            props.onChange({ ...draft, shape: { ...shape, limited } })
                         }
-                        placeholder={EXAMPLES.oidcVariable}
-                        value={shape.variable}
                     />
-                    {diff(field.variable)}
-                    <OidcAdvanced initialOpen={shape.algorithm !== ""}>
-                        <Select
-                            disabled={disabled}
-                            hint={words.algorithmHint}
-                            label={field.algorithm}
-                            onValueChange={(next) =>
-                                props.onChange({
-                                    ...draft,
-                                    shape: {
-                                        ...shape,
-                                        algorithm:
-                                            OIDC_ALGORITHMS.find(
-                                                (candidate) => candidate === next,
-                                            ) ?? "",
-                                    },
-                                })
-                            }
-                            options={[
-                                { value: "", label: words.algorithmAutomatic },
-                                ...OIDC_ALGORITHMS.map((algorithm) => ({
-                                    value: algorithm,
-                                    label: algorithm,
-                                })),
-                            ]}
-                            size="small"
-                            value={shape.algorithm}
-                        />
-                        {diff(field.algorithm)}
-                    </OidcAdvanced>
-                </>
+                    {shape.limited ? (
+                        <>
+                            <TextField
+                                autoComplete="off"
+                                disabled={disabled}
+                                error={error("audiences")}
+                                fullWidth
+                                hint={words.audiencesHint}
+                                label={field.audiences}
+                                labelAside={aside(field.audiences)}
+                                multiline
+                                onValueChange={audiences}
+                                placeholder={EXAMPLES.audience}
+                                rows={3}
+                                value={shape.audiences}
+                            />
+                            <Box className="happy-agent-cluster-secret-form__presets">
+                                {HAPPY_AGENT_CLUSTER_OIDC_AUDIENCES.map(({ name, audience }) => (
+                                    <Button
+                                        disabled={disabled || typed.includes(audience)}
+                                        icon="plus"
+                                        key={name}
+                                        onClick={() => audiences([...typed, audience].join("\n"))}
+                                        size="small"
+                                        title={audience}
+                                        variant="secondary"
+                                    >
+                                        {name}
+                                    </Button>
+                                ))}
+                            </Box>
+                        </>
+                    ) : (
+                        <span className="happy-agent-cluster-secret-form__hint">
+                            {words.limitAudiencesHint}
+                        </span>
+                    )}
+                    {diff(field.audiences)}
+                </Box>
             );
+        }
     }
 }
-
-/** The settings few identities need, shut until asked for or already chosen. */
-function OidcAdvanced(props: { readonly initialOpen: boolean; readonly children: ReactNode }) {
-    const [open, setOpen] = useState(props.initialOpen);
-    return (
-        <Box
-            className="happy-agent-cluster-secret-form__group"
-            data-happy-desktop-ui="happy-agent-cluster-secret-oidc-advanced"
-        >
-            <button
-                aria-expanded={open}
-                className="happy-agent-cluster-secret-form__more"
-                onClick={() => setOpen(!open)}
-                type="button"
-            >
-                <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
-                {t().settingsAccess.secretForm.advanced}
-            </button>
-            {open ? props.children : null}
-        </Box>
-    );
-}
-
-const OIDC_ALGORITHMS: readonly HappyAgentClusterOidcAlgorithm[] = ["ES256", "RS256"];
 
 const TOTP_ALGORITHMS: readonly HappyAgentClusterTotpAlgorithm[] = ["SHA1", "SHA256", "SHA512"];
 const TOTP_DIGITS: readonly HappyAgentClusterTotpDigits[] = [6, 7, 8];
@@ -2333,21 +2280,21 @@ function allFacts(
             facts.push([words.codes, happyAgentClusterTotpSettingsText(secret.public)]);
             break;
         case "oidc":
-            facts.push(
-                [field.variable, secret.public.variable],
-                [field.algorithm, secret.oidc.algorithm],
-            );
+            facts.push([
+                field.audiences,
+                happyAgentClusterOidcAudiencesText(secret.public.audiences),
+            ]);
             break;
     }
-    facts.push(
-        [
+    /* An identity has one use, which its type already says. */
+    if (secret.type !== "oidc")
+        facts.push([
             field.usedBy,
             secret.uses
                 .map((use) => HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT[use])
                 .join(t().settingsAccess.list.separator),
-        ],
-        [words.youCan, accessText(secret.access)],
-    );
+        ]);
+    facts.push([words.youCan, accessText(secret.access)]);
     return facts;
 }
 

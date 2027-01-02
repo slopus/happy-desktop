@@ -919,13 +919,12 @@ describe("OIDC identities", () => {
         type: "oidc",
         name: "AWS deploy",
         description: "",
-        public: { audience: "sts.amazonaws.com", variable: "OIDC_TOKEN" },
-        uses: ["environment"],
+        public: { audiences: ["sts.amazonaws.com"] },
+        uses: ["oidc"],
         oidc: {
             issuer: "https://acme.happy.test/oidc/3f9a",
             subject: "secret:o1i2d3c4i5d6e7n8t9i0t1y2",
-            audience: "sts.amazonaws.com",
-            algorithm: "ES256",
+            audiences: ["sts.amazonaws.com"],
             tokenSeconds: 300,
         },
         scope: "global",
@@ -990,21 +989,19 @@ describe("OIDC identities", () => {
         const shown: unknown[] = [];
         store.subscribe(() => shown.push(store.get().secrets[0]?.reach.agents));
 
-        const audience = { audience: "vault", variable: "OIDC_TOKEN" };
-        await expect(
-            store.secretUpdate(identity.id, "old", { public: audience }),
-        ).rejects.toThrow();
+        const limit = { audiences: ["vault"] };
+        await expect(store.secretUpdate(identity.id, "old", { public: limit })).rejects.toThrow();
         await expect(store.secretOwnerChange(identity.id, "old", "me")).rejects.toThrow();
         expect(shown.length).toBeGreaterThan(0);
         for (const each of shown) expect(each).toEqual(agents);
     });
 
-    it("creates one without material and gives its ID, then changes its audience with no value", async () => {
+    it("creates one without material and gives its ID, then limits its audiences with no value", async () => {
         const changed = {
             ...identity,
             version: "v-oidc-2",
-            public: { audience: "vault", variable: "OIDC_TOKEN" },
-            oidc: { ...identity.oidc, audience: "vault" },
+            public: { audiences: ["vault"] },
+            oidc: { ...identity.oidc, audiences: ["vault"] },
         };
         const patches: unknown[] = [];
         const wire = cluster({
@@ -1027,8 +1024,8 @@ describe("OIDC identities", () => {
                 name: "AWS deploy",
                 description: "",
                 owner: "team",
-                public: { audience: "sts.amazonaws.com", variable: "OIDC_TOKEN" },
-                uses: ["environment"],
+                public: { audiences: ["sts.amazonaws.com"] },
+                uses: ["oidc"],
             }),
         ).resolves.toBe(identity.id);
         expect(wire.sent.find(({ method }) => method === "POST")?.body).toEqual({
@@ -1036,8 +1033,8 @@ describe("OIDC identities", () => {
             name: "AWS deploy",
             description: "",
             owner: "team",
-            public: { audience: "sts.amazonaws.com", variable: "OIDC_TOKEN" },
-            uses: ["environment"],
+            public: { audiences: ["sts.amazonaws.com"] },
+            uses: ["oidc"],
             mutationId: expect.any(String),
         });
         await store.secretUpdate(identity.id, "v-oidc-1", { public: changed.public });
@@ -1048,7 +1045,7 @@ describe("OIDC identities", () => {
                 headers: { "if-match": "v-oidc-1" },
             },
         ]);
-        expect(store.get().secrets[0]).toMatchObject({ oidc: { audience: "vault" } });
+        expect(store.get().secrets[0]).toMatchObject({ oidc: { audiences: ["vault"] } });
     });
 
     it("attaches it to an agent and takes it back, showing each at once", async () => {

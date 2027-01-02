@@ -42,9 +42,8 @@ export default translation<"ja", typeof en>()({
         andMore: plural({ other: "{names}、ほか{count}件" }),
     },
     secretField: {
-        audience: "オーディエンス",
+        audiences: "オーディエンス",
         subject: "サブジェクト",
-        variable: "変数名",
         name: "名前",
         description: "説明",
         usedBy: "使用先",
@@ -76,7 +75,7 @@ export default translation<"ja", typeof en>()({
     secretType: {
         oidc: "OIDC ID",
         oidcDescription:
-            "キーを保存せずに、エージェントを AWS、Google Cloud、Azure、Vault にサインインさせます。使用のたびに、5分間有効な新しいトークンが発行されます。",
+            "キーを保存せずに、エージェントを AWS、Google Cloud、Azure、Vault にサインインさせます。エージェントは必要なときに、5分間有効なトークンを取得します。",
         endpoint: "エンドポイント",
         endpointDescription:
             "選択したホストへのエージェントのリクエストに、ネットワークプロキシが追加するヘッダー。エージェントは値を見ることなく API を呼び出せます。",
@@ -111,6 +110,7 @@ export default translation<"ja", typeof en>()({
     secretErrors: {
         audienceEmpty: "オーディエンスを入力してください。",
         audienceInvalid: "空白を含まない英数字と記号を{max}文字以内で入力してください。",
+        audiencesMax: "オーディエンスは{max}件以内にしてください。",
         totpKeyEmpty: "セットアップキーまたはセットアップリンクを貼り付けてください。",
         totpLinkKind:
             "Happy が生成できるのは時間ベースのコードのみです。このリンクは別の種類のものです。",
@@ -150,7 +150,7 @@ export default translation<"ja", typeof en>()({
             "エージェントは現在この ID を使用できません。サーバー名が Web アドレスに使えない可能性があります。サーバーのオーナーが変更できます。",
         copyIssuer: "発行元をコピー",
         copySubject: "サブジェクトをコピー",
-        copyAudience: "オーディエンスをコピー",
+        anyAudience: "すべてのオーディエンス",
     },
     secretAgents: {
         oidcNote:
@@ -384,12 +384,10 @@ export default translation<"ja", typeof en>()({
         viewOnly: "閲覧のみ",
     },
     secretForm: {
-        audienceHint:
-            "クラウド側が想定するオーディエンスです。Google Cloud と Vault では独自の値を設定します。",
-        oidcVariableHint: "トークンが入る環境変数です。",
+        limitAudiences: "オーディエンスを制限",
+        limitAudiencesHint: "エージェントは任意のオーディエンス向けのトークンを取得できます。",
+        audiencesHint: "1行に1つ入力します。エージェントはこれら向けのトークンだけを取得できます。",
         oidcNoValue: "保存する値はありません。信頼ルールは作成後に表示されます。",
-        algorithmAutomatic: "自動",
-        algorithmHint: "自動は AWS、Google Cloud、Azure、Vault で使えます。",
         ownerHintTeam: "チーム全体で使用できます。エージェントは付与された場合にのみ使用できます。",
         ownerHintMe:
             "あなた専用です。使用できるのはあなたが開始した実行だけで、ほかの人には表示されません。",

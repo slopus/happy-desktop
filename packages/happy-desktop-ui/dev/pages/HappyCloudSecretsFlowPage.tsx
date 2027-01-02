@@ -61,12 +61,11 @@ const awsIdentity: Extract<HappyAgentClusterSecretRow, { type: "oidc" }> = {
     type: "oidc",
     name: "AWS deploy",
     description: "Deploys to the production account",
-    public: { audience: "sts.amazonaws.com", variable: "OIDC_TOKEN" },
+    public: { audiences: [] },
     oidc: {
         issuer: "https://acme.happy-clusters.com/oidc/3f9ac1d27be84056a1f2c3d4e5f607e1",
         subject: "secret:w7x2k9q4m1r8t5y3u6i0o2pa",
-        audience: "sts.amazonaws.com",
-        algorithm: "ES256",
+        audiences: [],
     },
     uses: ["environment"],
     scope: "global",
@@ -383,10 +382,13 @@ const oidcDraft = filled(happyAgentClusterSecretDraftCreate("oidc", "team"), {
     description: "Deploys to the production account",
     shape: {
         type: "oidc",
-        audience: "sts.amazonaws.com",
-        variable: "OIDC_TOKEN",
-        algorithm: "",
+        limited: false,
+        audiences: "",
     },
+});
+
+const oidcLimitedDraft = filled(oidcDraft, {
+    shape: { type: "oidc", limited: true, audiences: "sts.amazonaws.com" },
 });
 
 const gitDraft = filled(happyAgentClusterSecretDraftCreate("git_credential", "team"), {
@@ -595,6 +597,13 @@ export function HappyCloudSecretsFlowPage() {
             </Screen>
             <Screen detail="a new OIDC identity" number="06e" screen="06e-create-oidc">
                 <Catalog dialog={{ kind: "create", draft: oidcDraft }} />
+            </Screen>
+            <Screen
+                detail="a new OIDC identity for only some audiences"
+                number="06f"
+                screen="06f-create-oidc-limited"
+            >
+                <Catalog dialog={{ kind: "create", draft: oidcLimitedDraft }} />
             </Screen>
             <Screen
                 detail="an OIDC identity: what a cloud trusts, and its agents"

@@ -1137,8 +1137,7 @@ export function happyAgentClusterSecretProject(
                 oidc: {
                     issuer: secret.oidc.issuer,
                     subject: secret.oidc.subject,
-                    audience: secret.oidc.audience,
-                    algorithm: secret.oidc.algorithm,
+                    audiences: secret.oidc.audiences,
                     tokenSeconds: secret.oidc.tokenSeconds,
                 },
             };

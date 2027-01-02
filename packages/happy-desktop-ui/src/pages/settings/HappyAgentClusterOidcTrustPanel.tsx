@@ -2,11 +2,14 @@ import { t } from "happy-desktop-i18n";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { CopyButton } from "../../CopyButton";
-import type { HappyAgentClusterOidcTrust } from "./happyAgentClusterSecretDraft";
+import {
+    happyAgentClusterOidcAudiencesText,
+    type HappyAgentClusterOidcTrust,
+} from "./happyAgentClusterSecretDraft";
 
 /**
- * What a cloud is told to trust to accept an OIDC identity's tokens: issuer,
- * subject and audience, each to copy. A server that can issue no tokens now has
+ * What a cloud is told to trust to accept an OIDC identity's tokens: issuer
+ * and subject, each to copy, and the audiences it allows. A server that can issue no tokens now has
  * no issuer, and the panel says so in its place.
  */
 export function HappyAgentClusterOidcTrustPanel(props: {
@@ -34,11 +37,12 @@ export function HappyAgentClusterOidcTrustPanel(props: {
                 />
             )}
             <TrustValue copyLabel={words.copySubject} label={field.subject} value={trust.subject} />
-            <TrustValue
-                copyLabel={words.copyAudience}
-                label={field.audience}
-                value={trust.audience}
-            />
+            <Box className="happy-agent-cluster-secret-panel__row">
+                <span className="happy-agent-cluster-secret-panel__label">{field.audiences}</span>
+                <span className="happy-agent-cluster-secret-panel__value">
+                    {happyAgentClusterOidcAudiencesText(trust.audiences)}
+                </span>
+            </Box>
         </Box>
     );
 }

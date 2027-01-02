@@ -62,9 +62,8 @@ export default translation<"es", typeof en>()({
         }),
     },
     secretField: {
-        audience: "Audiencia",
+        audiences: "Audiencias",
         subject: "Sujeto (subject)",
-        variable: "Nombre de la variable",
         name: "Nombre",
         description: "Descripción",
         usedBy: "Usado por",
@@ -96,7 +95,7 @@ export default translation<"es", typeof en>()({
     secretType: {
         oidc: "Identidad OIDC",
         oidcDescription:
-            "Inicia la sesión de los agentes en AWS, Google Cloud, Azure o Vault sin guardar ninguna clave. Cada uso recibe un token nuevo que dura 5 minutos.",
+            "Inicia la sesión de los agentes en AWS, Google Cloud, Azure o Vault sin guardar ninguna clave. Los agentes piden un token cuando lo necesitan. Dura 5 minutos.",
         endpoint: "Endpoint",
         endpointDescription:
             "Encabezados que el proxy de red añade a las solicitudes de los agentes a los hosts que elijas. Los agentes llaman a la API sin ver el valor.",
@@ -136,6 +135,7 @@ export default translation<"es", typeof en>()({
     secretErrors: {
         audienceEmpty: "Escribe una audiencia.",
         audienceInvalid: "Usa hasta {max} letras, números y símbolos, sin espacios.",
+        audiencesMax: "Usa hasta {max} audiencias.",
         totpKeyEmpty: "Pega la clave o el enlace de configuración.",
         totpLinkKind: "Happy solo genera códigos basados en tiempo. Este enlace es de otro tipo.",
         totpLinkUnreadable: "No se puede leer este enlace. Cópialo de nuevo desde el sitio.",
@@ -174,7 +174,7 @@ export default translation<"es", typeof en>()({
             "Los agentes no pueden usar esta identidad ahora. Puede que el nombre del servidor no sirva en una dirección web; un propietario del servidor puede cambiarlo.",
         copyIssuer: "Copiar emisor",
         copySubject: "Copiar sujeto",
-        copyAudience: "Copiar audiencia",
+        anyAudience: "Cualquier audiencia",
     },
     secretAgents: {
         oidcNote:
@@ -413,12 +413,11 @@ export default translation<"es", typeof en>()({
         viewOnly: "Solo ver",
     },
     secretForm: {
-        audienceHint: "La audiencia que espera tu nube. Google Cloud y Vault definen la suya.",
-        oidcVariableHint: "La variable de entorno que contiene el token.",
+        limitAudiences: "Limitar audiencias",
+        limitAudiencesHint: "Los agentes pueden obtener tokens para cualquier audiencia.",
+        audiencesHint: "Una por línea. Los agentes solo obtienen tokens para estas.",
         oidcNoValue:
             "No hay ningún valor que guardar. Verás la regla de confianza después de crearla.",
-        algorithmAutomatic: "Automático",
-        algorithmHint: "Automático funciona con AWS, Google Cloud, Azure y Vault.",
         ownerHintTeam:
             "Todo el equipo puede usarlo. Los agentes solo lo obtienen mediante una concesión.",
         ownerHintMe:

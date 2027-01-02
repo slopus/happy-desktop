@@ -42,9 +42,8 @@ export default translation<"ko", typeof en>()({
         andMore: plural({ other: "{names} 외 {count}개" }),
     },
     secretField: {
-        audience: "대상(Audience)",
+        audiences: "대상(Audience)",
         subject: "주체(Subject)",
-        variable: "변수 이름",
         name: "이름",
         description: "설명",
         usedBy: "사용처",
@@ -76,7 +75,7 @@ export default translation<"ko", typeof en>()({
     secretType: {
         oidc: "OIDC ID",
         oidcDescription:
-            "저장된 키 없이 에이전트를 AWS, Google Cloud, Azure, Vault에 로그인시켜요. 사용할 때마다 5분 동안 유효한 새 토큰을 받아요.",
+            "저장된 키 없이 에이전트를 AWS, Google Cloud, Azure, Vault에 로그인시켜요. 에이전트가 필요할 때 5분 동안 유효한 토큰을 요청해요.",
         endpoint: "엔드포인트",
         endpointDescription:
             "네트워크 프록시가 에이전트의 요청 중 지정한 호스트로 가는 요청에 추가하는 헤더예요. 에이전트는 값을 보지 않고 API를 호출해요.",
@@ -111,6 +110,7 @@ export default translation<"ko", typeof en>()({
     secretErrors: {
         audienceEmpty: "대상을 입력하세요.",
         audienceInvalid: "공백 없이 문자, 숫자, 기호를 {max}자 이하로 입력하세요.",
+        audiencesMax: "대상을 {max}개 이하로 입력하세요.",
         totpKeyEmpty: "설정 키나 설정 링크를 붙여넣으세요.",
         totpLinkKind: "Happy는 시간 기반 코드만 만들어요. 이 링크는 다른 종류예요.",
         totpLinkUnreadable: "이 링크를 읽을 수 없어요. 사이트에서 다시 복사하세요.",
@@ -147,7 +147,7 @@ export default translation<"ko", typeof en>()({
             "지금은 에이전트가 이 ID를 쓸 수 없어요. 서버 이름을 웹 주소에 쓸 수 없어서일 수 있어요. 서버 소유자가 이름을 바꿀 수 있어요.",
         copyIssuer: "발급자 복사",
         copySubject: "주체 복사",
-        copyAudience: "대상 복사",
+        anyAudience: "모든 대상",
     },
     secretAgents: {
         oidcNote:
@@ -375,11 +375,10 @@ export default translation<"ko", typeof en>()({
         viewOnly: "보기 전용",
     },
     secretForm: {
-        audienceHint: "클라우드가 기대하는 대상이에요. Google Cloud와 Vault는 직접 정한 값을 써요.",
-        oidcVariableHint: "토큰이 담기는 환경 변수예요.",
+        limitAudiences: "대상 제한",
+        limitAudiencesHint: "에이전트가 모든 대상의 토큰을 받을 수 있어요.",
+        audiencesHint: "한 줄에 하나씩 입력하세요. 에이전트는 이 대상의 토큰만 받아요.",
         oidcNoValue: "저장할 값이 없어요. 만들고 나면 신뢰 규칙이 표시돼요.",
-        algorithmAutomatic: "자동",
-        algorithmHint: "자동은 AWS, Google Cloud, Azure, Vault에서 작동해요.",
         ownerHintTeam: "팀 전체가 쓸 수 있어요. 에이전트는 권한을 부여받아야만 쓸 수 있어요.",
         ownerHintMe:
             "나만 쓸 수 있어요. 내가 시작한 실행만 사용할 수 있고 다른 사람은 볼 수 없어요.",

@@ -97,9 +97,8 @@ export default translation<"pl", typeof en>()({
         }),
     },
     secretField: {
-        audience: "Odbiorca (audience)",
+        audiences: "Odbiorcy (audience)",
         subject: "Podmiot (subject)",
-        variable: "Nazwa zmiennej",
         name: "Nazwa",
         description: "Opis",
         usedBy: "Używane przez",
@@ -131,7 +130,7 @@ export default translation<"pl", typeof en>()({
     secretType: {
         oidc: "Tożsamość OIDC",
         oidcDescription:
-            "Loguje agentów do AWS, Google Cloud, Azure lub Vault bez zapisanego klucza. Każde użycie dostaje nowy token ważny 5 minut.",
+            "Loguje agentów do AWS, Google Cloud, Azure lub Vault bez zapisanego klucza. Agenci proszą o token, gdy go potrzebują. Jest ważny 5 minut.",
         endpoint: "Endpoint",
         endpointDescription:
             "Nagłówki, które proxy sieciowe dodaje do żądań agentów kierowanych do wybranych hostów. Agenci wywołują API, nie widząc wartości.",
@@ -171,6 +170,7 @@ export default translation<"pl", typeof en>()({
     secretErrors: {
         audienceEmpty: "Wpisz odbiorcę.",
         audienceInvalid: "Użyj najwyżej {max} liter, cyfr i symboli, bez spacji.",
+        audiencesMax: "Użyj najwyżej {max} odbiorców.",
         totpKeyEmpty: "Wklej klucz konfiguracji lub link konfiguracji.",
         totpLinkKind:
             "Happy generuje tylko kody oparte na czasie. Ten link jest dla innego rodzaju kodów.",
@@ -208,7 +208,7 @@ export default translation<"pl", typeof en>()({
             "Agenci nie mogą teraz używać tej tożsamości. Nazwa serwera może nie pasować do adresu internetowego; właściciel serwera może ją zmienić.",
         copyIssuer: "Kopiuj wystawcę",
         copySubject: "Kopiuj podmiot",
-        copyAudience: "Kopiuj odbiorcę",
+        anyAudience: "Dowolny odbiorca",
     },
     secretAgents: {
         oidcNote:
@@ -446,12 +446,10 @@ export default translation<"pl", typeof en>()({
         viewOnly: "Tylko podgląd",
     },
     secretForm: {
-        audienceHint:
-            "Odbiorca, którego oczekuje Twoja chmura. Google Cloud i Vault ustalają własnego.",
-        oidcVariableHint: "Zmienna środowiskowa, w której jest token.",
+        limitAudiences: "Ogranicz odbiorców",
+        limitAudiencesHint: "Agenci mogą dostać token dla dowolnego odbiorcy.",
+        audiencesHint: "Jeden w wierszu. Agenci dostają tokeny tylko dla tych odbiorców.",
         oidcNoValue: "Nie ma wartości do zapisania. Reguła zaufania pojawi się po utworzeniu.",
-        algorithmAutomatic: "Automatycznie",
-        algorithmHint: "Opcja automatyczna działa z AWS, Google Cloud, Azure i Vault.",
         ownerHintTeam: "Może go używać cały zespół. Agenci dostają go tylko przez nadanie dostępu.",
         ownerHintMe:
             "Tylko Twój. Mogą go używać wyłącznie uruchomienia rozpoczęte przez Ciebie i nikt inny go nie widzi.",
