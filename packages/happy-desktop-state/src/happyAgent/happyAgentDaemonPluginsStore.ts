@@ -15,6 +15,8 @@ import type {
     HappyAgentPluginsSnapshot,
     HappyAgentPluginsStore,
 } from "./happyAgentPluginsStore.js";
+import { happyAgentPluginCurrentStoreNone } from "./happyAgentPluginCurrentStore.js";
+import { happyAgentPluginEndpointsStoreNone } from "./happyAgentPluginEndpointsStore.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 import { t } from "happy-desktop-i18n";
 
@@ -347,6 +349,9 @@ export function happyAgentDaemonPluginsStoreCreate(
             Promise.reject(new UserError(t().desktop.machinePlugins.noDefaultTools)),
         installationDefaultToolGroupsUpdate: () =>
             Promise.reject(new UserError(t().desktop.machinePlugins.noDefaultTools)),
+        // A machine's plugins have no forms.
+        pluginEndpoints: () => happyAgentPluginEndpointsStoreNone,
+        installationCurrent: () => happyAgentPluginCurrentStoreNone,
         [Symbol.dispose]() {
             disposed = true;
             stop();

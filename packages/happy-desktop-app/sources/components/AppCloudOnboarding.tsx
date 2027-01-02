@@ -817,6 +817,7 @@ function useAppCloudOnboardingStep(
                 ? cloudOnboardingToolsDialog({
                       view: tools,
                       plugins,
+                      ...(pluginsStore ? { pluginsStore } : {}),
                       snapshot: props.snapshot,
                       store,
                       open,

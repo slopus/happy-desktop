@@ -1,0 +1,367 @@
+/*
+ * C-427 EndpointPicker — a field whose value is picked from a list of
+ * endpoints. Its label, well and message are the TextField's own measures
+ * (28/36 wells, 6px radius, 13px label, 12px message), so the two stand in one
+ * form. The list hangs in a PopoverButton's card, as wide as the well.
+ */
+
+.happy-endpoint-picker,
+.happy-endpoint-picker * {
+    box-sizing: border-box;
+}
+
+.happy-endpoint-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-endpoint-picker[data-disabled] {
+    opacity: 0.5;
+}
+
+.happy-endpoint-picker__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.happy-endpoint-picker__required {
+    color: var(--box-error-text);
+}
+
+.happy-endpoint-picker__popover {
+    width: 100%;
+}
+
+/* ---- The well ----------------------------------------------------------- */
+
+.happy-endpoint-picker__control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-sm);
+    background: var(--input-background);
+    color: var(--input-text);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+    text-align: left;
+    appearance: none;
+    cursor: pointer;
+    /* What is picked never widens the form around it. */
+    contain: inline-size;
+}
+
+.happy-endpoint-picker[data-size="small"] .happy-endpoint-picker__control {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-endpoint-picker__control:disabled {
+    cursor: default;
+}
+
+.happy-endpoint-picker__control[data-invalid] {
+    border-color: var(--box-error-border);
+}
+
+.happy-endpoint-picker__control:focus-visible,
+.happy-endpoint-picker__popover[data-open] .happy-endpoint-picker__control {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+.happy-endpoint-picker__control[data-invalid]:focus-visible {
+    outline-color: var(--box-error-border);
+}
+
+.happy-endpoint-picker__name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-endpoint-picker__address {
+    flex: 1 2 0;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-endpoint-picker__placeholder {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--input-placeholder);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-endpoint-picker__chevron {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: var(--input-placeholder);
+}
+
+/* ---- How it is reached --------------------------------------------------- */
+
+.happy-endpoint-picker__route {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 50%;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+.happy-endpoint-picker__tunnel {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.happy-endpoint-picker__status {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+}
+
+.happy-endpoint-picker__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--status-default);
+}
+
+.happy-endpoint-picker__status[data-status="online"] {
+    color: var(--status-connected);
+}
+
+.happy-endpoint-picker__status[data-status="online"] .happy-endpoint-picker__dot {
+    background-color: var(--status-connected);
+}
+
+/* ---- Message ------------------------------------------------------------- */
+
+.happy-endpoint-picker__message {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+.happy-endpoint-picker__message[data-tone="error"] {
+    color: var(--box-error-text);
+}
+
+.happy-endpoint-picker__retry {
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.happy-endpoint-picker__retry:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+/* ---- The card ------------------------------------------------------------ */
+
+.happy-endpoint-picker__search {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 12px;
+    color: var(--input-placeholder);
+}
+
+.happy-endpoint-picker__search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--input-text);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 34px;
+}
+
+.happy-endpoint-picker__search-input::placeholder {
+    color: var(--input-placeholder);
+    opacity: 1;
+}
+
+.happy-endpoint-picker__scroll {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 320px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* A searched list keeps its height while fewer rows match, so the card stays put. */
+.happy-endpoint-picker__search + .happy-endpoint-picker__scroll {
+    height: 320px;
+}
+
+.happy-endpoint-picker__list {
+    display: flex;
+    flex-direction: column;
+    padding: 4px;
+    outline: none;
+}
+
+/* 10px card radius less the 1px border and the list's 4px: a parallel curve. */
+.happy-endpoint-picker__option {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.happy-endpoint-picker__option[data-active] {
+    background: var(--surface-ripple);
+}
+
+.happy-endpoint-picker__option[aria-disabled="true"] {
+    cursor: not-allowed;
+}
+
+.happy-endpoint-picker__check {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+}
+
+.happy-endpoint-picker__text {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-endpoint-picker__option-name,
+.happy-endpoint-picker__option-address {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-endpoint-picker__option-name {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+}
+
+.happy-endpoint-picker__option-address,
+.happy-endpoint-picker__refusal {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+/* What can't be picked fades; why it can't stays readable. */
+.happy-endpoint-picker__option[aria-disabled="true"] .happy-endpoint-picker__option-name,
+.happy-endpoint-picker__option[aria-disabled="true"] .happy-endpoint-picker__option-address,
+.happy-endpoint-picker__option[aria-disabled="true"] .happy-endpoint-picker__route {
+    opacity: 0.5;
+}
+
+.happy-endpoint-picker__no-match {
+    margin: 0;
+    padding: 6px 12px 12px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-endpoint-picker__footer {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    border-top: 1px solid var(--divider);
+}
+
+/* ---- Nothing to pick from ------------------------------------------------ */
+
+.happy-endpoint-picker__empty {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px;
+}
+
+.happy-endpoint-picker__empty-title,
+.happy-endpoint-picker__empty-text {
+    margin: 0;
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-endpoint-picker__empty-title {
+    font-weight: 600;
+}
+
+.happy-endpoint-picker__empty-text {
+    color: var(--text-secondary);
+}
+
+.happy-endpoint-picker__empty .happy-endpoint-picker__footer {
+    gap: 8px;
+    padding: 8px 0 0;
+    border-top: 0;
+}

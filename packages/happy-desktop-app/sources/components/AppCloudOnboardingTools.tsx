@@ -9,6 +9,7 @@ import {
     type HappyAgentOnboardingSnapshot,
     type HappyAgentOnboardingStore,
     type HappyAgentPluginsSnapshot,
+    type HappyAgentPluginsStore,
 } from "happy-desktop-state";
 import {
     CloudOnboardingGitHubDialog,
@@ -140,10 +141,17 @@ function formProps(
     plugins: HappyAgentPluginsSnapshot,
     snapshot: HappyAgentOnboardingSnapshot,
     store: HappyAgentOnboardingStore,
+    pluginsStore: HappyAgentPluginsStore | undefined,
 ): CloudOnboardingToolForm {
-    const methods = (
-        plugins.plugins.find((plugin) => plugin.id === form.pluginId)?.authMethods ?? []
-    ).flatMap((method) => (method.type === "fields" ? [method] : []));
+    const plugin = plugins.plugins.find((entry) => entry.id === form.pluginId);
+    // Whose the installation is, or will be: saving the form makes one when there is none.
+    const owner =
+        plugins.installations.find((entry) => entry.pluginId === form.pluginId && entry.available)
+            ?.owner ??
+        (plugin?.sharing === "private" || plugin?.sharing === "privateOnly" ? "me" : "team");
+    const methods = (plugin?.authMethods ?? []).flatMap((method) =>
+        method.type === "fields" ? [method] : [],
+    );
     const fields = methods.find((method) => method.id === form.methodId)?.fields ?? [];
     const refused = form.refusal?.fields ?? new Map<string, string>();
     // A refusal that names none of the fields shown is said under them.
@@ -156,6 +164,9 @@ function formProps(
         fieldErrors: refused,
         ...(form.refusal && !named ? { message: form.refusal.message } : {}),
         busy: snapshot.pluginConnecting === form.pluginId,
+        ...(pluginsStore && fields.some((field) => field.kind === "endpoint")
+            ? { endpoints: pluginsStore.pluginEndpoints(owner) }
+            : {}),
         onMethodSelect: store.pluginFormMethodSelect,
         onValueChange: store.pluginFormValueUpdate,
         onSubmit: store.pluginFormSubmit,
@@ -166,6 +177,8 @@ function formProps(
 export function cloudOnboardingToolsDialog(input: {
     readonly view: CloudOnboardingToolsBodyProps;
     readonly plugins: HappyAgentPluginsSnapshot | undefined;
+    /** Where a form reads the endpoints it offers. */
+    readonly pluginsStore?: HappyAgentPluginsStore;
     readonly snapshot: HappyAgentOnboardingSnapshot;
     readonly store: HappyAgentOnboardingStore;
     readonly open: (url: string) => void;
@@ -191,7 +204,15 @@ export function cloudOnboardingToolsDialog(input: {
                 waiting={dialog.waiting}
                 {...(dialog.error ? { error: dialog.error } : {})}
                 {...(dialog.form
-                    ? { token: formProps(dialog.form, plugins, snapshot, store) }
+                    ? {
+                          token: formProps(
+                              dialog.form,
+                              plugins,
+                              snapshot,
+                              store,
+                              input.pluginsStore,
+                          ),
+                      }
                     : {})}
             />
         );
@@ -207,7 +228,12 @@ export function cloudOnboardingToolsDialog(input: {
             onToolOpen={(toolId) => store.pluginToolOpen(toolId, { open: input.open })}
             {...(dialog.error ? { error: dialog.error } : {})}
             {...(dialog.form && tool
-                ? { form: { ...formProps(dialog.form, plugins, snapshot, store), tool } }
+                ? {
+                      form: {
+                          ...formProps(dialog.form, plugins, snapshot, store, input.pluginsStore),
+                          tool,
+                      },
+                  }
                 : {})}
         />
     );

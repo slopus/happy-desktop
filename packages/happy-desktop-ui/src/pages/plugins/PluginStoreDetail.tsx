@@ -399,6 +399,7 @@ export function PluginStoreDetail(props: {
                         ? { onDefaultToolGroupsChange: page.onDefaultToolGroupsChange }
                         : {})}
                     {...(page.onLinkOpen ? { onLinkOpen: page.onLinkOpen } : {})}
+                    {...(page.formSource ? { formSource: page.formSource } : {})}
                 />
             ) : null}
             {install.dialog}

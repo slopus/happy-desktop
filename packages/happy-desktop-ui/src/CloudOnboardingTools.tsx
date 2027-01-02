@@ -1,11 +1,16 @@
 import { formatList, t } from "happy-desktop-i18n";
 import { useState, type ReactNode } from "react";
-import type { HappyAgentPluginAuthField, HappyAgentPluginImage } from "happy-desktop-state";
+import type {
+    HappyAgentPluginAuthField,
+    HappyAgentPluginEndpointsStore,
+    HappyAgentPluginImage,
+} from "happy-desktop-state";
 import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
 import { messageParts } from "./messageParts";
 import { Modal } from "./Modal";
 import { ModalOverlay } from "./ModalOverlay";
+import { PluginEndpointField, usePluginEndpoints } from "./pages/plugins/pluginForm";
 import { PluginMark } from "./pages/plugins/pluginPresentation";
 import { SegmentedControl } from "./SegmentedControl";
 import { Spinner } from "./Spinner";
@@ -298,6 +303,8 @@ export interface CloudOnboardingToolForm {
     /** A refusal that names no field. */
     readonly message?: string;
     readonly busy: boolean;
+    /** The endpoints an endpoint field offers; absent, it is typed. */
+    readonly endpoints?: HappyAgentPluginEndpointsStore;
     readonly onMethodSelect?: (methodId: string) => void;
     readonly onValueChange: (key: string, value: string) => void;
     readonly onSubmit: () => void;
@@ -429,6 +436,7 @@ function SecretField(props: {
 function FormFields(props: { readonly form: CloudOnboardingToolForm; readonly hints?: boolean }) {
     const { form } = props;
     const hints = props.hints !== false;
+    const endpoints = usePluginEndpoints(form.endpoints);
     return (
         <>
             {form.methods.length > 1 && form.onMethodSelect ? (
@@ -444,7 +452,19 @@ function FormFields(props: { readonly form: CloudOnboardingToolForm; readonly hi
                 />
             ) : null}
             {form.fields.map((field) =>
-                field.secret ? (
+                field.kind === "endpoint" && endpoints.status !== "unsupported" ? (
+                    <PluginEndpointField
+                        disabled={form.busy}
+                        endpoints={endpoints}
+                        error={form.fieldErrors.get(field.key)}
+                        field={field}
+                        hint={hints ? field.help : undefined}
+                        key={`${form.methodId}:${field.key}`}
+                        onRead={() => form.endpoints?.endpointsRead()}
+                        onValueChange={(value) => form.onValueChange(field.key, value)}
+                        value={form.values.get(field.key) ?? ""}
+                    />
+                ) : field.secret ? (
                     <SecretField
                         disabled={form.busy}
                         error={form.fieldErrors.get(field.key)}

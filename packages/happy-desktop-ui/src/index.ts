@@ -1296,6 +1296,13 @@ export {
     type HappyAgentPluginSetupRefusal,
     type HappyAgentPluginSignInRequired,
 } from "./pages/plugins/HappyAgentPluginPage";
+export type { HappyAgentPluginFormSource } from "./pages/plugins/pluginForm";
+export {
+    EndpointPicker,
+    type EndpointPickerChoices,
+    type EndpointPickerOption,
+    type EndpointPickerProps,
+} from "./EndpointPicker";
 export type { PluginPerson } from "./pages/plugins/PluginInstallationsTable";
 export {
     HappyAgentAutomatonPage,
