@@ -3,6 +3,7 @@ import {
     happyAgentBotSubtasks,
     happyAgentSessionGroupIdOf,
     happyAgentTaskContentShown,
+    happyAgentTeamProjectIs,
     happyReferencePlaceholder,
     type ConversationSummary,
     type HappyAgentArtifactId,
@@ -64,6 +65,8 @@ interface ReferenceEntity {
     readonly agentId?: string;
     /** What the task whose own agent this is holds besides its conversation. */
     readonly about?: HappyAgentTask["about"];
+    /** The project it is an agent in, a person's or a thread's; absent for any other. */
+    readonly project?: HappyAgentTask["about"];
 }
 
 /** Every agent, workspace, and project the reader's list holds, by the id a tag names. */
@@ -112,6 +115,7 @@ export function messageReferenceEntities(
         groupId: HappyAgentGroupId,
         label = conversation.title,
         about?: HappyAgentTask["about"],
+        project?: HappyAgentTask["about"],
     ) =>
         agents.set(conversation.id, {
             label,
@@ -119,6 +123,7 @@ export function messageReferenceEntities(
             groupId,
             agentId: conversation.id,
             ...(about === undefined ? {} : { about }),
+            ...(project === undefined ? {} : { project }),
         });
     for (const project of list.projects.type === "ready" ? list.projects.value : []) {
         projects.set(project.id, {
@@ -156,9 +161,20 @@ export function messageReferenceEntities(
             agentId: owner.conversation.id,
         });
     }
+    const projectAgents = new Map<string, HappyAgentTask["about"]>();
+    for (const task of [...list.tasks, ...list.taskDirectory])
+        if (happyAgentTeamProjectIs(task))
+            for (const subtask of happyAgentBotSubtasks([task]))
+                projectAgents.set(subtask.conversation.id, task.about);
     for (const subtask of happyAgentBotSubtasks(openable)) {
         if (agents.has(subtask.conversation.id)) continue;
-        agentAdd(subtask.conversation, subtask.workspaceId, happyAgentBotSubtaskName(subtask));
+        agentAdd(
+            subtask.conversation,
+            subtask.workspaceId,
+            happyAgentBotSubtaskName(subtask),
+            undefined,
+            projectAgents.get(subtask.conversation.id),
+        );
         if (!workspaces.has(subtask.workspaceId))
             workspaces.set(subtask.workspaceId, {
                 label: subtask.conversation.title,
@@ -186,7 +202,8 @@ export function messageReferenceEntities(
 /**
  * Whether a link to this agent is a link to its chat, which a peek can show.
  * The agent of a document, todo list, quest or artifact opens what its task
- * holds instead, and one whose conversation is not the reader's says so.
+ * holds instead, and one whose conversation is not the reader's says so. An
+ * agent in a project, a person's or a thread's, opens as its tab there.
  */
 export function messageReferenceAgentIsChat(
     agentId: string,
@@ -200,6 +217,7 @@ export function messageReferenceAgentIsChat(
         return false;
     const about = entity?.about ?? (read?.type === "ready" ? read.about : undefined);
     if (contents === undefined) return true;
+    if (happyAgentTaskContentShown(entity?.project, contents)?.kind === "project") return false;
     const held = happyAgentTaskContentShown(about, contents);
     // A project's own agent is its coordinator, which is talked to as any is.
     return held === undefined || held.kind === "project";

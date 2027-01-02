@@ -150,6 +150,8 @@ export interface HappyAgentGroupTabMemory {
     readonly order?: { readonly [tabId: string]: string };
     /** How the group's right-hand panel was arranged. */
     readonly panel?: HappyAgentPanelMemory;
+    /** The threads open as tabs of a project's strip, by agent, in the order they were opened. */
+    readonly threadTabs?: readonly string[];
     /**
      * What was typed into the group's composer and never sent. It is kept here
      * rather than in the daemon because the daemon has nowhere to keep it: the
@@ -246,6 +248,8 @@ export interface HappyAgentWorkspaceMemoryStore {
     groupOrderWrite(groupId: HappyAgentGroupId, order: { readonly [tabId: string]: string }): void;
     /** Records how the group's panel was arranged. */
     groupPanelWrite(groupId: HappyAgentGroupId, panel: HappyAgentPanelMemory): void;
+    /** Records which threads a project's strip has open; none forgets them. */
+    groupThreadTabsWrite(groupId: HappyAgentGroupId, agentIds: readonly string[]): void;
     /** Drops a group that no longer exists, with everything remembered about it. */
     groupForget(groupId: HappyAgentGroupId): void;
     /**
@@ -279,6 +283,9 @@ export interface HappyAgentWorkspaceMemoryStore {
     /** Records what a draft forwards or answers; nothing forgets it. */
     carriedDraftWrite(draftId: string, carried: HappyAgentCarriedDraft | undefined): void;
 }
+
+/** Threads one project's strip remembers open; the one opened longest ago is forgotten first. */
+const THREAD_TABS_LIMIT = 100;
 
 const FILE_KINDS: readonly HappyAgentFileTabKind[] = ["file", "diff", "document", "media"];
 /** Per-group budgets keep one busy workspace from erasing every other workspace's history. */
@@ -557,12 +564,14 @@ function groupParse(value: unknown): HappyAgentGroupTabMemory | undefined {
             : undefined;
     const order = orderParse(record.order);
     const panel = panelParse(record.panel);
+    const threadTabs = storedKeysParse(record.threadTabs, THREAD_TABS_LIMIT);
     if (
         history.length === 0 &&
         files.length === 0 &&
         draft === undefined &&
         order === undefined &&
-        panel === undefined
+        panel === undefined &&
+        threadTabs.length === 0
     )
         return undefined;
     return {
@@ -571,6 +580,7 @@ function groupParse(value: unknown): HappyAgentGroupTabMemory | undefined {
         files,
         ...(order === undefined ? {} : { order }),
         ...(panel === undefined ? {} : { panel }),
+        ...(threadTabs.length === 0 ? {} : { threadTabs }),
         ...(draft === undefined ? {} : { draft }),
     };
 }
@@ -582,7 +592,8 @@ function groupEmpty(memory: HappyAgentGroupTabMemory): boolean {
         memory.files.length === 0 &&
         memory.draft === undefined &&
         memory.order === undefined &&
-        memory.panel === undefined
+        memory.panel === undefined &&
+        memory.threadTabs === undefined
     );
 }
 
@@ -741,6 +752,15 @@ export function happyAgentWorkspaceMemoryStoreCreate(
             // The default arrangement is not worth a record: a panel nobody has
             // opened must not keep a group alive in this document.
             merge(groupId, panelMemoryEmpty(panel) ? rest : { ...rest, panel });
+        },
+        groupThreadTabsWrite(groupId, agentIds) {
+            const { threadTabs: _dropped, ...rest } = groupOr(groupId);
+            merge(
+                groupId,
+                agentIds.length === 0
+                    ? rest
+                    : { ...rest, threadTabs: agentIds.slice(-THREAD_TABS_LIMIT) },
+            );
         },
         groupForget(groupId) {
             const groupRemoved = groups.delete(groupId);

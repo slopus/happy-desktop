@@ -8,6 +8,8 @@ import {
 import { happyAgentTaskContentShown } from "../taskContent/taskContents.js";
 import {
     happyAgentTeamProjectAgentOf,
+    happyAgentTeamProjectAgents,
+    happyAgentTeamProjectConversations,
     happyAgentTeamProjectOpens,
 } from "../teamProjects/teamProject.js";
 import type {
@@ -874,6 +876,8 @@ export interface HappyAgentWorkspaceAddress {
  */
 const ADDRESS_NOWHERE: HappyAgentWorkspaceAddress = {};
 
+const THREAD_TABS_NONE: readonly string[] = [];
+
 export interface HappyAgentWorkspaceSnapshot {
     /** Where the reader is, whether or not a conversation is materialized. */
     readonly address: HappyAgentWorkspaceAddress;
@@ -931,6 +935,13 @@ export interface HappyAgentWorkspaceSnapshot {
      * none yet; absent anywhere else and where the server shows no projects.
      */
     readonly teamProject?: HappyAgentTask;
+    /**
+     * The conversations of that project open as tabs after its people's, by
+     * agent, in the order they were opened: its threads, and its coordinator.
+     * The one on screen is among them; one no longer in the project may be too.
+     * Present exactly while `teamProject` is.
+     */
+    readonly teamProjectThreadTabs?: readonly string[];
     /**
      * What the open task holds besides its conversation, where its server shows
      * content: main shows it, and the conversation stands in the side pane.
@@ -2683,6 +2694,11 @@ export interface HappyAgentWorkspaceStore {
      */
     teamProjectAgentOpen(userId: string): void;
     /**
+     * Closes a thread's tab in the open project, and nothing of the thread. The
+     * one on screen gives way to the tab read before it.
+     */
+    teamProjectThreadTabClose(agentId: HappyAgentSessionId): void;
+    /**
      * Asks whether to leave a project, which ends the reader's agent there and
      * every thread that acts for them. Nothing is asked about one they are not
      * in, or own.
@@ -4269,6 +4285,38 @@ export function happyAgentWorkspaceStoreCreate(
         contextTimer = undefined;
     };
 
+    /** The thread last seen on screen, so one whose tab was closed there is not opened again by staying. */
+    let teamProjectThreadSeen: string | undefined;
+    /**
+     * Opens a tab for the thread on screen, wherever it was opened from: a list,
+     * a link, a step back. It is asked of the address rather than of each way
+     * in, and waits for the project itself, which a restart reads later.
+     */
+    const teamProjectThreadTabsFollow = (project: HappyAgentTask | undefined): void => {
+        const shown = project === undefined ? undefined : openId;
+        if (shown === teamProjectThreadSeen) return;
+        teamProjectThreadSeen = shown;
+        if (project === undefined || openId === undefined) return;
+        if (happyAgentTeamProjectAgents(project).some((entry) => entry.conversation.id === openId))
+            return;
+        const open = client.memory.groupRead(project.workspaceId)?.threadTabs ?? [];
+        if (open.includes(openId)) return;
+        client.memory.groupThreadTabsWrite(project.workspaceId, [
+            ...teamProjectThreadTabsListed(project, open),
+            openId,
+        ]);
+    };
+    /** Those of the open tabs whose conversations the project still has. */
+    const teamProjectThreadTabsListed = (
+        project: HappyAgentTask,
+        open: readonly string[],
+    ): readonly string[] => {
+        const held = new Set<string>(
+            happyAgentTeamProjectConversations(project).map((conversation) => conversation.id),
+        );
+        return open.filter((agentId) => held.has(agentId));
+    };
+
     const snapshotCompute = (): void => {
         retainedTabsFollow();
         const listSnapshot = list.get();
@@ -4359,6 +4407,10 @@ export function happyAgentWorkspaceStoreCreate(
         const taskContent = taskContentOpenOf(layoutOwner);
         const teamProject =
             addressedGroupId === undefined ? undefined : teamProjectFind(addressedGroupId);
+        teamProjectThreadTabsFollow(teamProject);
+        const teamProjectThreadTabs =
+            teamProject &&
+            (client.memory.groupRead(teamProject.workspaceId)?.threadTabs ?? THREAD_TABS_NONE);
         const questGone = questLost !== undefined && questLost === addressedGroupId;
         // The panel's file is not a second thing to keep in step: it is the one
         // member of the strip placed there, found rather than mirrored.
@@ -4401,6 +4453,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.groupArchive === groupArchive &&
                 snapshot.conversationArchiveConfirm === conversationArchiveConfirm &&
                 snapshot.teamProject === teamProject &&
+                snapshot.teamProjectThreadTabs === teamProjectThreadTabs &&
                 snapshot.teamProjectLeave === teamProjectLeave &&
                 snapshot.fileDiscardConfirm === fileDiscardAsked[0] &&
                 snapshot.projectSettings === projectSettings &&
@@ -4474,6 +4527,7 @@ export function happyAgentWorkspaceStoreCreate(
                           ...(groupArchive ? { groupArchive } : {}),
                           ...(conversationArchiveConfirm ? { conversationArchiveConfirm } : {}),
                           ...(teamProject ? { teamProject } : {}),
+                          ...(teamProjectThreadTabs ? { teamProjectThreadTabs } : {}),
                           ...(teamProjectLeave ? { teamProjectLeave } : {}),
                           ...(fileDiscardAsked[0]
                               ? { fileDiscardConfirm: fileDiscardAsked[0] }
@@ -12387,6 +12441,32 @@ export function happyAgentWorkspaceStoreCreate(
                         address.conversationId === from
                     )
                         open(made);
+                });
+        },
+        teamProjectThreadTabClose(agentId) {
+            const { groupId } = address;
+            const project =
+                disposed || groupId === undefined ? undefined : teamProjectFind(groupId);
+            if (project === undefined || groupId === undefined) return;
+            const memory = client.memory.groupRead(groupId);
+            if (!memory?.threadTabs?.includes(agentId)) return;
+            const left = teamProjectThreadTabsListed(project, memory.threadTabs).filter(
+                (open) => open !== agentId,
+            );
+            client.memory.groupThreadTabsWrite(groupId, left);
+            groupTabForget(groupId, agentId);
+            recompute();
+            if (address.conversationId !== agentId) return;
+            const shown = new Set<string>([
+                ...left,
+                ...happyAgentTeamProjectAgents(project).map((entry) => entry.conversation.id),
+            ]);
+            const before = memory.history.find((id) => id !== agentId && shown.has(id));
+            if (before === undefined) output({ type: "groupOpenRequested", groupId });
+            else
+                output({
+                    type: "conversationOpenRequested",
+                    location: { groupId, sessionId: before as HappyAgentSessionId },
                 });
         },
         teamProjectLeaveOpen(taskId) {

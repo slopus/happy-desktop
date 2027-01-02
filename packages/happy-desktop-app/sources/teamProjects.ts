@@ -1,4 +1,5 @@
 import {
+    happyAgentBotSubtasks,
     happyAgentTeamProjectAgentOf,
     happyAgentTeamProjectIs,
     happyAgentTeamProjectOpens,
@@ -93,6 +94,10 @@ export interface TeamProjectView {
     readonly project?: HappyAgentTeamProject;
     readonly people: TeamProjectPeople;
     readonly viewerId: string | undefined;
+    /** The conversations open as tabs after the people's (`teamProjectThreadTabs`). */
+    readonly threadTabs: readonly string[];
+    /** The open conversation and what it is called once read, for a thread its tree no longer lists. */
+    readonly open?: { readonly id: string; readonly title: string | undefined };
 }
 
 /** Whether the reader is one of its members; until it was read, whether it is in their list. */
@@ -117,7 +122,7 @@ export function teamProjectOwnAgent({
  * The strip over main, in groups: what everyone in the project shares comes
  * before what is the reader's own. Until it has shared tabs, that is the
  * reader's own agent, always, then everyone whose agent has something in it,
- * by joining. Each of those tabs is a person, and says how that one agent
+ * by joining, then what the reader opened. Each tab says how that one agent
  * stands; the project itself is named once, in front of them all.
  */
 export function teamProjectTabs(view: TeamProjectView, titleShimmerEnabled: boolean): TabItem[] {
@@ -149,7 +154,46 @@ export function teamProjectTabs(view: TeamProjectView, titleShimmerEnabled: bool
             ? [tabOf(member.userId, member.agentId)]
             : [],
     );
-    return [own, others].flat();
+    return [own, others, teamProjectThreadTabs(view, titleShimmerEnabled)].flat();
+}
+
+/**
+ * The strip's last group: the conversations opened from the project's lists,
+ * links and search, its threads and its coordinator, each by its own title.
+ * One that left the project, such as an archived thread, keeps a tab only
+ * while it is on screen.
+ */
+function teamProjectThreadTabs(
+    { task, threadTabs, open }: TeamProjectView,
+    titleShimmerEnabled: boolean,
+): TabItem[] {
+    const entries = new Map(
+        happyAgentBotSubtasks([task]).map((entry) => [entry.conversation.id as string, entry]),
+    );
+    return threadTabs.flatMap((id): TabItem[] => {
+        const coordinator = id === task.conversation.id;
+        const entry = entries.get(id);
+        if (entry?.member === true) return [];
+        const held = coordinator ? task.conversation : entry?.conversation;
+        if (held === undefined && open?.id !== id) return [];
+        const title = held === undefined ? open?.title : held.title;
+        const label = coordinator
+            ? t().shell.teamProject.coordinator
+            : title || t().app.references.untitled;
+        return [
+            {
+                id,
+                label,
+                labelShimmer: titleShimmerEnabled,
+                labelTooltip: true,
+                pinned: true,
+                busy: held?.activity === "running",
+                waiting: held?.activity === "waiting",
+                awaitingInput: held?.activity === "awaitingInput",
+                unread: held?.unread === true,
+            },
+        ];
+    });
 }
 
 /** Whose agent a conversation of a project is, for what its composer and its empty page say. */

@@ -3417,6 +3417,10 @@ function gptLiveWindowView(store: GptLiveStore): GptLiveWindowView {
     return view;
 }
 
+function tabCloseMenuItem(): MenuItem {
+    return { kind: "item", id: TAB_MENU_CLOSE, label: t().app.tabs.close };
+}
+
 /**
  * The context menu a file or tool tab offers: the usual sweeps — this tab, the
  * others, everything to one side, the whole strip. A sweep still applies each
@@ -3426,7 +3430,7 @@ function gptLiveWindowView(store: GptLiveStore): GptLiveWindowView {
  */
 function tabStripMenu(left: number, right: number): MenuItem[] {
     return [
-        { kind: "item", id: TAB_MENU_CLOSE, label: t().app.tabs.close },
+        tabCloseMenuItem(),
         { kind: "separator" },
         {
             kind: "item",
@@ -14935,6 +14939,19 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         ...(teamProjectRead?.project === undefined ? {} : { project: teamProjectRead.project }),
         people: newTabMessaging.people,
         viewerId: viewerUserId,
+        threadTabs: workspace.teamProjectThreadTabs ?? [],
+        ...(props.chatId === undefined
+            ? {}
+            : {
+                  open: {
+                      id: props.chatId,
+                      title:
+                          workspace.conversation.type === "ready" &&
+                          workspace.conversation.value.conversationId === props.chatId
+                              ? workspace.conversation.value.title
+                              : undefined,
+                  },
+              }),
     };
     const teamProjectChat = teamProjectView && teamProjectChatOf(teamProjectView, props.chatId);
     const teamProjectWords = teamProjectChat && teamProjectChatWords(teamProjectChat);
@@ -16428,15 +16445,18 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
      */
     const tabCloseRequest = (tabId: string) => {
         // The agents of a project are its people's and its own: closing one
-        // from here leaves, discards or archives nothing. A thread is asked
-        // about as any subtask is.
-        const project = props.workspace.get().teamProject;
+        // from here leaves, discards or archives nothing. A thread's tab, and
+        // the coordinator's, only leaves the strip.
+        const { teamProject: project, teamProjectThreadTabs: threadTabs } = props.workspace.get();
+        if (project !== undefined && threadTabs?.includes(tabId)) {
+            props.workspace.teamProjectThreadTabClose(tabId as HappyAgentSessionId);
+            return;
+        }
         if (
             project !== undefined &&
-            (tabId === project.conversation.id ||
-                project.subtasks.some(
-                    (entry) => entry.member === true && entry.conversation.id === tabId,
-                ))
+            project.subtasks.some(
+                (entry) => entry.member === true && entry.conversation.id === tabId,
+            )
         ) {
             // A draft is nobody else's yet, and goes as any draft does.
             if (project.draft === true && happyAgentOnline())
@@ -19129,14 +19149,19 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     }
                                     transferTargets={mainTransferTargets()}
                                     tabMenuItems={(tab) => {
-                                        // A person's tab in a project opens in a window of its
-                                        // own; the project's own acts are in its `…`.
+                                        // A tab in a project opens in a window of its own, and a
+                                        // thread's closes; the project's own acts are in its `…`.
                                         if (teamProjectView !== undefined)
-                                            return props.onChatWindowOpen &&
+                                            return [
+                                                ...(props.onChatWindowOpen &&
                                                 teamProjectTabAgent(teamProjectView, tab.id) !==
                                                     undefined
-                                                ? [chatWindowOpenMenuItem()]
-                                                : [];
+                                                    ? [chatWindowOpenMenuItem()]
+                                                    : []),
+                                                ...(tab.closable === false
+                                                    ? []
+                                                    : [tabCloseMenuItem()]),
+                                            ];
                                         // A chat's tab is its agent: it offers the agent's
                                         // link and its row in the sidebar, and no sweeps.
                                         // The detached subagent's runner owns it, so it
@@ -19197,6 +19222,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                     : teamProjectTabAgent(teamProjectView, tab.id);
                                             if (agentId !== undefined)
                                                 props.onChatWindowOpen?.(openGroup.id, agentId);
+                                            return;
+                                        }
+                                        if (teamProjectView !== undefined) {
+                                            if (actionId === TAB_MENU_CLOSE)
+                                                tabCloseRequest(tab.id);
                                             return;
                                         }
                                         if (actionId === SHARE_MENU_ID) {
