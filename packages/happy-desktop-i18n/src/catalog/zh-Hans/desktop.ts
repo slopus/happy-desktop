@@ -472,7 +472,7 @@ export default translation<"zh-Hans", typeof en>()({
         previousNotClosed: "无法确认上一个语音通话已关闭。",
     },
     task: {
-        cloudNoProjects: "Happy Cloud 没有项目或工作区。",
+        cloudNoCodeFolders: "Happy Cloud 不能打开代码文件夹或工作区。",
         endedBeforeAcceptance: "在确认消息被接受前，连接已结束。",
         agentNoAnswer: "智能体未能及时响应。",
         archiveForbidden: select("verb", {

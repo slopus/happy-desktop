@@ -9991,6 +9991,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 <>
                     <HappyAgentArtifactsSurface
                         artifacts={artifacts}
+                        happyCloud={active.happyCloud === true}
                         {...(artifactLiveTabOpen ? { onLiveOpen: artifactLiveTabOpen } : {})}
                         {...(props.browserContent
                             ? {
@@ -12697,15 +12698,17 @@ function artifactFace(
 /**
  * Every place the catalog can be narrowed to: each kind of place, then each
  * bot, task, project, and workspace this window lists, by the name it lists
- * it under.
+ * it under. Nothing on Happy Cloud is made in a project root, so there that
+ * choice would only ever empty the list; a project there is a task.
  */
 function artifactSourceChoices(
     places: HappyAgentArtifactPlaces,
+    happyCloud: boolean,
 ): readonly HappyAgentArtifactSourceChoice[] {
     return [
         { kind: "bot", label: t().app.view.anyBot },
         { kind: "task", label: t().app.view.anyTask },
-        { kind: "project", label: t().app.view.anyProjectRoot },
+        ...(happyCloud ? [] : [{ kind: "project" as const, label: t().app.view.anyProjectRoot }]),
         { kind: "workspace", label: t().app.view.anyWorkspace },
         { kind: "agent", label: t().app.view.anyOtherConversation },
         ...places.bots.map((bot) => ({ kind: "bot" as const, id: bot.id, label: bot.name })),
@@ -12734,6 +12737,8 @@ function artifactSourceChoices(
  */
 function HappyAgentArtifactsSurface(props: {
     artifacts: HappyAgentArtifacts;
+    /** Its artifacts are a Happy Cloud server's. */
+    happyCloud: boolean;
     artifactPage?: HtmlPreviewRenderer;
     /** Shows a live artifact's page, where the host has a browser for it. */
     artifactLive?: ArtifactLiveRenderer;
@@ -12761,6 +12766,7 @@ function HappyAgentArtifactsSurface(props: {
                       content: (
                           <HappyAgentArtifactCatalogSurface
                               artifacts={props.artifacts}
+                              happyCloud={props.happyCloud}
                               labels={labels}
                               onArtifactOpen={props.onArtifactOpen}
                               places={props.places}
@@ -12802,6 +12808,7 @@ function HappyAgentArtifactsSurface(props: {
 
 function HappyAgentArtifactCatalogSurface(props: {
     artifacts: HappyAgentArtifacts;
+    happyCloud: boolean;
     labels: HappyAgentArtifactLabels;
     places: HappyAgentArtifactPlaces;
     onArtifactOpen(artifactId: string): void;
@@ -12851,7 +12858,7 @@ function HappyAgentArtifactCatalogSurface(props: {
                 onLoadMore={store.pageNextLoad}
                 onSourceChange={store.filterSourceUpdate}
                 onTypeChange={store.filterTypeUpdate}
-                sources={artifactSourceChoices(props.places)}
+                sources={artifactSourceChoices(props.places, props.happyCloud)}
             />
             {creation.dialog.phase === "open" ? (
                 <HappyAgentSurfaceCreateDialog

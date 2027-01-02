@@ -545,7 +545,7 @@ export default translation<"de", typeof en>()({
             "Es konnte nicht bestätigt werden, dass der vorherige Sprachanruf beendet ist.",
     },
     task: {
-        cloudNoProjects: "Happy Cloud hat keine Projekte oder Workspaces.",
+        cloudNoCodeFolders: "Happy Cloud öffnet keine Code-Ordner oder Workspaces.",
         endedBeforeAcceptance:
             "Die Verbindung wurde beendet, bevor die Annahme der Nachricht bestätigt wurde.",
         agentNoAnswer: "Der Agent hat nicht rechtzeitig geantwortet.",

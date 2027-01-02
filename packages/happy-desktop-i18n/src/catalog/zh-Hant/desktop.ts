@@ -473,7 +473,7 @@ export default translation<"zh-Hant", typeof en>()({
         previousNotClosed: "無法確認上一個語音通話已關閉。",
     },
     task: {
-        cloudNoProjects: "Happy Cloud 沒有專案或工作區。",
+        cloudNoCodeFolders: "Happy Cloud 無法開啟程式碼資料夾或工作區。",
         endedBeforeAcceptance: "在確認訊息被接受前，連線已結束。",
         agentNoAnswer: "代理程式未能及時回應。",
         archiveForbidden: select("verb", {

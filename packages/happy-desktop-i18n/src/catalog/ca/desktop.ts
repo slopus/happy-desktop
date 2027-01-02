@@ -529,7 +529,7 @@ export default translation<"ca", typeof en>()({
         previousNotClosed: "No s'ha pogut confirmar que la trucada de veu anterior s'hagi tancat.",
     },
     task: {
-        cloudNoProjects: "Happy Cloud no té projectes ni espais de treball.",
+        cloudNoCodeFolders: "Happy Cloud no obre carpetes de codi ni espais de treball.",
         endedBeforeAcceptance:
             "La connexió ha finalitzat abans de confirmar l'acceptació del missatge.",
         agentNoAnswer: "L'agent no ha respost a temps.",

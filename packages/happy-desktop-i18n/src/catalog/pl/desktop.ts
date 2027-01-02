@@ -517,7 +517,7 @@ export default translation<"pl", typeof en>()({
             "Nie udało się potwierdzić zamknięcia poprzedniego połączenia głosowego.",
     },
     task: {
-        cloudNoProjects: "Happy Cloud nie ma projektów ani obszarów roboczych.",
+        cloudNoCodeFolders: "Happy Cloud nie otwiera folderów z kodem ani obszarów roboczych.",
         endedBeforeAcceptance:
             "Połączenie zakończyło się przed potwierdzeniem przyjęcia wiadomości.",
         agentNoAnswer: "Agent nie odpowiedział na czas.",
