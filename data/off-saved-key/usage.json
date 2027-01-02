@@ -1,0 +1,979 @@
+{
+  "providers": [
+    {
+      "providerId": "openai",
+      "type": "openai",
+      "enabled": false,
+      "models": [
+        {
+          "id": "openai/gpt-6.3-astra",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+            "persistent"
+          ],
+          "defaultEffort": "high",
+          "inputTypes": [
+            "text",
+            "image",
+            "audio"
+          ],
+          "serviceTiers": [
+            "priority"
+          ],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            },
+            {
+              "id": "priority",
+              "label": "Fast"
+            }
+          ]
+        },
+        {
+          "id": "openai/gpt-6.2-astra",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "high",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [
+            "priority"
+          ],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            },
+            {
+              "id": "priority",
+              "label": "Fast"
+            }
+          ]
+        },
+        {
+          "id": "openai/gpt-6.2-sol",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "high",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [
+            "priority"
+          ],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            },
+            {
+              "id": "priority",
+              "label": "Fast"
+            }
+          ]
+        },
+        {
+          "id": "openai/gpt-6.1-terra",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "low",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [
+            "priority"
+          ],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            },
+            {
+              "id": "priority",
+              "label": "Fast"
+            }
+          ]
+        },
+        {
+          "id": "openai/gpt-6-luna",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [
+            "priority"
+          ],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            },
+            {
+              "id": "priority",
+              "label": "Fast"
+            }
+          ]
+        }
+      ],
+      "usage": null,
+      "checkedAt": null,
+      "error": "Account usage is not available on this server.",
+      "refreshedAt": null,
+      "refreshError": null,
+      "retryAt": null,
+      "refreshing": false,
+      "signIn": "unknown",
+      "credits": null
+    },
+    {
+      "providerId": "anthropic",
+      "type": "anthropic",
+      "enabled": false,
+      "models": [
+        {
+          "id": "anthropic/fable-5-2",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/opus-5-6",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/opus-5-5",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/sonnet-5-6",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/sonnet-5-5",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/haiku-5-5",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        }
+      ],
+      "usage": null,
+      "checkedAt": null,
+      "error": "Account usage is not available on this server.",
+      "refreshedAt": null,
+      "refreshError": null,
+      "retryAt": null,
+      "refreshing": false,
+      "signIn": "unknown",
+      "credits": null
+    },
+    {
+      "providerId": "codex",
+      "type": "codex",
+      "enabled": false,
+      "models": [
+        {
+          "id": "openai/gpt-6.3-astra",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+            "persistent"
+          ],
+          "defaultEffort": "high",
+          "inputTypes": [
+            "text",
+            "image",
+            "audio"
+          ],
+          "serviceTiers": [
+            "priority"
+          ],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            },
+            {
+              "id": "priority",
+              "label": "Fast"
+            }
+          ]
+        },
+        {
+          "id": "openai/gpt-6.2-astra",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "high",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [
+            "priority"
+          ],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            },
+            {
+              "id": "priority",
+              "label": "Fast"
+            }
+          ]
+        },
+        {
+          "id": "openai/gpt-6.2-sol",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "high",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [
+            "priority"
+          ],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            },
+            {
+              "id": "priority",
+              "label": "Fast"
+            }
+          ]
+        },
+        {
+          "id": "openai/gpt-6.1-terra",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "low",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [
+            "priority"
+          ],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            },
+            {
+              "id": "priority",
+              "label": "Fast"
+            }
+          ]
+        },
+        {
+          "id": "openai/gpt-6-luna",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [
+            "priority"
+          ],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            },
+            {
+              "id": "priority",
+              "label": "Fast"
+            }
+          ]
+        }
+      ],
+      "usage": null,
+      "checkedAt": null,
+      "error": "Account usage is not available on this server.",
+      "refreshedAt": null,
+      "refreshError": null,
+      "retryAt": null,
+      "refreshing": false,
+      "signIn": "unknown",
+      "credits": null
+    },
+    {
+      "providerId": "grok",
+      "type": "grok",
+      "enabled": false,
+      "models": [
+        {
+          "id": "xai/grok-4.7",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "defaultEffort": "high",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "xai/grok-4.6",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "defaultEffort": "high",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "xai/grok-build",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "medium"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "xai/grok-4.5",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "defaultEffort": "high",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "xai/grok-composer-2.5-fast",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "off"
+          ],
+          "defaultEffort": "off",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        }
+      ],
+      "usage": null,
+      "checkedAt": null,
+      "error": "Account usage is not available on this server.",
+      "refreshedAt": null,
+      "refreshError": null,
+      "retryAt": null,
+      "refreshing": false,
+      "signIn": "unknown",
+      "credits": null
+    },
+    {
+      "providerId": "gemini",
+      "type": "gemini",
+      "enabled": false,
+      "models": [],
+      "usage": null,
+      "checkedAt": null,
+      "error": "Account usage is not available on this server.",
+      "refreshedAt": null,
+      "refreshError": null,
+      "retryAt": null,
+      "refreshing": false,
+      "signIn": "unknown",
+      "credits": null
+    },
+    {
+      "providerId": "bedrock",
+      "type": "bedrock",
+      "enabled": false,
+      "models": [
+        {
+          "id": "anthropic/fable-5-2",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/opus-5-6",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/opus-5-5",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/sonnet-5-6",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/sonnet-5-5",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        }
+      ],
+      "usage": null,
+      "checkedAt": null,
+      "error": "Account usage is not available on this server.",
+      "refreshedAt": null,
+      "refreshError": null,
+      "retryAt": null,
+      "refreshing": false,
+      "signIn": "unknown",
+      "credits": null
+    },
+    {
+      "providerId": "claude-code",
+      "type": "claude-code",
+      "enabled": false,
+      "models": [
+        {
+          "id": "anthropic/fable-5-2",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/opus-5-6",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/opus-5-5",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/sonnet-5-6",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/sonnet-5-5",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        },
+        {
+          "id": "anthropic/haiku-5-5",
+          "enabled": false,
+          "hidden": false,
+          "efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "defaultEffort": "medium",
+          "inputTypes": [
+            "text",
+            "image"
+          ],
+          "serviceTiers": [],
+          "serviceTierOptions": [
+            {
+              "id": null,
+              "label": "Regular"
+            }
+          ]
+        }
+      ],
+      "usage": null,
+      "checkedAt": null,
+      "error": "Account usage is not available on this server.",
+      "refreshedAt": null,
+      "refreshError": null,
+      "retryAt": null,
+      "refreshing": false,
+      "signIn": "unknown",
+      "credits": null
+    }
+  ],
+  "hour": {
+    "gemini": {
+      "google/gemini-4-carbon": {
+        "input": 62,
+        "cacheRead": 40,
+        "cacheWrite": 0,
+        "output": 468,
+        "reasoning": 297
+      }
+    }
+  },
+  "day": {
+    "gemini": {
+      "google/gemini-4-carbon": {
+        "input": 62,
+        "cacheRead": 40,
+        "cacheWrite": 0,
+        "output": 468,
+        "reasoning": 297
+      }
+    }
+  },
+  "week": {
+    "gemini": {
+      "google/gemini-4-carbon": {
+        "input": 62,
+        "cacheRead": 40,
+        "cacheWrite": 0,
+        "output": 468,
+        "reasoning": 297
+      }
+    }
+  },
+  "month": {
+    "gemini": {
+      "google/gemini-4-carbon": {
+        "input": 62,
+        "cacheRead": 40,
+        "cacheWrite": 0,
+        "output": 468,
+        "reasoning": 297
+      }
+    }
+  }
+}

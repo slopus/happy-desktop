@@ -1,0 +1,7 @@
+{
+  "status": 400,
+  "body": {
+    "error": "Google Gemini isn't turned on for this server. Pick another model to continue.",
+    "code": "invalid_request"
+  }
+}
