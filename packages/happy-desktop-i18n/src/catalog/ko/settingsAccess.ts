@@ -578,7 +578,7 @@ export default translation<"ko", typeof en>()({
     },
     tunnels: {
         machine: "머신",
-        routeCount: plural({ other: "라우트 {count}개" }),
+        routeCount: plural({ other: "엔드포인트 {count}개" }),
         status: select("status", { online: "온라인", offline: "오프라인" }),
         introduction:
             "터널은 다른 네트워크 안에서 실행되며 이 서버로 연결하는 작은 프로그램 happy-tunnel이에요. 터널에 엔드포인트를 원하는 만큼 추가하세요. 엔드포인트마다 에이전트나 모델이 해당 네트워크의 HTTP 서비스에 접근할 수 있어요.",
@@ -670,7 +670,7 @@ export default translation<"ko", typeof en>()({
         configuration: "구성",
         agents: "에이전트",
         monitoring: "모니터링",
-        routes: "라우트",
+        routes: "엔드포인트",
     },
     repositories: {
         unavailable: "저장소를 불러올 수 없음",

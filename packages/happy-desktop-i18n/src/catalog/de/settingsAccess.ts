@@ -608,7 +608,7 @@ export default translation<"de", typeof en>()({
     },
     tunnels: {
         machine: "Computer",
-        routeCount: plural({ one: "{count} Route", other: "{count} Routen" }),
+        routeCount: plural({ one: "{count} Endpunkt", other: "{count} Endpunkte" }),
         status: select("status", { online: "Online", offline: "Offline" }),
         introduction:
             "Ein Tunnel ist ein kleines Programm, happy-tunnel, das in einem anderen Netzwerk läuft und sich von dort aus mit diesem Server verbindet. Füge einem Tunnel so viele Endpunkte hinzu, wie du brauchst: Jeder lässt Agenten oder Modelle einen HTTP-Dienst in diesem Netzwerk erreichen.",
@@ -702,7 +702,7 @@ export default translation<"de", typeof en>()({
         configuration: "Konfiguration",
         agents: "Agenten",
         monitoring: "Überwachung",
-        routes: "Routen",
+        routes: "Endpunkte",
     },
     repositories: {
         unavailable: "Repositorys nicht verfügbar",

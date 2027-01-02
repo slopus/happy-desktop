@@ -661,10 +661,10 @@ export default translation<"pl", typeof en>()({
     tunnels: {
         machine: "Maszyna",
         routeCount: plural({
-            one: "{count} trasa",
-            few: "{count} trasy",
-            many: "{count} tras",
-            other: "{count} trasy",
+            one: "{count} punkt końcowy",
+            few: "{count} punkty końcowe",
+            many: "{count} punktów końcowych",
+            other: "{count} punktu końcowego",
         }),
         status: select("status", { online: "Online", offline: "Offline" }),
         introduction:
@@ -759,7 +759,7 @@ export default translation<"pl", typeof en>()({
         configuration: "Konfiguracja",
         agents: "Agenci",
         monitoring: "Monitorowanie",
-        routes: "Trasy",
+        routes: "Punkty końcowe",
     },
     repositories: {
         unavailable: "Repozytoria niedostępne",

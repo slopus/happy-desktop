@@ -626,7 +626,11 @@ export default translation<"ca", typeof en>()({
     },
     tunnels: {
         machine: "Màquina",
-        routeCount: plural({ one: "{count} ruta", many: "{count} rutes", other: "{count} rutes" }),
+        routeCount: plural({
+            one: "{count} punt d'accés",
+            many: "{count} punts d'accés",
+            other: "{count} punts d'accés",
+        }),
         status: select("status", { online: "En línia", offline: "Fora de línia" }),
         introduction:
             "Un túnel és un petit programa, happy-tunnel, que s'executa dins d'una altra xarxa i es connecta a aquest servidor. Afegeix al túnel tants punts d'accés com necessitis: cadascun permet als agents o als models arribar a un servei HTTP d'aquella xarxa.",
@@ -720,7 +724,7 @@ export default translation<"ca", typeof en>()({
         configuration: "Configuració",
         agents: "Agents",
         monitoring: "Supervisió",
-        routes: "Rutes",
+        routes: "Punts d'accés",
     },
     repositories: {
         unavailable: "Els repositoris no estan disponibles",

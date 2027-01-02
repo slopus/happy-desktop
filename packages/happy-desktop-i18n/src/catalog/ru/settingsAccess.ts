@@ -659,10 +659,10 @@ export default translation<"ru", typeof en>()({
     tunnels: {
         machine: "Машина",
         routeCount: plural({
-            one: "{count} маршрут",
-            few: "{count} маршрута",
-            many: "{count} маршрутов",
-            other: "{count} маршрута",
+            one: "{count} эндпоинт",
+            few: "{count} эндпоинта",
+            many: "{count} эндпоинтов",
+            other: "{count} эндпоинта",
         }),
         status: select("status", { online: "В сети", offline: "Не в сети" }),
         introduction:
@@ -757,7 +757,7 @@ export default translation<"ru", typeof en>()({
         configuration: "Конфигурация",
         agents: "Агенты",
         monitoring: "Мониторинг",
-        routes: "Маршруты",
+        routes: "Эндпоинты",
     },
     repositories: {
         unavailable: "Репозитории недоступны",

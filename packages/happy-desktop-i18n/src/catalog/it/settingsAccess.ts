@@ -621,9 +621,9 @@ export default translation<"it", typeof en>()({
     tunnels: {
         machine: "Macchina",
         routeCount: plural({
-            one: "{count} percorso",
-            many: "{count} percorsi",
-            other: "{count} percorsi",
+            one: "{count} endpoint",
+            many: "{count} endpoint",
+            other: "{count} endpoint",
         }),
         status: select("status", { online: "Online", offline: "Offline" }),
         introduction:
@@ -717,7 +717,7 @@ export default translation<"it", typeof en>()({
         configuration: "Configurazione",
         agents: "Agenti",
         monitoring: "Monitoraggio",
-        routes: "Percorsi",
+        routes: "Endpoint",
     },
     repositories: {
         unavailable: "Repository non disponibili",

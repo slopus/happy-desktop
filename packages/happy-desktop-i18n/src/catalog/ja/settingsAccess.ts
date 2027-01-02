@@ -592,7 +592,7 @@ export default translation<"ja", typeof en>()({
     },
     tunnels: {
         machine: "マシン",
-        routeCount: plural({ other: "ルート{count}件" }),
+        routeCount: plural({ other: "エンドポイント{count}件" }),
         status: select("status", { online: "オンライン", offline: "オフライン" }),
         introduction:
             "トンネルとは、別のネットワーク内で動作し、このサーバーに外向きに接続する小さなプログラム happy-tunnel です。トンネルには必要なだけエンドポイントを追加できます。各エンドポイントにより、エージェントやモデルはそのネットワーク内の HTTP サービスにアクセスできます。",
@@ -687,7 +687,7 @@ export default translation<"ja", typeof en>()({
         configuration: "構成",
         agents: "エージェント",
         monitoring: "モニタリング",
-        routes: "ルート",
+        routes: "エンドポイント",
     },
     repositories: {
         unavailable: "リポジトリを利用できません",

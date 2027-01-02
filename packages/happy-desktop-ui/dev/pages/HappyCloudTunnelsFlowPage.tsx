@@ -248,11 +248,11 @@ export function HappyCloudTunnelsFlowPage() {
                     rename={{ tunnelId: "t1", name: "Berlin office", saving: false }}
                 />
             </Screen>
-            <Screen detail="one tunnel, on Routes" number="07a" screen="07a-routes">
+            <Screen detail="one tunnel, on Endpoints" number="07a" screen="07a-routes">
                 <List initialOpen={{ tunnelId: "t1", section: "routes" }} />
             </Screen>
             <Screen
-                detail="a tunnel with no routes, for a viewer who can't use it"
+                detail="a tunnel with no endpoints, for a viewer who can't use it"
                 number="07b"
                 screen="07b-routes-viewer"
             >

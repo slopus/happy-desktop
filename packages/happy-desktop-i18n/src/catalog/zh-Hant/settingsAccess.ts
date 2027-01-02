@@ -559,7 +559,7 @@ export default translation<"zh-Hant", typeof en>()({
     },
     tunnels: {
         machine: "機器",
-        routeCount: plural({ other: "{count} 條路由" }),
+        routeCount: plural({ other: "{count} 個端點" }),
         status: select("status", { online: "線上", offline: "離線" }),
         introduction:
             "通道是一個小程式 happy-tunnel，在另一個網路中執行，並主動連線到此伺服器。你可以為通道新增任意數量的端點：每個端點都讓代理程式或模型能存取該網路中的一個 HTTP 服務。",
@@ -648,7 +648,7 @@ export default translation<"zh-Hant", typeof en>()({
         configuration: "設定",
         agents: "代理程式",
         monitoring: "監控",
-        routes: "路由",
+        routes: "端點",
     },
     repositories: {
         unavailable: "存放庫不可用",

@@ -578,7 +578,7 @@ export default source({
     },
     tunnels: {
         machine: "Machine",
-        routeCount: plural({ one: "{count} route", other: "{count} routes" }),
+        routeCount: plural({ one: "{count} endpoint", other: "{count} endpoints" }),
         status: select("status", { online: "Online", offline: "Offline" }),
         introduction:
             "A tunnel is a small program, happy-tunnel, running inside another network that dials out to this server. Add as many endpoints to a tunnel as you need: each one lets agents or models reach an HTTP service in that network.",
@@ -670,7 +670,7 @@ export default source({
         configuration: "Configuration",
         agents: "Agents",
         monitoring: "Monitoring",
-        routes: "Routes",
+        routes: "Endpoints",
     },
     repositories: {
         unavailable: "Repositories unavailable",

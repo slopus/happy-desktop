@@ -642,9 +642,9 @@ export default translation<"fr", typeof en>()({
     tunnels: {
         machine: "Machine",
         routeCount: plural({
-            one: "{count} route",
-            many: "{count} routes",
-            other: "{count} routes",
+            one: "{count} point de terminaison",
+            many: "{count} points de terminaison",
+            other: "{count} points de terminaison",
         }),
         status: select("status", { online: "En ligne", offline: "Hors ligne" }),
         introduction:
@@ -740,7 +740,7 @@ export default translation<"fr", typeof en>()({
         configuration: "Configuration",
         agents: "Agents",
         monitoring: "Surveillance",
-        routes: "Routes",
+        routes: "Points de terminaison",
     },
     repositories: {
         unavailable: "Dépôts indisponibles",

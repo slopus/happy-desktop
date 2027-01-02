@@ -559,7 +559,7 @@ export default translation<"zh-Hans", typeof en>()({
     },
     tunnels: {
         machine: "机器",
-        routeCount: plural({ other: "{count} 条路由" }),
+        routeCount: plural({ other: "{count} 个端点" }),
         status: select("status", { online: "在线", offline: "离线" }),
         introduction:
             "隧道是一个小程序 happy-tunnel，运行在另一个网络中，并主动连接到此服务器。你可以为隧道添加任意数量的端点：每个端点都让智能体或模型能访问该网络中的一个 HTTP 服务。",
@@ -648,7 +648,7 @@ export default translation<"zh-Hans", typeof en>()({
         configuration: "配置",
         agents: "智能体",
         monitoring: "监控",
-        routes: "路由",
+        routes: "端点",
     },
     repositories: {
         unavailable: "仓库不可用",
