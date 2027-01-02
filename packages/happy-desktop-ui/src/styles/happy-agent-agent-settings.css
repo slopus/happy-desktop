@@ -25,11 +25,56 @@
     min-width: 112px;
 }
 
-/* The face and Change icon stand on the name field's own 36px line. */
+/* The face stands on the name field's own 36px line. */
 .happy-agent-settings-dialog__identity {
     display: flex;
     align-items: flex-end;
     gap: 12px;
+}
+
+/* The face is the button that changes it. Under the pointer or the keyboard's
+   focus a pencil on a dim says so; its corners are the 36px face's own. */
+.happy-agent-settings-dialog__icon {
+    position: relative;
+    display: flex;
+    flex: none;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: none;
+    cursor: pointer;
+}
+
+.happy-agent-settings-dialog__icon:disabled {
+    cursor: default;
+}
+
+.happy-agent-settings-dialog__icon:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+/* Laid over the face, which keeps its place under it. */
+.happy-agent-settings-dialog__icon-edit {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--overlay-backdrop) 64%, transparent);
+    /* Keeps the tile's edge where the dim is as dark as the dialog. */
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--happy-media-time-text) 28%, transparent);
+    color: var(--happy-media-time-text);
+    opacity: 0;
+}
+
+.happy-agent-settings-dialog__icon:not(:disabled):is(:hover, :focus-visible)
+    .happy-agent-settings-dialog__icon-edit {
+    opacity: 1;
 }
 
 .happy-agent-settings-dialog__name {

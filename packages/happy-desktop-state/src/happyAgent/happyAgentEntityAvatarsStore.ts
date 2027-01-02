@@ -150,6 +150,8 @@ export interface HappyAgentEntityIconPicker {
     readonly tab: HappyAgentEntityIconPickerTab;
     /** Where it was asked for, in window coordinates: the popover hangs from here. */
     readonly at: { readonly x: number; readonly y: number };
+    /** Only its icon is changed here: whatever asked for the picker names the target itself. */
+    readonly iconAlone?: true;
     /** Whether the target wears an icon of any kind, so it can be taken away. */
     readonly pictured: boolean;
     readonly chosen?: HappyAgentEntityIconChosen;
@@ -229,6 +231,8 @@ export interface HappyAgentEntityAvatarsStore {
         at: { readonly x: number; readonly y: number },
         /** What the target wears now: an icon, a picture (`true`), or nothing. */
         current: HappyAgentEntityIcon | boolean,
+        /** Leaves the target's name out of the picker. */
+        iconAlone?: boolean,
     ): void;
     pickerClose(): void;
     /**
@@ -865,7 +869,7 @@ export function happyAgentEntityAvatarsStoreCreate(
                     );
                 });
         },
-        pickerOpen(target, at, current) {
+        pickerOpen(target, at, current, iconAlone) {
             if (disposed) return;
             const tabs = tabsOf(target);
             const icon = typeof current === "object" ? current : undefined;
@@ -890,6 +894,7 @@ export function happyAgentEntityAvatarsStoreCreate(
                     tabs,
                     tab: tabs.includes(worn) ? worn : (tabs[0] ?? "icons"),
                     at,
+                    ...(iconAlone ? { iconAlone } : {}),
                     pictured: current !== false,
                     ...(chosen ? { chosen } : {}),
                     custom: icon?.kind === "icon" && icon.source === "custom",

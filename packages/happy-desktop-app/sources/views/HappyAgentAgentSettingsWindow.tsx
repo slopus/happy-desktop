@@ -61,7 +61,14 @@ export function HappyAgentAgentSettingsWindow(props: {
         <HappyAgentAgentSettingsDialog
             icon={{
                 face: about.face,
-                ...(edit ? { edit: { disabled: edit.disabled, onOpen: edit.open } } : {}),
+                ...(edit
+                    ? {
+                          edit: {
+                              disabled: edit.disabled,
+                              onOpen: (at) => edit.open(at, true),
+                          },
+                      }
+                    : {}),
             }}
             onClose={store.settingsClose}
             onInstructionsChange={(value) => typed(() => store.instructionsUpdate(value))}

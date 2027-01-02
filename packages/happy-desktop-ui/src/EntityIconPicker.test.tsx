@@ -35,9 +35,10 @@ const noop = () => undefined;
 
 const asked: string[] = [];
 
-function Window() {
+function Window(props: { readonly iconDisabled?: boolean }) {
     const [settings, setSettings] = useState(true);
     const [at, setAt] = useState<{ x: number; y: number }>();
+    const [iconAlone, setIconAlone] = useState(false);
     const [tab, setTab] = useState<EntityIconPickerTab>("icons");
     const [chosen, setChosen] = useState<string>();
     return (
@@ -53,7 +54,10 @@ function Window() {
                 <AppShell>
                     <button
                         data-testid="edit"
-                        onClick={() => setAt({ x: 300, y: 200 })}
+                        onClick={() => {
+                            setIconAlone(false);
+                            setAt({ x: 300, y: 200 });
+                        }}
                         type="button"
                     >
                         Edit
@@ -65,7 +69,13 @@ function Window() {
                                 face: chosen
                                     ? { icon: "star" }
                                     : { placeholderSeed: "task-billing" },
-                                edit: { disabled: false, onOpen: setAt },
+                                edit: {
+                                    disabled: props.iconDisabled === true,
+                                    onOpen: (point) => {
+                                        setIconAlone(true);
+                                        setAt(point);
+                                    },
+                                },
                             }}
                             onClose={() => setSettings(false)}
                             onInstructionsChange={noop}
@@ -99,7 +109,12 @@ function Window() {
                                 setAt(undefined);
                             }}
                             onTabChoose={setTab}
-                            onTitleCommit={(title) => asked.push(`rename ${title}`)}
+                            {...(iconAlone
+                                ? { iconAlone }
+                                : {
+                                      onTitleCommit: (title: string) =>
+                                          asked.push(`rename ${title}`),
+                                  })}
                             onUpload={() => {
                                 asked.push("upload");
                                 setAt(undefined);
@@ -127,11 +142,11 @@ const inPicker = (text: string) =>
         button.textContent?.trim().endsWith(text),
     )!;
 
-async function windowRender() {
+async function windowRender(iconDisabled = false) {
     asked.length = 0;
     await page.viewport(1100, 760);
     const view = createRenderer();
-    view.render(() => <Window />, { width: 1100, height: 760 });
+    view.render(() => <Window iconDisabled={iconDisabled} />, { width: 1100, height: 760 });
     await view.ready();
 }
 
@@ -156,16 +171,18 @@ it("opens over the settings dialog that asked for it, with every control in reac
     await userEvent.click(iconButton());
     pickerOnTop();
 
-    // It has the keyboard, and keeps it while it is open.
-    const name = picker()!.querySelector("input")!;
-    expect(document.activeElement).toBe(name);
-    await userEvent.fill(name, "Move invoices");
-    await userEvent.keyboard("{Enter}");
-    expect(asked).toEqual(["rename Move invoices"]);
-    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-    expect(picker()!.contains(document.activeElement)).toBe(true);
+    // It hangs from the face, and the dialog alone has the name.
+    const tile = iconButton().getBoundingClientRect();
+    const bounds = picker()!.getBoundingClientRect();
+    expect([bounds.left, bounds.top]).toEqual([tile.left, tile.bottom + 4]);
+    expect(picker()!.querySelector("input")).toBeNull();
+
+    // It has the keyboard, on the tab shown, and keeps it while it is open.
+    expect(document.activeElement).toBe(inPicker("Minimal"));
+    await userEvent.keyboard("{Shift>}{Tab}{Tab}{/Shift}");
+    expect(document.activeElement).toBe(inPicker("Remove icon"));
     await userEvent.keyboard("{Tab}");
-    expect(document.activeElement).toBe(name);
+    expect(document.activeElement).toBe(inPicker("Upload image"));
 
     await userEvent.click(inPicker("Emoji"));
     expect(picker()!.querySelector('[data-tab="emoji"]')).not.toBeNull();
@@ -175,7 +192,7 @@ it("opens over the settings dialog that asked for it, with every control in reac
         "true",
     );
     await userEvent.click(inPicker("Remove icon"));
-    expect(asked).toEqual(["rename Move invoices", "remove"]);
+    expect(asked).toEqual(["remove"]);
     expect(document.activeElement).toBe(iconButton());
 
     await userEvent.click(iconButton());
@@ -200,11 +217,46 @@ it("closes alone, on Escape and on a press beside it, leaving the dialog open", 
     await userEvent.click(document.body, { position: { x: 90, y: 700 } });
     expect(dialog()).toBeNull();
 
-    // With no dialog in the window it opens where it was asked to.
+    // With no dialog in the window it opens where it was asked to, and renames.
     await userEvent.click(document.querySelector<HTMLElement>('[data-testid="edit"]')!);
     pickerOnTop();
     const bounds = picker()!.getBoundingClientRect();
     expect([bounds.left, bounds.top]).toEqual([300, 200]);
+    const name = picker()!.querySelector("input")!;
+    expect(document.activeElement).toBe(name);
+    await userEvent.fill(name, "Move invoices");
+    await userEvent.keyboard("{Enter}");
+    expect(asked).toEqual(["rename Move invoices"]);
     await userEvent.keyboard("{Escape}");
     expect(picker()).toBeNull();
+});
+
+it("opens from the face in settings by pointer, Enter and Space, where the reader may change it", async () => {
+    await windowRender();
+    const pencil = () =>
+        getComputedStyle(iconButton().querySelector(".happy-agent-settings-dialog__icon-edit")!)
+            .opacity;
+    expect(iconButton().getAttribute("aria-label")).toBe("Change icon");
+    await userEvent.hover(dialog()!.querySelector("h2, [data-testid='agent-settings-name']")!);
+    expect(pencil()).toBe("0");
+    await userEvent.hover(iconButton());
+    expect(pencil()).toBe("1");
+    for (const key of ["{Enter}", " "]) {
+        iconButton().focus();
+        await userEvent.keyboard(key);
+        expect(picker()).not.toBeNull();
+        expect(picker()!.contains(document.activeElement)).toBe(true);
+        await userEvent.keyboard("{Escape}");
+        expect(picker()).toBeNull();
+        expect(document.activeElement).toBe(iconButton());
+    }
+});
+
+it("takes no press on the face where the reader may not change it", async () => {
+    await windowRender(true);
+    expect(iconButton().disabled).toBe(true);
+    const box = iconButton().getBoundingClientRect();
+    await userEvent.click(document.body, { position: { x: box.left + 18, y: box.top + 18 } });
+    expect(picker()).toBeNull();
+    expect(dialog()).not.toBeNull();
 });

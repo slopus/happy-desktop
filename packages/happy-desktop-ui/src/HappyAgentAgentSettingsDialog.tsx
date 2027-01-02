@@ -32,7 +32,7 @@ export interface HappyAgentAgentSettingsDialogProps {
             AvatarProps,
             "grayscale" | "icon" | "imageTile" | "imageUrl" | "placeholderSeed" | "tint"
         >;
-        /** Greyed out, never hidden, for whoever may not change it. */
+        /** Its face opens it; for whoever may not change it, the face takes no press. */
         readonly edit?: {
             readonly disabled: boolean;
             readonly onOpen: (at: EntityEditPoint) => void;
@@ -290,6 +290,14 @@ function General(props: HappyAgentAgentSettingsDialogProps) {
     const open = props.settings;
     const kind = open.target.kind;
     const edit = props.icon.edit;
+    const face = (
+        <Avatar
+            {...props.icon.face}
+            initials={open.currentName.slice(0, 1).toUpperCase()}
+            size="md"
+            type="agent"
+        />
+    );
     const told = {
         task: { reach: words.taskReach, placeholder: words.taskPlaceholder },
         bot: { reach: words.botReach, placeholder: words.botPlaceholder },
@@ -304,12 +312,31 @@ function General(props: HappyAgentAgentSettingsDialogProps) {
                 <ReadOnly />
             )}
             <Box className="happy-agent-settings-dialog__identity">
-                <Avatar
-                    {...props.icon.face}
-                    initials={open.currentName.slice(0, 1).toUpperCase()}
-                    size="md"
-                    type="agent"
-                />
+                {edit ? (
+                    <button
+                        aria-haspopup="dialog"
+                        aria-label={words.changeIcon}
+                        className="happy-agent-settings-dialog__icon"
+                        data-testid="agent-settings-icon"
+                        disabled={edit.disabled || open.saving}
+                        onClick={(event) => {
+                            // The picker hands the focus back to whatever had it, and
+                            // not every engine focuses a clicked button.
+                            event.currentTarget.focus();
+                            const box = event.currentTarget.getBoundingClientRect();
+                            edit.onOpen({ x: box.left, y: box.bottom + 4 });
+                        }}
+                        title={words.changeIcon}
+                        type="button"
+                    >
+                        {face}
+                        <span aria-hidden className="happy-agent-settings-dialog__icon-edit">
+                            <Icon name="edit" size={16} />
+                        </span>
+                    </button>
+                ) : (
+                    face
+                )}
                 <TextField
                     className="happy-agent-settings-dialog__name"
                     data-testid="agent-settings-name"
@@ -319,19 +346,6 @@ function General(props: HappyAgentAgentSettingsDialogProps) {
                     readOnly={!open.nameEditable || open.saving}
                     value={open.name}
                 />
-                {edit ? (
-                    <Button
-                        data-testid="agent-settings-icon"
-                        disabled={edit.disabled || open.saving}
-                        onClick={(event) => {
-                            const box = event.currentTarget.getBoundingClientRect();
-                            edit.onOpen({ x: box.left, y: box.bottom + 4 });
-                        }}
-                        variant="secondary"
-                    >
-                        {words.changeIcon}
-                    </Button>
-                ) : null}
             </Box>
             {open.instructions ? (
                 <LongText

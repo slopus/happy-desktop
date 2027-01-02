@@ -352,7 +352,7 @@ const SCREENS: readonly {
     {
         screen: "08-read-only-general",
         label: "Read-only, General",
-        detail: "the same fields without typing or Save; Change icon is greyed out",
+        detail: "the same fields without typing or Save; the face takes no press",
         dialog: (
             <Dialog
                 icon={{ face, edit: { disabled: true, onOpen: noop } }}

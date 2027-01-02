@@ -378,6 +378,24 @@ export function EntityIconPickerPage() {
                     />
                 </Specimen>
                 <Specimen
+                    detail="opened from a settings dialog, which has the name itself"
+                    label="Icon alone"
+                    number="EIP-07b"
+                    stage="app"
+                >
+                    <EntityIconPicker
+                        {...readOnly}
+                        catalog="ready"
+                        chosen={{ kind: "icon", name: "rocket" }}
+                        color="#1a73e8"
+                        iconAlone
+                        removable
+                        tab="icons"
+                        tiles={tilesOf("#1a73e8")}
+                        title="Fix login redirect"
+                    />
+                </Specimen>
+                <Specimen
                     detail="a bot's row menu · one item opens the picker"
                     label="Bot menu"
                     number="EIP-08"

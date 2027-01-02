@@ -6719,7 +6719,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         at: { readonly x: number; readonly y: number },
         /** What it wears now: an icon, a picture (`true`), or nothing. */
         current: import("happy-desktop-state").HappyAgentEntityIcon | boolean,
-    ): void => store.pickerOpen(target, at, current);
+        iconAlone?: boolean,
+    ): void => store.pickerOpen(target, at, current, iconAlone);
     const messagingIconChange = (
         channelId: HappyMessagingChannelId,
         at: { readonly x: number; readonly y: number },
@@ -7111,7 +7112,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             current: import("happy-desktop-state").HappyAgentEntityIcon | boolean,
         ): EntityEdit => ({
             disabled: offline || disabled,
-            open: (at) => entityIconChange(entityAvatars, target, at, current),
+            open: (at, iconAlone) =>
+                entityIconChange(entityAvatars, target, at, current, iconAlone),
         });
         switch (subject.kind) {
             case "task": {
@@ -7488,7 +7490,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     else entityAvatars.avatarRemove(target);
                     entityAvatars.pickerClose();
                 }}
-                onTitleCommit={iconPickerFace.rename}
+                {...(iconPicker.iconAlone
+                    ? { iconAlone: true }
+                    : { onTitleCommit: iconPickerFace.rename })}
                 onUpload={() => {
                     const target = iconPicker.target;
                     entityAvatars.pickerClose();
@@ -11109,6 +11113,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         />
     ) : null;
     /** What the window knows of whose settings are open: what it wears, and the ways out of it. */
+    // Settings open the picker for the icon alone, so a reader who may only
+    // rename a thing finds it greyed out there.
+    const iconEditOf = (
+        subject: EntityEditSubject,
+        allowed: boolean | undefined,
+    ): EntityEdit | undefined => {
+        const edit = entityEditOf(subject);
+        return edit && { ...edit, disabled: edit.disabled || allowed === false };
+    };
     const agentSettingsAboutOf = (
         target: import("happy-desktop-state").HappyAgentAgentSettingsTarget,
     ): HappyAgentAgentSettingsAbout => {
@@ -11150,7 +11163,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     return { face: { placeholderSeed: target.botId } };
                 return {
                     face: botFace(bot),
-                    edit: entityEditOf({ kind: "bot", id: bot.id }),
+                    edit: iconEditOf({ kind: "bot", id: bot.id }, bot.canEdit),
                     ...(props.attention
                         ? {
                               mute: {
@@ -11176,7 +11189,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 );
                 if (!automaton) return { face: { placeholderSeed: target.automatonId } };
                 const { initials: _initials, ...face } = automatonFace(automaton);
-                return { face, edit: entityEditOf({ kind: "automaton", id: automaton.id }) };
+                return {
+                    face,
+                    edit: iconEditOf({ kind: "automaton", id: automaton.id }, automaton.canEdit),
+                };
             }
         }
     };

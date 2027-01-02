@@ -62,6 +62,11 @@ export interface EntityIconPickerProps {
      */
     readonly onTitleCommit?: (title: string) => void;
     /**
+     * Leaves the name and the face beside it out, for an owner that draws both
+     * next to what opened the picker, such as a settings dialog.
+     */
+    readonly iconAlone?: boolean;
+    /**
      * What it wears now, beside its name, exactly as its row draws it: its
      * picture or icon, else its placeholder, its owner's face or its mark.
      * Its initial stands in only when nothing is given.
@@ -174,7 +179,13 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
             };
             place();
             node.style.visibility = "visible";
-            if (!node.contains(document.activeElement)) popoverFocusFirst(node);
+            // The name, or with the icon alone the tab shown: never Upload image
+            // while there is anything else, as Enter would leave the picker.
+            if (!node.contains(document.activeElement)) {
+                const first = node.querySelector<HTMLElement>('input, button[aria-pressed="true"]');
+                if (first) first.focus();
+                else popoverFocusFirst(node);
+            }
             const observer = new ResizeObserver(place);
             observer.observe(node);
             window.addEventListener("resize", place);
@@ -202,25 +213,27 @@ export function EntityIconPicker(props: EntityIconPickerProps) {
             data-testid={props["data-testid"]}
             role="dialog"
         >
-            <div className="happy-entity-icon-picker__header">
-                <Avatar
-                    initials={props.title.slice(0, 1).toUpperCase()}
-                    type="agent"
-                    {...props.face}
-                    className="happy-entity-icon-picker__current"
-                    size="sm"
-                />
-                <TextField
-                    aria-label={words.name}
-                    className="happy-entity-icon-picker__title"
-                    fullWidth
-                    onSubmit={titleCommit}
-                    onValueChange={setDraft}
-                    readOnly={props.onTitleCommit === undefined}
-                    size="small"
-                    value={draft}
-                />
-            </div>
+            {props.iconAlone ? null : (
+                <div className="happy-entity-icon-picker__header">
+                    <Avatar
+                        initials={props.title.slice(0, 1).toUpperCase()}
+                        type="agent"
+                        {...props.face}
+                        className="happy-entity-icon-picker__current"
+                        size="sm"
+                    />
+                    <TextField
+                        aria-label={words.name}
+                        className="happy-entity-icon-picker__title"
+                        fullWidth
+                        onSubmit={titleCommit}
+                        onValueChange={setDraft}
+                        readOnly={props.onTitleCommit === undefined}
+                        size="small"
+                        value={draft}
+                    />
+                </div>
+            )}
             <Button
                 data-happy-desktop-ui="entity-icon-picker-upload"
                 fullWidth

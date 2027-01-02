@@ -1063,6 +1063,10 @@ entity's current face exactly as its row draws it, placeholder, owner's photo
 and mark included, until something is picked. Picks are sent at once, and the
 server's answer redraws the entity.
 
+In a task's, a bot's or an automaton's settings, its face is the button that
+opens the picker, and the picker leaves the name out: the dialog has its own
+name field beside the face.
+
 Edit is greyed out, never hidden, for someone who may not change the entity.
 
 A sidebar folder without a picture of its own wears its first item's, else the

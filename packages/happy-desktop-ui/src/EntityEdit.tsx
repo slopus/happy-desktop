@@ -32,7 +32,8 @@ export interface EntityEditPoint {
 export interface EntityEdit {
     /** The reader may not change it: Edit is then greyed out, never hidden. */
     readonly disabled: boolean;
-    readonly open: (at: EntityEditPoint) => void;
+    /** With `iconAlone`, the picker leaves the name to whatever asked for it. */
+    readonly open: (at: EntityEditPoint, iconAlone?: boolean) => void;
 }
 
 /**
