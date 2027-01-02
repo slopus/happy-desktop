@@ -21037,6 +21037,10 @@ function HappyAgentConversationSurface(props: {
     const modelsNotConfigured =
         conversation.menus?.modelOptions.length === 0 &&
         conversation.menus.currentAccount !== "hidden";
+    const modelGone =
+        conversation.menus !== undefined &&
+        (conversation.menus.currentOption === undefined ||
+            conversation.menus.currentAccount === "missing");
     const composerDisabled = props.readOnly || modelsNotConfigured;
     const configurable = !composerDisabled && sendRefusal === undefined;
     const openImage = conversation.openImage;
@@ -21309,7 +21313,9 @@ function HappyAgentConversationSurface(props: {
                                             ? t().app.view.taskCreateFailed
                                             : t().app.view.taskConfirmWaiting
                                         : delivery.status === "failed"
-                                          ? t().app.view.messageRefused
+                                          ? modelGone
+                                              ? t().app.view.messageModelGone
+                                              : t().app.view.messageRefused
                                           : t().app.view.deliveryWaiting}
                                     {delivery.status === "failed" && !props.readOnly && (
                                         <Button

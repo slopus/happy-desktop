@@ -1440,9 +1440,13 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         pending: false,
     });
     const words = t().conversation.modelControl;
+    // A model nothing lists any more goes by its ID, without its provider's before it.
+    const modelUnlisted = selection?.model.startsWith(`${selection.account}/`)
+        ? selection.model.slice(selection.account.length + 1)
+        : selection?.model;
     const modelLabel = !hasModels
         ? words.modelsNotConfigured
-        : (selectedModel?.label ?? selection?.model ?? "");
+        : (selectedModel?.label ?? modelUnlisted ?? "");
     const effortCurrent = selectedRow ? effortIndex(selectedRow) : -1;
     const effortLabel = selectedRow?.model.efforts[effortCurrent]?.label;
     const warning = selection

@@ -1172,6 +1172,7 @@ export default translation<"zh-Hans", typeof en>()({
         sessionLoadsAfterReconnect: "{reason}重新连接后，会话将自动完成载入。",
         taskCreateFailed: "Cloud 无法创建此任务。",
         taskConfirmWaiting: "正在等待 Cloud 确认此任务。我们会自动重试。",
+        messageModelGone: "此模型已不可用。请选择其他模型，然后重试。",
         messageRefused: "Cloud 未接受此消息。",
         deliveryWaiting: "正在等待送达确认。我们会自动重试。",
         discardMessage: "丢弃消息",

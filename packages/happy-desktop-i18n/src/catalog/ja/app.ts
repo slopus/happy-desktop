@@ -1210,6 +1210,8 @@ export default translation<"ja", typeof en>()({
         sessionLoadsAfterReconnect: "{reason}再接続後、セッションの読み込みは自動的に完了します。",
         taskCreateFailed: "Cloud はこのタスクを作成できませんでした。",
         taskConfirmWaiting: "Cloud がこのタスクを確認するのを待っています。自動的に再試行します。",
+        messageModelGone:
+            "このモデルは利用できなくなりました。別のモデルを選択してから再試行してください。",
         messageRefused: "Cloud はこのメッセージを受け付けませんでした。",
         deliveryWaiting: "配信の確認を待っています。自動的に再試行します。",
         discardMessage: "メッセージを破棄",

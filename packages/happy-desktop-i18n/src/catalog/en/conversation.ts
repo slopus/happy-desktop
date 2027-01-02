@@ -1121,6 +1121,7 @@ export default source({
         unpinModel: "Unpin",
         pinnedModels: "Pinned models",
         reorderPin: "Drag to reorder",
+        goneExplanation: "This model is no longer available. Choose another one to continue.",
         retiredExplanation:
             "The AI provider Happy Cloud supplied for this chat is no longer available. Choose a model from a connected provider to continue.",
         disabledExplanation: "The {name} account is switched off, so nothing is sent to it.",

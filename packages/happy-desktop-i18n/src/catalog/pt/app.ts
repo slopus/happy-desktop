@@ -1293,6 +1293,7 @@ export default translation<"pt", typeof en>()({
         taskCreateFailed: "O Cloud não conseguiu criar esta tarefa.",
         taskConfirmWaiting:
             "Aguardando o Cloud confirmar esta tarefa. Vamos tentar de novo automaticamente.",
+        messageModelGone: "Este modelo não está mais disponível. Escolha outro e tente de novo.",
         messageRefused: "O Cloud não aceitou esta mensagem.",
         deliveryWaiting:
             "Aguardando a confirmação de entrega. Vamos tentar de novo automaticamente.",

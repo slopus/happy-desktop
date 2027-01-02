@@ -1175,6 +1175,7 @@ export default translation<"zh-Hant", typeof en>()({
         sessionLoadsAfterReconnect: "{reason}重新連線後，工作階段會自動完成載入。",
         taskCreateFailed: "Cloud 無法建立此任務。",
         taskConfirmWaiting: "正在等待 Cloud 確認此任務。我們會自動重試。",
+        messageModelGone: "此模型已無法使用。請選擇其他模型，然後重試。",
         messageRefused: "Cloud 未接受此訊息。",
         deliveryWaiting: "正在等待送達確認。我們會自動重試。",
         discardMessage: "捨棄訊息",

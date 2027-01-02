@@ -1267,6 +1267,7 @@ export default translation<"pl", typeof en>()({
         unpinModel: "Odepnij",
         pinnedModels: "Przypięte modele",
         reorderPin: "Przeciągnij, aby zmienić kolejność",
+        goneExplanation: "Ten model nie jest już dostępny. Aby kontynuować, wybierz inny.",
         retiredExplanation:
             "Dostawca AI, którego Happy Cloud zapewniał dla tego czatu, nie jest już dostępny. Aby kontynuować, wybierz model od połączonego dostawcy.",
         disabledExplanation: "Konto {name} jest wyłączone, więc nic nie jest do niego wysyłane.",

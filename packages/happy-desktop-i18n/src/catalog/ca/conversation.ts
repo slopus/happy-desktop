@@ -1210,6 +1210,7 @@ export default translation<"ca", typeof en>()({
         unpinModel: "Deixa de fixar",
         pinnedModels: "Models fixats",
         reorderPin: "Arrossega per reordenar",
+        goneExplanation: "Aquest model ja no està disponible. Tria'n un altre per continuar.",
         retiredExplanation:
             "El proveïdor d'IA que Happy Cloud oferia per a aquest xat ja no està disponible. Tria un model d'un proveïdor connectat per continuar.",
         disabledExplanation: "El compte {name} està desactivat, així que no s'hi envia res.",

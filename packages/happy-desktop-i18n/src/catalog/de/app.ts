@@ -1249,6 +1249,8 @@ export default translation<"de", typeof en>()({
         taskCreateFailed: "Die Cloud konnte diese Aufgabe nicht erstellen.",
         taskConfirmWaiting:
             "Warten auf die Bestätigung dieser Aufgabe durch die Cloud. Wir versuchen es automatisch erneut.",
+        messageModelGone:
+            "Dieses Modell ist nicht mehr verfügbar. Wähle ein anderes und versuche es dann erneut.",
         messageRefused: "Die Cloud hat diese Nachricht nicht angenommen.",
         deliveryWaiting: "Warten auf die Zustellbestätigung. Wir versuchen es automatisch erneut.",
         discardMessage: "Nachricht verwerfen",

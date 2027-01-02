@@ -79,6 +79,7 @@ function choiceOf(option: HappyAgentModelOption): ComposerModelChoice {
  */
 function accountNoticeOf(
     menus: HappyAgentMenusSnapshot,
+    grouped: boolean,
     sessionId: HappyAgentSessionId | undefined,
     ask: ((request: HappyAgentChiefOfStaffRequest) => Promise<void>) | undefined,
 ): ComposerModelAccountNotice | undefined {
@@ -91,6 +92,13 @@ function accountNoticeOf(
             kind: "retired",
             explanation: t().conversation.modelControl.retiredExplanation,
         };
+    // Happy Cloud no longer says what a provider that is gone was called, and its ID
+    // tells a person nothing.
+    if (
+        menus.currentAccount === "missing" &&
+        (grouped || menus.currentProviderId.startsWith("private_"))
+    )
+        return { kind: "retired", explanation: t().conversation.modelControl.goneExplanation };
     if (menus.currentAccount === "available" || ask === undefined) return undefined;
     const request: HappyAgentChiefOfStaffRequest = {
         kind: "accountUnavailable",
@@ -260,7 +268,12 @@ export function happyAgentComposerModelControlProps(
         (grouped
             ? undefined
             : menus.modelOptions.find((option) => option.providerId === menus.currentProviderId));
-    const accountNotice = accountNoticeOf(menus, handlers.sessionId, handlers.onChiefOfStaffAsk);
+    const accountNotice = accountNoticeOf(
+        menus,
+        grouped,
+        handlers.sessionId,
+        handlers.onChiefOfStaffAsk,
+    );
     const ask = handlers.onChiefOfStaffAsk;
     const pins = handlers.pins;
     return {

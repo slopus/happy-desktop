@@ -1348,6 +1348,7 @@ export default translation<"pl", typeof en>()({
         taskCreateFailed: "Chmura nie mogła utworzyć tego zadania.",
         taskConfirmWaiting:
             "Oczekiwanie na potwierdzenie zadania przez chmurę. Ponowimy automatycznie.",
+        messageModelGone: "Ten model nie jest już dostępny. Wybierz inny i ponów próbę.",
         messageRefused: "Chmura nie przyjęła tej wiadomości.",
         deliveryWaiting: "Oczekiwanie na potwierdzenie dostarczenia. Ponowimy automatycznie.",
         discardMessage: "Odrzuć wiadomość",

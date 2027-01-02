@@ -20,7 +20,10 @@ const UPLOAD_EXPIRY_MS = 24 * 60 * 60 * 1000;
 /** How long the window an item was written in has to send it before another one does. */
 const WRITER_WAIT_MS = 10_000;
 
-/** Only idempotent operations belong here. The request, including its mode, never changes. */
+/**
+ * Only idempotent operations belong here. The request, including its mode, changes
+ * only for a retry of one the server refused; see `retried`.
+ */
 export type CloudOutgoing = {
     readonly id: string;
     readonly agentId: string;
@@ -127,6 +130,8 @@ interface CloudOutboxOptions {
     readonly unsendable: (item: CloudOutgoing, error: unknown) => Error | undefined;
     /** What a refused item waits as instead, when no attempt can send it as it is. */
     readonly revised: (item: CloudOutgoing, error: unknown) => CloudOutgoing | undefined;
+    /** What a refused item is sent as when the reader asks to try it again. */
+    readonly retried: (item: CloudOutgoing) => CloudOutgoing;
     readonly event?: (event: CloudNetworkEvent) => void;
 }
 
@@ -253,6 +258,13 @@ export function cloudOutboxCreate(options: CloudOutboxOptions) {
         const manual = retry.delete(item.id);
         const resumed = resume.delete(item.id);
         if (item.failed && !manual) return;
+        if (item.failed) {
+            const retried = options.retried(item);
+            if (retried !== item) {
+                if (!(await change(retried))) return;
+                item = retried;
+            }
+        }
         if (!online || options.waitingForChat(agentId)) {
             left.delete(agentId);
             if (!item.pending && (await change({ ...item, pending: true }))) event(item, "pending");

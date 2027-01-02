@@ -1195,6 +1195,8 @@ export default translation<"ko", typeof en>()({
         taskCreateFailed: "Cloud에서 이 작업을 만들지 못했어요.",
         taskConfirmWaiting:
             "Cloud에서 이 작업을 확인하기를 기다리는 중이에요. 자동으로 다시 시도할게요.",
+        messageModelGone:
+            "이 모델은 더 이상 사용할 수 없어요. 다른 모델을 선택한 뒤 다시 시도하세요.",
         messageRefused: "Cloud에서 이 메시지를 받아들이지 않았어요.",
         deliveryWaiting: "전송 확인을 기다리는 중이에요. 자동으로 다시 시도할게요.",
         discardMessage: "메시지 삭제",

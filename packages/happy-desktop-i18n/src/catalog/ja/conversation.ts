@@ -1115,6 +1115,8 @@ export default translation<"ja", typeof en>()({
         unpinModel: "ピン留めを解除",
         pinnedModels: "ピン留めしたモデル",
         reorderPin: "ドラッグして並べ替え",
+        goneExplanation:
+            "このモデルは利用できなくなりました。続行するには、別のモデルを選択してください。",
         retiredExplanation:
             "このチャットに Happy Cloud が提供していた AI プロバイダは利用できなくなりました。続行するには、接続済みのプロバイダのモデルを選択してください。",
         disabledExplanation: "{name}アカウントはオフになっているため、何も送信されません。",

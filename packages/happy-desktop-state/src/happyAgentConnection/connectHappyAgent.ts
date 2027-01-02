@@ -7262,6 +7262,28 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     )
                 );
             },
+            retried(item) {
+                // Refused for a model that is gone, a message goes to the one picked
+                // for the chat since, and only to one picked: never to a default.
+                if (item.kind !== "message" || config === undefined) return item;
+                const { providers } = config;
+                const offered = (mode: MessageMode): boolean =>
+                    providers[mode.providerId]?.models.some(
+                        (model) => model.id === mode.modelId,
+                    ) === true;
+                const mode = item.request.mode;
+                const draft = agentDrafts.get(item.agentId);
+                const stored = agentModes.get(item.agentId);
+                const intended = intendedModes.get(item.agentId);
+                if (!mode || offered(mode) || !(intended ?? draft?.value ?? stored)) return item;
+                const picked = modeOf(config, draft, stored, intended);
+                if (!offered(picked)) return item;
+                const { permissionMode } = mode;
+                return {
+                    ...item,
+                    request: { ...item.request, mode: { ...picked, permissionMode } },
+                };
+            },
             revised(item, error) {
                 // With no composer left to take the words back, they wait without
                 // the message they can't answer: Retry then sends them alone.

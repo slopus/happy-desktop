@@ -1308,6 +1308,8 @@ export default translation<"ca", typeof en>()({
         taskCreateFailed: "El núvol no ha pogut crear aquesta tasca.",
         taskConfirmWaiting:
             "S'està esperant que el núvol confirmi aquesta tasca. Ho tornarem a provar automàticament.",
+        messageModelGone:
+            "Aquest model ja no està disponible. Tria'n un altre i torna-ho a provar.",
         messageRefused: "El núvol no ha acceptat aquest missatge.",
         deliveryWaiting:
             "S'està esperant la confirmació de lliurament. Ho tornarem a provar automàticament.",

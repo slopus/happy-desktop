@@ -1137,6 +1137,8 @@ export default translation<"de", typeof en>()({
         unpinModel: "Lösen",
         pinnedModels: "Angeheftete Modelle",
         reorderPin: "Zum Sortieren ziehen",
+        goneExplanation:
+            "Dieses Modell ist nicht mehr verfügbar. Wähle ein anderes, um weiterzumachen.",
         retiredExplanation:
             "Der KI-Anbieter, den Happy Cloud für diesen Chat bereitgestellt hat, ist nicht mehr verfügbar. Wähle ein Modell eines verbundenen Anbieters, um weiterzumachen.",
         disabledExplanation:

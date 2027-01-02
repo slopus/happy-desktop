@@ -1202,6 +1202,7 @@ export default source({
             "{reason} The session will finish loading automatically after reconnect.",
         taskCreateFailed: "Cloud couldn’t create this task.",
         taskConfirmWaiting: "Waiting for Cloud to confirm this task. We’ll retry automatically.",
+        messageModelGone: "This model is no longer available. Choose another one, then retry.",
         messageRefused: "Cloud didn’t accept this message.",
         deliveryWaiting: "Waiting for delivery confirmation. We’ll retry automatically.",
         discardMessage: "Discard message",

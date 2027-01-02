@@ -1325,6 +1325,8 @@ export default translation<"fr", typeof en>()({
         taskCreateFailed: "Happy Cloud n’a pas pu créer cette tâche.",
         taskConfirmWaiting:
             "En attente de la confirmation de cette tâche par Happy Cloud. Nouvelle tentative automatique.",
+        messageModelGone:
+            "Ce modèle n’est plus disponible. Choisissez-en un autre, puis réessayez.",
         messageRefused: "Happy Cloud n’a pas accepté ce message.",
         deliveryWaiting: "En attente de la confirmation de remise. Nouvelle tentative automatique.",
         discardMessage: "Supprimer le message",

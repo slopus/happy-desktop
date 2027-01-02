@@ -1209,6 +1209,7 @@ export default translation<"it", typeof en>()({
         unpinModel: "Non fissare più",
         pinnedModels: "Modelli fissati",
         reorderPin: "Trascina per riordinare",
+        goneExplanation: "Questo modello non è più disponibile. Scegline un altro per continuare.",
         retiredExplanation:
             "Il provider di IA fornito da Happy Cloud per questa chat non è più disponibile. Per continuare, scegli un modello di un provider collegato.",
         disabledExplanation: "L’account {name} è disattivato, quindi non gli viene inviato nulla.",

@@ -1231,6 +1231,7 @@ export default translation<"fr", typeof en>()({
         unpinModel: "Désépingler",
         pinnedModels: "Modèles épinglés",
         reorderPin: "Glisser pour réorganiser",
+        goneExplanation: "Ce modèle n’est plus disponible. Choisissez-en un autre pour continuer.",
         retiredExplanation:
             "Le fournisseur d’IA que Happy Cloud proposait pour cette conversation n’est plus disponible. Choisissez un modèle d’un fournisseur connecté pour continuer.",
         disabledExplanation: "Le compte {name} est désactivé\u00a0: rien ne lui est envoyé.",

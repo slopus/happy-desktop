@@ -1114,6 +1114,7 @@ export default translation<"ko", typeof en>()({
         unpinModel: "고정 해제",
         pinnedModels: "고정된 모델",
         reorderPin: "드래그하여 순서 변경",
+        goneExplanation: "이 모델은 더 이상 사용할 수 없어요. 계속하려면 다른 모델을 선택하세요.",
         retiredExplanation:
             "Happy Cloud가 이 채팅에 제공하던 AI 제공업체를 더 이상 사용할 수 없어요. 계속하려면 연결된 제공업체의 모델을 선택하세요.",
         disabledExplanation: "{name} 계정이 꺼져 있어서 아무것도 전송되지 않아요.",
