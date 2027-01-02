@@ -35,6 +35,8 @@ const projectSchema = Type.Object({
         Type.Object({ agentId: Type.Union([Type.String(), Type.Null()]) }),
         Type.Null(),
     ]),
+    /** Whether it has an Overview; absent from a server without them. */
+    overview: Type.Optional(Type.Boolean()),
 });
 
 const answerSchema = Type.Object({ project: projectSchema });

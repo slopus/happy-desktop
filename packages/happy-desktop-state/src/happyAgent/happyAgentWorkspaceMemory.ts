@@ -1,3 +1,7 @@
+import {
+    projectOverviewAppTabId,
+    type HappyAgentProjectOverviewApp,
+} from "../teamProjects/projectOverview.js";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import {
     COMPOSER_QUOTE_MAX_COUNT,
@@ -124,6 +128,12 @@ export interface HappyAgentPanelMemory {
 }
 
 /**
+ * What a reader opened in a project's strip: a conversation, by its agent, or
+ * an app pinned on the project's Overview.
+ */
+export type HappyAgentTeamProjectTab = string | HappyAgentProjectOverviewApp;
+
+/**
  * What one project or worktree was left looking like: the tab that was being
  * read, the order tabs were last read in, and the files that were open in it.
  * The history is what makes a closed tab fall back to the one behind it rather
@@ -150,8 +160,8 @@ export interface HappyAgentGroupTabMemory {
     readonly order?: { readonly [tabId: string]: string };
     /** How the group's right-hand panel was arranged. */
     readonly panel?: HappyAgentPanelMemory;
-    /** The threads open as tabs of a project's strip, by agent, in the order they were opened. */
-    readonly threadTabs?: readonly string[];
+    /** What the reader opened as tabs of a project's strip, in the order they opened it. */
+    readonly threadTabs?: readonly HappyAgentTeamProjectTab[];
     /**
      * What was typed into the group's composer and never sent. It is kept here
      * rather than in the daemon because the daemon has nowhere to keep it: the
@@ -248,8 +258,11 @@ export interface HappyAgentWorkspaceMemoryStore {
     groupOrderWrite(groupId: HappyAgentGroupId, order: { readonly [tabId: string]: string }): void;
     /** Records how the group's panel was arranged. */
     groupPanelWrite(groupId: HappyAgentGroupId, panel: HappyAgentPanelMemory): void;
-    /** Records which threads a project's strip has open; none forgets them. */
-    groupThreadTabsWrite(groupId: HappyAgentGroupId, agentIds: readonly string[]): void;
+    /** Records what the reader opened in a project's strip; none forgets it. */
+    groupThreadTabsWrite(
+        groupId: HappyAgentGroupId,
+        tabs: readonly HappyAgentTeamProjectTab[],
+    ): void;
     /** Drops a group that no longer exists, with everything remembered about it. */
     groupForget(groupId: HappyAgentGroupId): void;
     /**
@@ -284,7 +297,7 @@ export interface HappyAgentWorkspaceMemoryStore {
     carriedDraftWrite(draftId: string, carried: HappyAgentCarriedDraft | undefined): void;
 }
 
-/** Threads one project's strip remembers open; the one opened longest ago is forgotten first. */
+/** Tabs one project's strip remembers open; the one opened longest ago is forgotten first. */
 const THREAD_TABS_LIMIT = 100;
 
 const FILE_KINDS: readonly HappyAgentFileTabKind[] = ["file", "diff", "document", "media"];
@@ -545,6 +558,23 @@ function panelMemoryEmpty(panel: HappyAgentPanelMemory): boolean {
     );
 }
 
+function teamProjectTabsParse(value: unknown): readonly HappyAgentTeamProjectTab[] {
+    const tabs = new Map<string, HappyAgentTeamProjectTab>();
+    for (const entry of Array.isArray(value) ? value.slice(-THREAD_TABS_LIMIT) : []) {
+        const app = entry as Partial<HappyAgentProjectOverviewApp> | null;
+        if (typeof entry === "string" && entry.length > 0) tabs.set(entry, entry);
+        else if (
+            (app?.kind === "artifact" || app?.kind === "task" || app?.kind === "space") &&
+            typeof app.id === "string" &&
+            app.id.length > 0
+        ) {
+            const kept = { kind: app.kind, id: app.id };
+            tabs.set(projectOverviewAppTabId(kept), kept);
+        }
+    }
+    return [...tabs.values()];
+}
+
 function groupParse(value: unknown): HappyAgentGroupTabMemory | undefined {
     if (typeof value !== "object" || value === null) return undefined;
     const record = value as Record<string, unknown>;
@@ -564,7 +594,7 @@ function groupParse(value: unknown): HappyAgentGroupTabMemory | undefined {
             : undefined;
     const order = orderParse(record.order);
     const panel = panelParse(record.panel);
-    const threadTabs = storedKeysParse(record.threadTabs, THREAD_TABS_LIMIT);
+    const threadTabs = teamProjectTabsParse(record.threadTabs);
     if (
         history.length === 0 &&
         files.length === 0 &&
@@ -753,13 +783,13 @@ export function happyAgentWorkspaceMemoryStoreCreate(
             // opened must not keep a group alive in this document.
             merge(groupId, panelMemoryEmpty(panel) ? rest : { ...rest, panel });
         },
-        groupThreadTabsWrite(groupId, agentIds) {
+        groupThreadTabsWrite(groupId, tabs) {
             const { threadTabs: _dropped, ...rest } = groupOr(groupId);
             merge(
                 groupId,
-                agentIds.length === 0
+                tabs.length === 0
                     ? rest
-                    : { ...rest, threadTabs: agentIds.slice(-THREAD_TABS_LIMIT) },
+                    : { ...rest, threadTabs: tabs.slice(-THREAD_TABS_LIMIT) },
             );
         },
         groupForget(groupId) {

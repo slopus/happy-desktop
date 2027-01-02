@@ -3,9 +3,12 @@ import {
     happyAgentTeamProjectAgentOf,
     happyAgentTeamProjectIs,
     happyAgentTeamProjectOpens,
+    projectOverviewAppTabId,
+    type HappyAgentProjectOverviewApp,
     type HappyAgentTask,
     type HappyAgentTeamProject,
     type HappyAgentTeamProjects,
+    type HappyAgentTeamProjectTab,
     type HappyMessagingPerson,
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
@@ -87,6 +90,13 @@ export function teamProjectFaceOf(
     };
 }
 
+/** An app pinned on a project's Overview as its tab draws it. */
+export interface TeamProjectAppFace {
+    readonly title: string;
+    readonly imageUrl?: string;
+    readonly imageTile?: TabItem["imageTile"];
+}
+
 /** A project as the window over it reads it. */
 export interface TeamProjectView {
     readonly task: HappyAgentTask;
@@ -94,8 +104,10 @@ export interface TeamProjectView {
     readonly project?: HappyAgentTeamProject;
     readonly people: TeamProjectPeople;
     readonly viewerId: string | undefined;
-    /** The conversations open as tabs after the people's (`teamProjectThreadTabs`). */
-    readonly threadTabs: readonly string[];
+    /** What the reader opened as tabs after the people's (`teamProjectThreadTabs`). */
+    readonly threadTabs: readonly HappyAgentTeamProjectTab[];
+    /** What an app's tab is called and wears; an app the reader may not open gives neither. */
+    readonly appFace: (app: HappyAgentProjectOverviewApp) => TeamProjectAppFace | undefined;
     /** The open conversation and what it is called once read, for a thread its tree no longer lists. */
     readonly open?: { readonly id: string; readonly title: string | undefined };
 }
@@ -159,18 +171,36 @@ export function teamProjectTabs(view: TeamProjectView, titleShimmerEnabled: bool
 
 /**
  * The strip's last group: the conversations opened from the project's lists,
- * links and search, its threads and its coordinator, each by its own title.
+ * links and search, its threads and its coordinator, and the apps opened from
+ * its Overview, each by its own title.
  * One that left the project, such as an archived thread, keeps a tab only
  * while it is on screen.
  */
 function teamProjectThreadTabs(
-    { task, threadTabs, open }: TeamProjectView,
+    { task, threadTabs, appFace, open }: TeamProjectView,
     titleShimmerEnabled: boolean,
 ): TabItem[] {
     const entries = new Map(
         happyAgentBotSubtasks([task]).map((entry) => [entry.conversation.id as string, entry]),
     );
     return threadTabs.flatMap((id): TabItem[] => {
+        if (typeof id !== "string") {
+            const face = appFace(id);
+            return [
+                {
+                    id: projectOverviewAppTabId(id),
+                    label: face?.title || t().surfaces.projectOverview.app,
+                    labelTooltip: true,
+                    pinned: true,
+                    ...(face?.imageUrl === undefined
+                        ? { icon: "widget" as const }
+                        : {
+                              imageUrl: face.imageUrl,
+                              ...(face.imageTile ? { imageTile: face.imageTile } : {}),
+                          }),
+                },
+            ];
+        }
         const coordinator = id === task.conversation.id;
         const entry = entries.get(id);
         if (entry?.member === true) return [];

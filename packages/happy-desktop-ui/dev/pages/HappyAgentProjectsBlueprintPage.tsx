@@ -18,12 +18,20 @@ import { ContextFixture } from "../contextFixtures";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import { happyAgentMenus, message } from "./happyAgentChatFixtures";
 import { newTabWithProjectScreen } from "./NewTabPickerPage";
+import {
+    overviewAppOpen,
+    overviewFaces,
+    overviewWithApps,
+    overviewWithClosedCards,
+    overviewWithoutApps,
+} from "./projectOverviewFixtures";
 import { TaskWindow } from "./taskWindowFixture";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "P-078";
 
 const noop = () => undefined;
+const OVERVIEW = { width: 1480, height: 900 } as const;
 const WIDE = { width: 1280, height: 792 } as const;
 
 const PEOPLE = {
@@ -271,11 +279,14 @@ function project(
         /** An agent with no computer has neither Compute nor Files. */
         readonly computer?: boolean;
         readonly openThreadId?: string;
+        /** The project's Overview, in front of the pane. */
+        readonly overview?: ReactNode;
+        readonly side?: number;
     } = {},
 ) {
     return (
         <TaskWindow
-            front="activity"
+            front={options.overview ? "overview" : "activity"}
             main={
                 <TabbedPane
                     activeId={active}
@@ -310,31 +321,45 @@ function project(
                 </TabbedPane>
             }
             mainControls={null}
-            side={340}
+            side={options.side ?? 340}
             sidebar={{ sections: sidebar(options.row), activeId: "checkout" }}
-            tabs={[{ id: "activity", label: "Activity", closable: false, pinned: true }]}
+            tabs={[
+                ...(options.overview
+                    ? [
+                          {
+                              id: "overview",
+                              label: t().surfaces.projectOverview.title,
+                              closable: false,
+                              pinned: true,
+                          },
+                      ]
+                    : []),
+                { id: "activity", label: "Activity", closable: false, pinned: true },
+            ]}
         >
-            <HappyAgentActivitySections
-                computeShown={options.computer === true}
-                contextShown
-                filesShown={options.computer === true}
-                onSectionSelect={noop}
-                section={options.section ?? "threads"}
-            >
-                {options.section === "context" ? (
-                    <ContextFixture />
-                ) : (
-                    <HappyAgentThreadsPanel
-                        coordinator={options.coordinator ?? coordinatorRow()}
-                        onThreadSelect={noop}
-                        onThreadStop={noop}
-                        {...(options.openThreadId === undefined
-                            ? {}
-                            : { openThreadId: options.openThreadId })}
-                        threads={(options.threads ?? threads).map(stop)}
-                    />
-                )}
-            </HappyAgentActivitySections>
+            {options.overview ?? (
+                <HappyAgentActivitySections
+                    computeShown={options.computer === true}
+                    contextShown
+                    filesShown={options.computer === true}
+                    onSectionSelect={noop}
+                    section={options.section ?? "threads"}
+                >
+                    {options.section === "context" ? (
+                        <ContextFixture />
+                    ) : (
+                        <HappyAgentThreadsPanel
+                            coordinator={options.coordinator ?? coordinatorRow()}
+                            onThreadSelect={noop}
+                            onThreadStop={noop}
+                            {...(options.openThreadId === undefined
+                                ? {}
+                                : { openThreadId: options.openThreadId })}
+                            threads={(options.threads ?? threads).map(stop)}
+                        />
+                    )}
+                </HappyAgentActivitySections>
+            )}
         </TaskWindow>
     );
 }
@@ -586,6 +611,103 @@ export function HappyAgentProjectsBlueprintPage() {
                 window={{ width: 948, height: 620 }}
             >
                 {strips()}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The side pane's first tab: counted facts, the coordinator's words, and the apps pinned there, each showing its own face."
+                label="Overview"
+                number="09"
+                screen="09-overview"
+                window={OVERVIEW}
+            >
+                {project(
+                    "me",
+                    <ConversationView
+                        dock={dock(words().messageOwn)}
+                        entries={mine}
+                        viewerId="happy-agent:owner"
+                    />,
+                    { overview: overviewWithApps() },
+                )}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The pane drawn wider gives the cards two columns, then three."
+                label="Overview, widened"
+                number="10"
+                screen="10-overview-widened"
+                window={OVERVIEW}
+            >
+                {project(
+                    "me",
+                    <ConversationView
+                        dock={dock(words().messageOwn)}
+                        entries={mine}
+                        viewerId="happy-agent:owner"
+                    />,
+                    { overview: overviewWithApps(), side: 820 },
+                )}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="It opens as a tab of the chat's strip, where it has room to be used."
+                label="An app opened from its card"
+                number="11"
+                screen="11-overview-app"
+                window={OVERVIEW}
+            >
+                {project("orders", overviewAppOpen(), {
+                    overview: overviewWithApps(),
+                    tabs: [...tabs(), { id: "orders", label: "Test orders", icon: "widget" }],
+                })}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Just made: the summary stands by itself."
+                label="Overview without apps"
+                number="12"
+                screen="12-overview-empty"
+                window={OVERVIEW}
+            >
+                {project(
+                    "me",
+                    <ConversationView
+                        dock={dock(words().messageOwn)}
+                        entries={mine}
+                        viewerId="happy-agent:owner"
+                    />,
+                    { overview: overviewWithoutApps() },
+                )}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="An app the reader may not open gives neither its name nor its content; a deleted one says so."
+                label="Cards that do not open"
+                number="13"
+                screen="13-overview-closed"
+                window={OVERVIEW}
+            >
+                {project(
+                    "me",
+                    <ConversationView
+                        dock={dock(words().messageOwn)}
+                        entries={mine}
+                        viewerId="happy-agent:owner"
+                    />,
+                    { overview: overviewWithClosedCards() },
+                )}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="An app's own small page, else its picture, else its words."
+                label="Faces of a card"
+                number="14"
+                screen="14-overview-faces"
+                window={OVERVIEW}
+            >
+                {project(
+                    "me",
+                    <ConversationView
+                        dock={dock(words().messageOwn)}
+                        entries={mine}
+                        viewerId="happy-agent:owner"
+                    />,
+                    { overview: overviewFaces(), side: 820 },
+                )}
             </FullScreenSpecimen>
         </ComponentPage>
     );

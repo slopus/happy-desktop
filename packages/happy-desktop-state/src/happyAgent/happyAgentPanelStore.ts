@@ -240,19 +240,22 @@ export interface HappyAgentPanelSnapshot {
 
 /**
  * The addressed Cloud task's side pane as this viewer has it: shown or folded,
- * and what is in front. Activity is its pinned first tab and is always there,
- * so the pane is never empty; the new tab is there while `startOpen`.
+ * and what is in front. Activity is its pinned tab and is always there, so the
+ * pane is never empty; a project's Overview stands before it while there is
+ * one, and the new tab is there while `startOpen`.
  */
 export interface HappyAgentTaskSideSnapshot {
     readonly owner: HappyAgentSessionId;
     readonly shown: boolean;
     /**
-     * Activity, the new tab, one of this viewer's own views, the layout's side
-     * tab, or what the task holds.
+     * The project's Overview, Activity, the new tab, one of this viewer's own
+     * views, the layout's side tab, or what the task holds.
      */
-    readonly front: "activity" | "start" | "local" | "shared" | "content";
+    readonly front: "overview" | "activity" | "start" | "local" | "shared" | "content";
     /** The task holds something, such as a document: it is this pane's first tab. */
     readonly content: boolean;
+    /** The conversation's project has an Overview: it is this pane's first tab. */
+    readonly overview: boolean;
     /** Whether the new tab, which offers what can be started, is in the strip. */
     readonly startOpen: boolean;
     /** Where the page the new tab becomes is browsed from. */
@@ -293,6 +296,13 @@ export interface HappyAgentPanelStore {
     taskSideSharedSelect(): void;
     /** Shows what the task holds, in its own tab. */
     taskSideContentShow(): void;
+    /** Shows the project's Overview, in its own tab. */
+    taskSideOverviewShow(): void;
+    /**
+     * Says whether a project has an Overview. One that appears moves nobody;
+     * one that goes leaves who was on it with Activity.
+     */
+    taskProjectOverviewApply(projectId: string, has: boolean): void;
     taskSideSizeUpdate(size: HappyAgentTaskLayoutSize): void;
     /** Shows Activity on its Files section and opens the panel. */
     filesSelect(): void;
@@ -725,6 +735,16 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     let taskSide: HappyAgentTaskSideSnapshot | undefined;
     /** The project the pane's conversation is one of (`scopeApply`). */
     let taskSideProject: string | undefined;
+    /** The projects that have an Overview. */
+    const overviews = new Set<string>();
+    /** The projects whose pane was open here, so what is in front is its reader's own choice. */
+    const overviewsPassed = new Set<string>();
+    /** What a pane shows in front, where it may be an Overview that is gone. */
+    const frontStanding = (
+        front: HappyAgentTaskSideSnapshot["front"],
+        overview: boolean,
+    ): HappyAgentTaskSideSnapshot["front"] =>
+        front === "overview" && !overview ? "activity" : front;
     /**
      * The widths taken over from the conversation beside, each with what the
      * layout had stored then: one it stores later is the reader's own.
@@ -746,6 +766,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             taskSide.shown === next.shown &&
             taskSide.front === next.front &&
             taskSide.content === next.content &&
+            taskSide.overview === next.overview &&
             taskSide.startOpen === next.startOpen &&
             taskSide.startPlace === next.startPlace &&
             happyAgentTaskLayoutSizeSame(taskSide.size, next.size)
@@ -753,6 +774,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             return;
         taskSide = next;
         taskSides.set(next.owner, next);
+        if (next.shown && taskSideProject !== undefined) overviewsPassed.add(taskSideProject);
     };
     const taskSideApply = (
         owner: HappyAgentSessionId | undefined,
@@ -769,6 +791,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             taskSide = undefined;
             return;
         }
+        const overview = project !== undefined && overviews.has(project);
         if (beside !== undefined) {
             if (shared === null) sharedTaskSides.delete(owner);
             else sharedTaskSides.set(owner, shared);
@@ -776,6 +799,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             const { size: _size, ...left } = taskSides.get(owner) ?? {
                 owner,
                 content,
+                overview,
                 front: "activity" as const,
                 startOpen: false,
                 startPlace: "local" as const,
@@ -783,9 +807,15 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             taskSideSet({
                 ...left,
                 content,
+                overview,
                 shown: beside.shown,
-                // Activity lists the whole project, so it stays where it was.
-                front: beside.front === "activity" ? "activity" : left.front,
+                // These two are of the whole project, so each stays where it was.
+                front: frontStanding(
+                    beside.front === "activity" || beside.front === "overview"
+                        ? beside.front
+                        : left.front,
+                    overview,
+                ),
                 ...(beside.size === undefined ? {} : { size: beside.size }),
             });
             return;
@@ -807,6 +837,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         taskSideSet({
             owner,
             content,
+            overview,
             shown: arriving
                 ? true
                 : shared !== null && shared.collapsed !== before?.collapsed
@@ -818,7 +849,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                   ? "shared"
                   : left?.front === "content" && !content
                     ? "activity"
-                    : (left?.front ?? "activity"),
+                    : frontStanding(left?.front ?? "activity", overview),
             startOpen: left?.startOpen ?? false,
             startPlace: left?.startPlace ?? "local",
             ...(size === undefined ? {} : { size }),
@@ -1438,7 +1469,14 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         },
         taskSideShownSet(shown) {
             if (disposed || !taskSide) return;
-            taskSideSet({ ...taskSide, shown });
+            // Opened for the first time in a project that has one, it is on the Overview.
+            const first =
+                shown &&
+                taskSide.overview &&
+                taskSide.front === "activity" &&
+                taskSideProject !== undefined &&
+                !overviewsPassed.has(taskSideProject);
+            taskSideSet({ ...taskSide, shown, ...(first ? { front: "overview" } : {}) });
             recompute();
         },
         taskSideSharedSelect() {
@@ -1449,6 +1487,23 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         taskSideContentShow() {
             if (disposed || !taskSide?.content) return;
             taskSideSet({ ...taskSide, shown: true, front: "content" });
+            recompute();
+        },
+        taskSideOverviewShow() {
+            if (disposed || !taskSide?.overview) return;
+            taskSideSet({ ...taskSide, shown: true, front: "overview" });
+            recompute();
+        },
+        taskProjectOverviewApply(projectId, has) {
+            if (disposed || overviews.has(projectId) === has) return;
+            if (has) overviews.add(projectId);
+            else overviews.delete(projectId);
+            if (taskSide === undefined || taskSideProject !== projectId) return;
+            taskSideSet({
+                ...taskSide,
+                overview: has,
+                front: frontStanding(taskSide.front, has),
+            });
             recompute();
         },
         taskSideSizeUpdate(size) {

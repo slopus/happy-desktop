@@ -7,6 +7,10 @@ import {
 } from "../taskContent/taskContentRead.js";
 import { happyAgentTaskContentShown } from "../taskContent/taskContents.js";
 import {
+    projectOverviewAppTabId,
+    type HappyAgentProjectOverviewApp,
+} from "../teamProjects/projectOverview.js";
+import {
     happyAgentTeamProjectAgentOf,
     happyAgentTeamProjectAgents,
     happyAgentTeamProjectConversations,
@@ -115,6 +119,7 @@ import type {
     HappyAgentWorkspaceFilesChanged,
 } from "./happyAgentClient.js";
 import type {
+    HappyAgentTeamProjectTab,
     HappyAgentFileTabMemory,
     HappyAgentRecentTabMemory,
 } from "./happyAgentWorkspaceMemory.js";
@@ -892,7 +897,7 @@ export interface HappyAgentWorkspaceAddress {
  */
 const ADDRESS_NOWHERE: HappyAgentWorkspaceAddress = {};
 
-const THREAD_TABS_NONE: readonly string[] = [];
+const THREAD_TABS_NONE: readonly HappyAgentTeamProjectTab[] = [];
 
 export interface HappyAgentWorkspaceSnapshot {
     /** Where the reader is, whether or not a conversation is materialized. */
@@ -952,12 +957,14 @@ export interface HappyAgentWorkspaceSnapshot {
      */
     readonly teamProject?: HappyAgentTask;
     /**
-     * The conversations of that project open as tabs after its people's, by
-     * agent, in the order they were opened: its threads, and its coordinator.
-     * The one on screen is among them; one no longer in the project may be too.
-     * Present exactly while `teamProject` is.
+     * What the reader opened in that project as tabs after its people's, in the
+     * order they opened it: its threads and its coordinator, by agent, and the
+     * apps pinned on its Overview. What is on screen is among them; a thread no
+     * longer in the project may be too. Present exactly while `teamProject` is.
      */
-    readonly teamProjectThreadTabs?: readonly string[];
+    readonly teamProjectThreadTabs?: readonly HappyAgentTeamProjectTab[];
+    /** The one of those apps main shows, over the conversation the address names. */
+    readonly teamProjectApp?: HappyAgentProjectOverviewApp;
     /**
      * What the open task holds besides its conversation, where its server shows
      * content: main shows it, and the conversation stands in the side pane.
@@ -2737,6 +2744,12 @@ export interface HappyAgentWorkspaceStore {
      * one on screen gives way to the tab read before it.
      */
     teamProjectThreadTabClose(agentId: HappyAgentSessionId): void;
+    /** Shows an app of the open project in main, in its tab, which it opens when it has none. */
+    teamProjectAppOpen(app: HappyAgentProjectOverviewApp): void;
+    /** Shows the conversation under the app again; the app's tab stays. */
+    teamProjectAppHide(): void;
+    /** Closes an app's tab; the conversation under one on screen shows again. */
+    teamProjectAppClose(app: HappyAgentProjectOverviewApp): void;
     /**
      * Asks whether to leave a project, which ends the reader's agent there and
      * every thread that acts for them. Nothing is asked about one they are not
@@ -4366,15 +4379,33 @@ export function happyAgentWorkspaceStoreCreate(
             openId,
         ]);
     };
-    /** Those of the open tabs whose conversations the project still has. */
+    /** Those of the open tabs the project still has, every app among them. */
     const teamProjectThreadTabsListed = (
         project: HappyAgentTask,
-        open: readonly string[],
-    ): readonly string[] => {
+        open: readonly HappyAgentTeamProjectTab[],
+    ): readonly HappyAgentTeamProjectTab[] => {
         const held = new Set<string>(
             happyAgentTeamProjectConversations(project).map((conversation) => conversation.id),
         );
-        return open.filter((agentId) => held.has(agentId));
+        return open.filter((tab) => typeof tab !== "string" || held.has(tab));
+    };
+    /** The app on screen, and the place it was opened over: it stands only while the reader is there. */
+    let teamProjectAppShown:
+        | {
+              readonly app: HappyAgentProjectOverviewApp;
+              readonly groupId: HappyAgentGroupId;
+              readonly conversationId: HappyAgentSessionId | undefined;
+          }
+        | undefined;
+    const teamProjectAppOn = (
+        project: HappyAgentTask | undefined,
+    ): HappyAgentProjectOverviewApp | undefined => {
+        if (
+            teamProjectAppShown?.groupId !== project?.workspaceId ||
+            teamProjectAppShown?.conversationId !== openId
+        )
+            teamProjectAppShown = undefined;
+        return teamProjectAppShown?.app;
     };
 
     const snapshotCompute = (): void => {
@@ -4468,6 +4499,7 @@ export function happyAgentWorkspaceStoreCreate(
         const teamProject =
             addressedGroupId === undefined ? undefined : teamProjectFind(addressedGroupId);
         teamProjectThreadTabsFollow(teamProject);
+        const teamProjectApp = teamProjectAppOn(teamProject);
         const teamProjectThreadTabs =
             teamProject &&
             (client.memory.groupRead(teamProject.workspaceId)?.threadTabs ?? THREAD_TABS_NONE);
@@ -4515,6 +4547,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.conversationArchiveConfirm === conversationArchiveConfirm &&
                 snapshot.teamProject === teamProject &&
                 snapshot.teamProjectThreadTabs === teamProjectThreadTabs &&
+                snapshot.teamProjectApp === teamProjectApp &&
                 snapshot.teamProjectLeave === teamProjectLeave &&
                 snapshot.fileDiscardConfirm === fileDiscardAsked[0] &&
                 snapshot.projectSettings === projectSettings &&
@@ -4591,6 +4624,7 @@ export function happyAgentWorkspaceStoreCreate(
                           ...(conversationArchiveConfirm ? { conversationArchiveConfirm } : {}),
                           ...(teamProject ? { teamProject } : {}),
                           ...(teamProjectThreadTabs ? { teamProjectThreadTabs } : {}),
+                          ...(teamProjectApp ? { teamProjectApp } : {}),
                           ...(teamProjectLeave ? { teamProjectLeave } : {}),
                           ...(fileDiscardAsked[0]
                               ? { fileDiscardConfirm: fileDiscardAsked[0] }
@@ -7172,12 +7206,20 @@ export function happyAgentWorkspaceStoreCreate(
         );
     };
 
+    /** Tells the panel which projects have an Overview, from the first project opened on. */
+    let overviewsStop: (() => void) | undefined;
     const panelScopeApply = (
         conversationId: HappyAgentSessionId | undefined,
         terminalRefusal: string | undefined,
         owner: HappyAgentLayoutOwner | undefined,
     ): void => {
         const layout = owner === undefined ? undefined : happyAgentLayoutOwnerEntry(owner).layout;
+        const project =
+            addressedGroupId === undefined ? undefined : teamProjectFind(addressedGroupId);
+        if (project !== undefined && !disposed)
+            overviewsStop ??= client
+                .teamProjects()
+                ?.overviewsFollow((taskId, has) => panel.taskProjectOverviewApply(taskId, has));
         panel.scopeApply(
             addressedGroupId,
             conversationId,
@@ -7188,7 +7230,7 @@ export function happyAgentWorkspaceStoreCreate(
                   ? undefined
                   : null,
             taskContentOpenOf(owner) !== undefined,
-            addressedGroupId === undefined ? undefined : teamProjectFind(addressedGroupId)?.id,
+            project?.id,
         );
     };
 
@@ -12680,8 +12722,9 @@ export function happyAgentWorkspaceStoreCreate(
             groupTabForget(groupId, agentId);
             recompute();
             if (address.conversationId !== agentId) return;
+            teamProjectAppShown = undefined;
             const shown = new Set<string>([
-                ...left,
+                ...left.filter((tab) => typeof tab === "string"),
                 ...happyAgentTeamProjectAgents(project).map((entry) => entry.conversation.id),
             ]);
             const before = memory.history.find((id) => id !== agentId && shown.has(id));
@@ -12691,6 +12734,43 @@ export function happyAgentWorkspaceStoreCreate(
                     type: "conversationOpenRequested",
                     location: { groupId, sessionId: before as HappyAgentSessionId },
                 });
+        },
+        teamProjectAppOpen(app) {
+            const { groupId } = address;
+            const project =
+                disposed || groupId === undefined ? undefined : teamProjectFind(groupId);
+            if (project === undefined || groupId === undefined) return;
+            const open = client.memory.groupRead(groupId)?.threadTabs ?? THREAD_TABS_NONE;
+            const id = projectOverviewAppTabId(app);
+            const held = open.find(
+                (tab) => typeof tab !== "string" && projectOverviewAppTabId(tab) === id,
+            );
+            if (held === undefined)
+                client.memory.groupThreadTabsWrite(groupId, [
+                    ...teamProjectThreadTabsListed(project, open),
+                    app,
+                ]);
+            teamProjectAppShown = { app, groupId, conversationId: openId };
+            recompute();
+        },
+        teamProjectAppHide() {
+            if (disposed || teamProjectAppShown === undefined) return;
+            teamProjectAppShown = undefined;
+            recompute();
+        },
+        teamProjectAppClose(app) {
+            const { groupId } = address;
+            if (disposed || groupId === undefined || teamProjectFind(groupId) === undefined) return;
+            const id = projectOverviewAppTabId(app);
+            const others = (tab: HappyAgentTeamProjectTab): boolean =>
+                typeof tab === "string" || projectOverviewAppTabId(tab) !== id;
+            client.memory.groupThreadTabsWrite(
+                groupId,
+                (client.memory.groupRead(groupId)?.threadTabs ?? THREAD_TABS_NONE).filter(others),
+            );
+            if (teamProjectAppShown && !others(teamProjectAppShown.app))
+                teamProjectAppShown = undefined;
+            recompute();
         },
         teamProjectLeaveOpen(taskId) {
             if (disposed) return;
@@ -13227,6 +13307,7 @@ export function happyAgentWorkspaceStoreCreate(
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
+            overviewsStop?.();
             contextPollStop();
             clearTimeout(revealGlowTimer);
             for (const through of readThrough.values()) {

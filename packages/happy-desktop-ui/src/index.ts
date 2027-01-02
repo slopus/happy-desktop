@@ -2268,6 +2268,16 @@ export {
     happyAgentWidgetPreamblePersistence,
 } from "./widgetPersistence";
 export {
+    HappyAgentProjectOverview,
+    type HappyAgentProjectOverviewCard,
+    type HappyAgentProjectOverviewProps,
+    type HappyAgentProjectOverviewSize,
+} from "./pages/projectOverview/HappyAgentProjectOverview";
+export {
+    HappyAgentProjectOverviewPicker,
+    type HappyAgentProjectOverviewPick,
+} from "./pages/projectOverview/HappyAgentProjectOverviewPicker";
+export {
     HappyAgentWidgetsPage,
     type HappyAgentWidgetsPageEntry,
     type HappyAgentWidgetsPageProps,
