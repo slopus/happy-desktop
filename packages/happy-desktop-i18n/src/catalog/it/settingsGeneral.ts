@@ -641,6 +641,7 @@ export default translation<"it", typeof en>()({
         throughTunnel: "Tramite un tunnel",
         throughHint:
             "Per un server in una rete privata, come Ollama, vLLM o LM Studio. Happy lo raggiunge tramite un tunnel in esecuzione in quella rete.",
+        changeInSettings: "Questo provider passa da un tunnel. Per modificarlo, vai in {settings}.",
         keyDeleted:
             "La chiave salvata di questo provider verrà eliminata. Un endpoint del tunnel usa la propria chiave, se ne ha una.",
         keysDeleted:

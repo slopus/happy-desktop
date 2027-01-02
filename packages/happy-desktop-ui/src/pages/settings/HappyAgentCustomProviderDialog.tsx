@@ -154,7 +154,11 @@ export interface HappyAgentCustomProviderDialogProps {
      * another server waits for a key.
      */
     onModelsLoad?: (baseUrl: string, apiKey: string) => void;
-    /** The reader's tunnels; absent where the server's providers can't go through one. */
+    /**
+     * The reader's tunnels. Absent where the server's providers can't go through
+     * one, and where the form is opened without them: then nothing offers a
+     * tunnel, and a provider that goes through one is only said to be.
+     */
     readonly tunnelEndpoints?: HappyAgentTunnelEndpoints;
     /** Asks for the models behind a tunnel endpoint, with the endpoint's own key. */
     onTunnelModelsLoad?: (route: HappyAgentTunnelEndpointChoice) => void;
@@ -198,9 +202,13 @@ export function HappyAgentCustomProviderDialog(props: HappyAgentCustomProviderDi
         if (!busy) props.onClose();
     };
     const words = t().settingsGeneral.customProvider;
+    const elsewhere =
+        props.providerId !== undefined &&
+        props.values?.tunnelRoute &&
+        props.tunnelEndpoints === undefined;
     return (
         <ModalOverlay onDismiss={close}>
-            {props.providerId !== undefined && props.values === undefined ? (
+            {elsewhere || (props.providerId !== undefined && props.values === undefined) ? (
                 <Modal
                     footer={
                         <Button onClick={close} variant="ghost">
@@ -210,13 +218,24 @@ export function HappyAgentCustomProviderDialog(props: HappyAgentCustomProviderDi
                     icon="globe"
                     onClose={close}
                     size="large"
-                    title={scopedTitle(props.scope, words.editProvider)}
+                    title={scopedTitle(
+                        props.scope,
+                        elsewhere
+                            ? (props.values?.name ?? words.providerFallback)
+                            : words.editProvider,
+                    )}
                 >
                     <Box
                         className="happy-agent-custom-provider__form"
                         data-happy-desktop-ui="happy-agent-custom-provider"
                     >
-                        {props.error ? (
+                        {elsewhere ? (
+                            <span>
+                                {t().settingsGeneral.tunnelEndpoint.changeInSettings({
+                                    settings: t().app.palette.settings.providersTitle,
+                                })}
+                            </span>
+                        ) : props.error ? (
                             <Banner tone="danger" title={words.unavailable}>
                                 {props.error}
                             </Banner>

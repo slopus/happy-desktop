@@ -14,7 +14,6 @@ import {
     type HappyAgentPluginsStore,
     type HappyAgentProfileSnapshot,
     type HappyAgentProfileStore,
-    type HappyAgentTunnelsStore,
     happyAgentThisComputerIdOf,
 } from "happy-desktop-state";
 import {
@@ -281,7 +280,6 @@ interface AppCloudOnboardingStepInput {
     readonly plugins?: () => HappyAgentPluginsStore | undefined;
     readonly payments?: () => HappyAgentPaymentsStore | undefined;
     readonly providers?: () => HappyAgentProvidersStore;
-    readonly tunnels?: () => HappyAgentTunnelsStore | undefined;
     readonly serverLabel?: string;
     readonly placeholderSeed: string;
     readonly onExternalOpen?: (url: string) => void;
@@ -837,7 +835,6 @@ function useAppCloudOnboardingStep(
                     )}
                     snapshot={custom}
                     store={customStore}
-                    tunnels={input?.tunnels?.()}
                 />
             ) : null}
         </>
@@ -986,7 +983,6 @@ export function AppCloudOnboardingChatCard(props: {
                   ...(setup.plugins ? { plugins: setup.plugins } : {}),
                   ...(setup.payments ? { payments: setup.payments } : {}),
                   ...(setup.providers ? { providers: setup.providers } : {}),
-                  ...(setup.tunnels ? { tunnels: setup.tunnels } : {}),
                   ...(props.serverLabel ? { serverLabel: props.serverLabel } : {}),
                   ...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {}),
                   ...(props.copy?.primaryLabel ? { primaryLabel: props.copy.primaryLabel } : {}),

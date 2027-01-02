@@ -579,6 +579,7 @@ export default translation<"zh-Hant", typeof en>()({
         throughTunnel: "透過通道",
         throughHint:
             "適用於私人網路中的伺服器，例如 Ollama、vLLM 或 LM Studio。Happy 透過在該網路中執行的通道連線。",
+        changeInSettings: "此供應商透過通道連線。如需變更，請前往{settings}。",
         keyDeleted: "此供應商已儲存的金鑰將被刪除。通道端點使用自己的金鑰（如果有）。",
         keysDeleted: "此供應商的以下已儲存金鑰將被刪除：{keys}。通道端點使用自己的金鑰（如果有）。",
         keysReading: "正在讀取此供應商已儲存的金鑰…",

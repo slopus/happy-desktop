@@ -609,6 +609,7 @@ export default translation<"ko", typeof en>()({
         throughTunnel: "터널 사용",
         throughHint:
             "Ollama, vLLM, LM Studio처럼 사설 네트워크에 있는 서버에 사용해요. Happy는 그 네트워크 안에서 실행되는 터널로 연결해요.",
+        changeInSettings: "이 제공업체는 터널을 사용해요. 변경하려면 {settings}에서 하세요.",
         keyDeleted:
             "이 제공업체에 저장된 키가 삭제돼요. 터널 엔드포인트는 자체 키가 있으면 그 키를 사용해요.",
         keysDeleted:

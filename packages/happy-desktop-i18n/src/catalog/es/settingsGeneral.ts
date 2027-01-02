@@ -640,6 +640,7 @@ export default translation<"es", typeof en>()({
         throughTunnel: "A través de un túnel",
         throughHint:
             "Para un servidor en una red privada, como Ollama, vLLM o LM Studio. Happy llega a él a través de un túnel que se ejecuta dentro de esa red.",
+        changeInSettings: "Este proveedor pasa por un túnel. Para cambiarlo, ve a {settings}.",
         keyDeleted:
             "Se eliminará la clave guardada de este proveedor. Un endpoint de túnel usa su propia clave, si la tiene.",
         keysDeleted:

@@ -4359,8 +4359,12 @@ export function AppCustomProviderDialog(props: {
     readonly onAnthropicAdd?: HappyAgentCustomProviderDialogProps["onAnthropicAdd"] | undefined;
     /** Whether this server lets an endpoint be said to make images. */
     readonly endpointImages: boolean;
-    /** The server's tunnels, which a provider may go through where the server says so. */
-    readonly tunnels: HappyAgentTunnelsStore | undefined;
+    /**
+     * The server's tunnels, which a provider may go through where the server says
+     * so. Settings alone gives them: without them no tunnel is offered, and a
+     * provider that goes through one can't be changed here.
+     */
+    readonly tunnels?: HappyAgentTunnelsStore | undefined;
 }) {
     const { snapshot: providers, store: providersStore } = props;
     const editor = providers.customProviderEditor;

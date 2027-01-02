@@ -578,6 +578,7 @@ export default translation<"zh-Hans", typeof en>()({
         throughTunnel: "通过隧道",
         throughHint:
             "适用于专用网络中的服务器，例如 Ollama、vLLM 或 LM Studio。Happy 通过在该网络中运行的隧道访问它。",
+        changeInSettings: "此提供商通过隧道连接。如需更改，请前往{settings}。",
         keyDeleted: "此提供商已保存的密钥将被删除。隧道端点使用自己的密钥（如果有）。",
         keysDeleted: "此提供商的以下已保存密钥将被删除：{keys}。隧道端点使用自己的密钥（如果有）。",
         keysReading: "正在读取此提供商已保存的密钥…",

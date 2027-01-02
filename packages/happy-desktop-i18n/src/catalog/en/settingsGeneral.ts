@@ -614,6 +614,7 @@ export default source({
         throughTunnel: "Through a tunnel",
         throughHint:
             "For a server on a private network, such as Ollama, vLLM or LM Studio. Happy reaches it through a tunnel running inside that network.",
+        changeInSettings: "This provider goes through a tunnel. To change it, go to {settings}.",
         keyDeleted:
             "This provider's saved key will be deleted. A tunnel endpoint uses its own key, if it has one.",
         keysDeleted:

@@ -619,6 +619,8 @@ export default translation<"ja", typeof en>()({
         throughTunnel: "トンネル経由",
         throughHint:
             "Ollama、vLLM、LM Studio など、プライベートネットワーク内のサーバー向けです。Happy はそのネットワーク内で動作するトンネルを通じて接続します。",
+        changeInSettings:
+            "このプロバイダはトンネル経由です。変更するには {settings} を開いてください。",
         keyDeleted:
             "このプロバイダの保存済みキーは削除されます。トンネルのエンドポイントは、キーがある場合は自身のキーを使います。",
         keysDeleted:
