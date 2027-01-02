@@ -14876,11 +14876,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         teamProjectStore?.get ?? teamProjectNone,
         teamProjectStore?.get ?? teamProjectNone,
     );
+    // Who is reading, as the connection says it, messaging or none.
+    const viewerUserId = props.teamProjects?.viewerId() ?? props.viewerUserId;
     const teamProjectView: TeamProjectView | undefined = teamProject && {
         task: teamProject,
         ...(teamProjectRead?.project === undefined ? {} : { project: teamProjectRead.project }),
         people: newTabMessaging.people,
-        viewerId: props.teamProjects?.viewerId() ?? props.viewerUserId,
+        viewerId: viewerUserId,
     };
     const teamProjectChat = teamProjectView && teamProjectChatOf(teamProjectView, props.chatId);
     const teamProjectWords = teamProjectChat && teamProjectChatWords(teamProjectChat);
@@ -14983,10 +14985,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const openTaskSelfDestruct =
         headTask?.selfDestructChoice ??
         (headTask?.selfDestructAt === undefined ? "off" : undefined);
-    const openTaskOwned =
-        headTask?.sharedWith === undefined ||
-        props.viewerUserId === undefined ||
-        !headTask.sharedWith.includes(props.viewerUserId);
+    // Deleting a private task and timing it are its owner's alone, as the server
+    // decides them. Whose it is unsaid, neither is offered.
+    const openTaskOwned = viewerUserId !== undefined && headTask?.owner?.userId === viewerUserId;
     const openTaskPrivateBar =
         headTask !== undefined &&
         headTask.private === true &&
