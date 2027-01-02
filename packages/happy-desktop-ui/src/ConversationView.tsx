@@ -563,6 +563,35 @@ function conversationEntriesOnScreen(
     );
 }
 
+/**
+ * What an empty conversation shows, kept for as long as it is on screen. Once
+ * its first message took its place it is not drawn again, whatever its owner
+ * makes of it by then: it only fades out over the transcript, as it was, in a
+ * node that never moved.
+ */
+const ConversationEmptyContent = memo(
+    function ConversationEmptyContent(props: {
+        readonly children: ReactNode;
+        readonly leaving: boolean;
+    }) {
+        return props.children;
+    },
+    (_previous, next) => next.leaving,
+);
+
+/** Follows where the empty content stands, for it to leave from when the flow is the transcript's. */
+function conversationEmptyPlaceFollow(element: HTMLDivElement | null): (() => void) | undefined {
+    if (!element) return undefined;
+    const observer = new ResizeObserver(() => {
+        if (element.dataset.leaving !== undefined) return;
+        element.style.setProperty("--happy-conversation-empty-top", `${element.offsetTop}px`);
+        element.style.setProperty("--happy-conversation-empty-width", `${element.offsetWidth}px`);
+        element.style.setProperty("--happy-conversation-empty-height", `${element.offsetHeight}px`);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+}
+
 /** A row's classes, with the glow of the message the reader was taken to. */
 function conversationRowClassNameRevealed(
     className: string | undefined,
@@ -1259,6 +1288,30 @@ export function ConversationView(props: ConversationViewProps) {
                   visible: true,
                   closesMessage: false,
               });
+    /* The empty conversation's own content. Its first message puts the transcript
+       in its place at once, and it fades out over that. Any other way from one
+       to the other, such as a switch to another conversation, just shows what
+       is there. */
+    const emptyShown =
+        !props.panel &&
+        !props.loading &&
+        props.entries.length === 0 &&
+        props.leadingHeader === undefined;
+    const [empty, setEmpty] = useState<{
+        readonly conversationId: string | undefined;
+        readonly phase: "gone" | "here" | "leaving";
+    }>({ conversationId: props.conversationId, phase: "gone" });
+    const emptyPhase = emptyShown
+        ? "here"
+        : empty.conversationId === props.conversationId &&
+            empty.phase !== "gone" &&
+            !props.panel &&
+            !props.loading &&
+            (props.messageArrivals?.size ?? 0) > 0
+          ? "leaving"
+          : "gone";
+    if (empty.phase !== emptyPhase || empty.conversationId !== props.conversationId)
+        setEmpty({ conversationId: props.conversationId, phase: emptyPhase });
     return (
         <section
             className={["happy-conversation", props.className].filter(Boolean).join(" ")}
@@ -1276,7 +1329,44 @@ export function ConversationView(props: ConversationViewProps) {
                 </div>
             ) : null}
 
-            {props.panel ? (
+            {emptyPhase === "gone" ? null : (
+                <div
+                    className="happy-conversation__empty"
+                    data-happy-desktop-ui="conversation-empty"
+                    data-leaving={emptyPhase === "leaving" ? "" : undefined}
+                    inert={emptyPhase === "leaving"}
+                    key={`empty:${props.conversationId ?? ""}`}
+                    onAnimationEnd={(event) => {
+                        if (
+                            emptyPhase === "leaving" &&
+                            event.animationName === "happy-conversation-empty-leave"
+                        )
+                            setEmpty({ conversationId: props.conversationId, phase: "gone" });
+                    }}
+                    ref={conversationEmptyPlaceFollow}
+                >
+                    <ConversationEmptyContent leaving={emptyPhase === "leaving"}>
+                        <ScrollArea
+                            axes="both"
+                            className="happy-conversation__empty-scroll"
+                            viewportClassName="happy-conversation__empty-viewport"
+                        >
+                            {props.emptyContent ?? (
+                                <EmptyState
+                                    // A conversation with nothing in it is something small
+                                    // about to come out, so that is what it looks like.
+                                    animation="hatching-chick"
+                                    description={t().conversation.conversationView.emptyDescription}
+                                    icon="chat"
+                                    size="panel"
+                                    title={t().conversation.conversationView.empty}
+                                />
+                            )}
+                        </ScrollArea>
+                    </ConversationEmptyContent>
+                </div>
+            )}
+            {emptyShown ? null : props.panel ? (
                 <ScrollArea
                     axes="both"
                     className="happy-conversation__panel"
@@ -1300,25 +1390,6 @@ export function ConversationView(props: ConversationViewProps) {
                         size="panel"
                         title={t().conversation.conversationView.loading}
                     />
-                </ScrollArea>
-            ) : props.entries.length === 0 && props.leadingHeader === undefined ? (
-                <ScrollArea
-                    axes="both"
-                    className="happy-conversation__empty"
-                    data-happy-desktop-ui="conversation-empty"
-                    viewportClassName="happy-conversation__empty-viewport"
-                >
-                    {props.emptyContent ?? (
-                        <EmptyState
-                            // A conversation with nothing in it is something small
-                            // about to come out, so that is what it looks like.
-                            animation="hatching-chick"
-                            description={t().conversation.conversationView.emptyDescription}
-                            icon="chat"
-                            size="panel"
-                            title={t().conversation.conversationView.empty}
-                        />
-                    )}
                 </ScrollArea>
             ) : (
                 <MarkdownLayoutCacheContext.Provider value={rowHeightCache.text}>

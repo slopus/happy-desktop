@@ -399,8 +399,13 @@ export function ConversationDock(props: ConversationDockProps) {
         }
         props.onCommandInvoke?.(commandId);
     };
+    /** The draft is on its way and stays here until it was taken. */
+    const held = composer.submission.status === "pending" && composer.submission.held !== undefined;
     const attachmentRemoveEnabled =
-        !props.disabled && props.onComposerAttachmentRemove !== undefined;
+        !props.disabled &&
+        // What is on its way goes with its message.
+        !held &&
+        props.onComposerAttachmentRemove !== undefined;
     const quotes = composer.attachments.filter((attachment) => attachment.kind === "messageQuote");
     /** The one message the draft carries: what it forwards, or what it answers. */
     const carried = composer.attachments.find(composerCarriedMessageIs);
@@ -703,7 +708,10 @@ export function ConversationDock(props: ConversationDockProps) {
                           }
                         : {})}
                     {...(attachmentRemoveEnabled ? { onQuoteRemove: quoteRemove } : {})}
-                    pending={composer.submission.status === "pending"}
+                    // A draft that stays until its message was taken can be written on.
+                    {...(held
+                        ? { sending: true }
+                        : { pending: composer.submission.status === "pending" })}
                     placeholder={props.composerPlaceholder ?? t().conversation.dock.placeholder}
                     running={props.running}
                     subagentsRunning={props.subagentsRunning}

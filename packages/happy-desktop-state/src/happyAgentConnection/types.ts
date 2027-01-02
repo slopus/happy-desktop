@@ -1251,6 +1251,11 @@ export interface SendMessageInput {
         | SendMessageFileBlock
     )[];
     text: string;
+    /**
+     * The composer keeps its draft until the host took the message, so one the
+     * host refuses is let go of and said, rather than kept as a failed message.
+     */
+    readonly returned?: true;
 }
 
 /**

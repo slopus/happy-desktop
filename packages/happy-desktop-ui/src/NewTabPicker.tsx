@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { t } from "happy-desktop-i18n";
 import { Avatar } from "./Avatar";
 import { Icon, type IconName } from "./Icon";
+import { Spinner } from "./Spinner";
 import { LottieScene, type LottieSceneName } from "./LottieScene";
 import { TextField } from "./TextField";
 
@@ -36,6 +37,8 @@ export type NewTabCreate = {
     readonly animation: LottieSceneName;
     /** Why this person may not make one: the card stays, dimmed and saying so. */
     readonly unavailable?: string;
+    /** It is being made, and the page goes to it once it is: its card turns until then. */
+    readonly making?: boolean;
     /** Makes it. `shown` says whether the page that asked is still on screen. */
     readonly onCreate: (shown: () => boolean) => void;
 };
@@ -154,14 +157,18 @@ function CardScene(props: { readonly name: LottieSceneName; readonly chosen?: bo
 function CreateCard({ entry }: { readonly entry: NewTabCreate }) {
     return (
         <button
+            aria-busy={entry.making ? "true" : undefined}
             className="happy-new-tab__card"
             data-create={entry.id}
             data-happy-desktop-ui="new-tab-create"
             disabled={entry.unavailable !== undefined}
             onClick={(event) => {
+                if (entry.making) return;
                 const card = event.currentTarget;
                 entry.onCreate(() => card.isConnected);
             }}
+            // The caret stays in the composer, whose draft goes along.
+            onMouseDown={(event) => event.preventDefault()}
             title={entry.unavailable}
             type="button"
         >
@@ -175,7 +182,11 @@ function CreateCard({ entry }: { readonly entry: NewTabCreate }) {
                 </span>
             </span>
             <span className="happy-new-tab__card-arrow" aria-hidden="true">
-                <Icon name="plus" size={14} />
+                {entry.making ? (
+                    <Spinner size={14} tone="muted" variant="circle" />
+                ) : (
+                    <Icon name="plus" size={14} />
+                )}
             </span>
         </button>
     );

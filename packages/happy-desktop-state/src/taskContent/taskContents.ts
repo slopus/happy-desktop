@@ -49,6 +49,11 @@ export interface HappyAgentTaskContentsSnapshot {
     readonly failures: ReadonlyMap<string, UserError>;
     /** The agent whose content was just made here: the caret goes into it once. */
     readonly contentFocus?: string;
+    /** Content being made that is opened only once it is, and the draft task it was asked for from. */
+    readonly makeWaiting?: {
+        readonly scope: string;
+        readonly kind: HappyAgentTaskContentMadeKind;
+    };
     /** Content that was not made: why, and which draft task it was asked for from. */
     readonly makeFailure?: {
         readonly scope: string;
@@ -108,6 +113,8 @@ export interface HappyAgentTaskContentsWriter {
     making(agentId: string, created: Promise<void>): void;
     contentFocus(agentId: string): void;
     makeFailed(failure: NonNullable<HappyAgentTaskContentsSnapshot["makeFailure"]>): void;
+    /** What is being made and opened only once it is; undefined once it was settled. */
+    makeWaitingSet(waiting: HappyAgentTaskContentsSnapshot["makeWaiting"]): void;
 }
 
 type ContentStore =
@@ -345,6 +352,9 @@ export function happyAgentTaskContentsCreate(deps: {
             },
             makeFailed(makeFailure) {
                 if (!disposed) state.setState({ makeFailure });
+            },
+            makeWaitingSet(makeWaiting) {
+                if (!disposed) state.setState({ makeWaiting });
             },
         },
     };

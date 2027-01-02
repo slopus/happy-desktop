@@ -484,10 +484,15 @@
     cursor: not-allowed;
 }
 
+/* Most sends are taken before the eye can tell, so the draft dims only when one
+   is not. */
 .happy-composer[data-pending] .happy-composer__textarea {
     color: var(--text-secondary);
     opacity: 0.64;
     cursor: wait;
+    transition:
+        color 0s 160ms,
+        opacity 120ms ease 160ms;
 }
 
 /* 32px action lane. The attachment, model selector, and circular send button
@@ -580,6 +585,40 @@
    box, so nothing moves when sending becomes possible. */
 .happy-composer[data-disabled] .happy-composer__send {
     visibility: hidden;
+}
+
+.happy-composer__send-slot {
+    position: relative;
+    display: flex;
+    flex: none;
+}
+
+/* The message is on its way: the arrow gives its place to a turning mark, once
+   it takes long enough to be worth saying. Opacity alone, so it moves while the
+   page is busy. */
+.happy-composer[data-sending] .happy-composer__send .happy-button__icon {
+    opacity: 0;
+    transition: opacity 120ms ease 160ms;
+}
+
+.happy-composer__send-spinner {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    animation: happy-composer-send-spinner 120ms ease 160ms both;
+}
+
+.happy-composer__send-spinner .happy-spinner {
+    color: var(--composer-send-icon);
+}
+
+@keyframes happy-composer-send-spinner {
+    from {
+        opacity: 0;
+    }
 }
 
 .happy-composer__send.happy-button {

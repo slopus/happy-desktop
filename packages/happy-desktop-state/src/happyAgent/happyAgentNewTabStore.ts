@@ -122,7 +122,11 @@ function documentParse(value: unknown): HappyAgentNewTabDocument | undefined {
         : undefined;
 }
 
-/** Keep the channel open through delivery, without ever borrowing its composer. */
+/**
+ * Keep the channel open through delivery, without ever borrowing its composer.
+ * Resolves once the server took the message, so what was written is still in
+ * the New Tab when it did not.
+ */
 function channelPost(
     store: HappyMessagingChannelStore,
     text: string,
@@ -130,7 +134,6 @@ function channelPost(
 ): Promise<void> {
     return new Promise((resolve, reject) => {
         let started = false;
-        let queued = false;
         const timer = setTimeout(
             () => fail(new UserError(t().desktop.newTabSend.openFailed)),
             CHANNEL_READY_TIMEOUT_MS,
@@ -149,15 +152,11 @@ function channelPost(
             started = true;
             clearTimeout(timer);
             void store.messagePost(text, files).then(() => {
-                queued = true;
-                if (!store.get().sending.length) release();
+                release();
                 resolve();
             }, fail);
         };
-        const release = store.subscribe(() => {
-            if (!started) check();
-            else if (!store.get().sending.length && queued) release();
-        });
+        const release = store.subscribe(check);
         check();
     });
 }

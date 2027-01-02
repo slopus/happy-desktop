@@ -21,6 +21,7 @@ import { happyLogoBlackUrl } from "./assets";
 import { Avatar, type ToneName } from "./Avatar";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
+import { Spinner } from "./Spinner";
 import {
     ComposerAttachmentPreviews,
     type ComposerAttachmentPreview,
@@ -445,6 +446,12 @@ export type ComposerProps = {
     placeholder?: string;
     /** Keeps the composer geometry stable while the current send is being acknowledged. */
     pending?: boolean;
+    /**
+     * The draft is on its way and stays here until it was taken. It can be
+     * written on, which keeps the focus and the caret where they are, but it is
+     * not sent again: the send control turns meanwhile and a press does nothing.
+     */
+    sending?: boolean;
     /** True while the agent is producing a reply, which is what `onStop` ends. */
     running?: boolean;
     /** True while agents this conversation delegated to are still working. */
@@ -799,6 +806,7 @@ export function Composer(props: ComposerProps) {
     };
     const canSend = () =>
         !busy &&
+        !props.sending &&
         !props.submitDisabled &&
         !commandOpen() &&
         (props.sendEnabled ?? props.value.trim().length > 0);
@@ -1593,7 +1601,7 @@ export function Composer(props: ComposerProps) {
     return (
         <div
             className={["happy-composer", props.className].filter(Boolean).join(" ")}
-            aria-busy={props.pending ? "true" : undefined}
+            aria-busy={props.pending || props.sending ? "true" : undefined}
             data-audience={audienceEnabled() ? "" : undefined}
             data-agents={audienceEnabled() && props.audience === "agents" ? "" : undefined}
             data-disabled={props.disabled ? "" : undefined}
@@ -1601,6 +1609,7 @@ export function Composer(props: ComposerProps) {
             data-attached={attached ? "" : undefined}
             data-compact={compact ? "" : undefined}
             data-pending={props.pending ? "" : undefined}
+            data-sending={props.sending ? "" : undefined}
             data-submit-disabled={props.submitDisabled ? "" : undefined}
             // While one of its own popovers is up, Escape is the composer's to
             // put it away, ahead of anything open around it.
@@ -1634,7 +1643,7 @@ export function Composer(props: ComposerProps) {
                             onEdit={props.onQuoteEdit}
                             onRemove={props.onQuoteRemove}
                             quotes={props.quotes ?? []}
-                            readOnly={busy}
+                            readOnly={busy || props.sending === true}
                         />
                     </div>
                 ) : null}
@@ -1648,7 +1657,7 @@ export function Composer(props: ComposerProps) {
                             onOpen={props.onAttachmentPreviewOpen}
                             onRemove={props.onContextRemove}
                             onRetry={props.onAttachmentRetry}
-                            readOnly={busy || !props.onContextRemove}
+                            readOnly={busy || props.sending === true || !props.onContextRemove}
                         />
                     </div>
                 ) : null}
@@ -1812,16 +1821,35 @@ export function Composer(props: ComposerProps) {
                                 ) : null}
                             </div>
                         ) : (
-                            <Button
-                                aria-label={t().conversation.composer.send}
-                                className="happy-composer__send"
-                                disabled={!canSend()}
-                                icon="arrow-up"
-                                iconOnly
-                                onClick={send}
-                                size="small"
-                                variant="primary"
-                            />
+                            <span
+                                className="happy-composer__send-slot"
+                                data-happy-desktop-ui="composer-send-slot"
+                            >
+                                <Button
+                                    aria-label={
+                                        props.sending
+                                            ? t().conversation.message.receipt.sending
+                                            : t().conversation.composer.send
+                                    }
+                                    className="happy-composer__send"
+                                    // On its way it stands as it was: a press does nothing.
+                                    disabled={!props.sending && !canSend()}
+                                    icon="arrow-up"
+                                    iconOnly
+                                    onClick={send}
+                                    size="small"
+                                    variant="primary"
+                                />
+                                {props.sending ? (
+                                    <span
+                                        aria-hidden="true"
+                                        className="happy-composer__send-spinner"
+                                        data-happy-desktop-ui="composer-send-spinner"
+                                    >
+                                        <Spinner size={16} tone="inverse" variant="circle" />
+                                    </span>
+                                ) : null}
+                            </span>
                         )}
                     </div>
                 </div>

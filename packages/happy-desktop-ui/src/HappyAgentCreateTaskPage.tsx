@@ -59,6 +59,11 @@ export type HappyAgentCreateTaskPageProps = {
      * `submitDisabledReason` are the composer's to say on a New Tab.
      */
     newTab?: Omit<NewTabPickerProps, "threadExtra">;
+    /**
+     * What was asked of the page is on its way, such as its first message or a
+     * project. It stands as it is until then, and takes no other press.
+     */
+    waiting?: boolean;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -135,6 +140,7 @@ export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
             className={["happy-agent-create-task", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="happy-agent-create-task"
             data-home-cards={props.homeCards ? "" : undefined}
+            inert={props.waiting === true}
             data-testid={props["data-testid"]}
             style={props.style}
         >
@@ -278,6 +284,7 @@ function NewTabPage(
             className={["happy-agent-create-task", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="happy-agent-create-task"
             data-new-tab=""
+            inert={props.waiting === true}
             data-testid={props["data-testid"]}
             style={props.style}
         >

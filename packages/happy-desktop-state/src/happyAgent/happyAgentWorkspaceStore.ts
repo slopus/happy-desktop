@@ -96,6 +96,7 @@ import { UserError, type AgentTurnTraceSummary } from "../types.js";
 import {
     composerStoreCreate,
     composerCarriedMessageIs,
+    composerHeldDraft,
     type ComposerAttachment,
     type ComposerCarriedMessage,
     type ComposerCommand,
@@ -392,6 +393,8 @@ export interface HappyAgentConversationSnapshot {
     readonly subtitle?: string;
     readonly entries: readonly ConversationEntry[];
     /** When live messages arrived; see `HappyAgentChatSnapshot`. */
+    /** Its first message is on its way, and still in the composer (`HappyAgentChatSnapshot.sendHeld`). */
+    readonly sendHeld?: true;
     readonly arrivals: HappyAgentChatSnapshot["arrivals"];
     /** Who signs the agent's messages, when not Happy; see `HappyAgentChatSnapshot`. */
     readonly agentAuthor?: ConversationAuthor;
@@ -2615,15 +2618,21 @@ export interface HappyAgentWorkspaceStore {
      * `scope`, a New Tab's own draft, before the server answered, it is the one
      * being made; undefined when none was made, which `taskContents` says why.
      * One the server is slow to answer for is opened before it is made, and
-     * keeps what is written in it until then.
-     * It has no name: its server names it from what is written in it. A
-     * project opens on the reader's own agent in it, or without a conversation
-     * while that one is not made yet.
+     * keeps what is written in it until then. A project is not: it opens on
+     * the reader's own agent in it, whose input would otherwise be swapped
+     * again under their hands, so it answers once that agent is there.
+     * It has no name: its server names it from what is written in it.
      */
     taskContentMake(
         kind: HappyAgentTaskContentMadeKind,
         options: { readonly private: boolean; readonly scope: string },
     ): Promise<HappyAgentTaskContentLocation | undefined>;
+    /**
+     * Gives another conversation what is written in the open one's composer,
+     * text and attachments alike, so it opens with the same draft. The open
+     * one keeps showing it until then.
+     */
+    conversationDraftCopy(to: HappyAgentSessionId): void;
     /**
      * Starts a chat from one of the server's home cards: a task named with the
      * card's title, on the reader's default model, whose conversation is
@@ -3933,6 +3942,7 @@ export function happyAgentWorkspaceStoreCreate(
             ...(chat.title ? { title: chat.title } : {}),
             ...(chat.cwd ? { subtitle: chat.cwd } : {}),
             entries: chat.entries,
+            ...(chat.sendHeld ? { sendHeld: true as const } : {}),
             arrivals: chat.arrivals,
             ...(chat.delivery ? { delivery: chat.delivery } : {}),
             fileEdits: chat.fileEdits,
@@ -7390,7 +7400,13 @@ export function happyAgentWorkspaceStoreCreate(
                         attachmentsRemember(conversationAttachments, conversationId, created);
                         return;
                     case "textUpdated":
-                        if (created.getState().voiceDraft) return;
+                        if (
+                            created.getState().voiceDraft ||
+                            // What is written beside a message still being sent is
+                            // stored once that message is out of the draft.
+                            composerHeldDraft(created.getState().submission)
+                        )
+                            return;
                         void withAddressedChat(conversationId, (store) =>
                             store.draftSet(event.text, nextDraftUpdatedAt(), draftOrigin),
                         ).catch(() => undefined);
@@ -7435,6 +7451,26 @@ export function happyAgentWorkspaceStoreCreate(
                         const group = conversationGroupId(conversationId);
                         submission.pending += 1;
                         composerSubmissions.set(conversationId, submission);
+                        // A conversation opens with its first message, so the message
+                        // stays in the composer until the host took it. Later ones are
+                        // queued on this device and leave at once.
+                        const opening =
+                            (openId !== conversationId ||
+                                chatStore === undefined ||
+                                (chatStore.get().entries.length === 0 &&
+                                    chatStore.get().runStatus === "idle")) &&
+                            !event.attachments.some(composerCarriedMessageIs);
+                        if (opening)
+                            created.getState().composerInput({
+                                type: "submissionHeld",
+                                revision: event.revision,
+                            });
+                        const confirm = (): void => {
+                            created.getState().composerInput({
+                                type: "submissionConfirmed",
+                                revision: event.revision,
+                            });
+                        };
                         submitting(
                             created,
                             event.revision,
@@ -7543,9 +7579,43 @@ export function happyAgentWorkspaceStoreCreate(
                                         files,
                                         uploads,
                                         carried,
+                                        opening
+                                            ? {
+                                                  // This device holds the message now, so a
+                                                  // restart must not find it in the draft too.
+                                                  queued: () =>
+                                                      void store
+                                                          .draftSet(
+                                                              "",
+                                                              nextDraftUpdatedAt(),
+                                                              draftOrigin,
+                                                          )
+                                                          .catch(() => undefined),
+                                                  taken() {
+                                                      confirm();
+                                                      const { text: written } = created.getState();
+                                                      if (written.length > 0)
+                                                          void store
+                                                              .draftSet(
+                                                                  written,
+                                                                  nextDraftUpdatedAt(),
+                                                                  draftOrigin,
+                                                              )
+                                                              .catch(() => undefined);
+                                                  },
+                                              }
+                                            : undefined,
                                     );
                                     await sent.catch((error: unknown) => {
                                         for (const id of quoteIds) quotesSending.delete(id);
+                                        if (opening)
+                                            void store
+                                                .draftSet(
+                                                    created.getState().text,
+                                                    nextDraftUpdatedAt(),
+                                                    draftOrigin,
+                                                )
+                                                .catch(() => undefined);
                                         throw error;
                                     });
                                     // The quotes left inside the message's words,
@@ -7556,7 +7626,7 @@ export function happyAgentWorkspaceStoreCreate(
                                     // Keep the persisted draft until every attachment
                                     // has arrived and this conversation accepts the send.
                                     // A draft edited during the upload owns its own text.
-                                    if (created.getState().revision === event.revision)
+                                    if (!opening && created.getState().revision === event.revision)
                                         await store
                                             .draftSet("", nextDraftUpdatedAt(), draftOrigin)
                                             .catch(() => undefined);
@@ -7575,10 +7645,7 @@ export function happyAgentWorkspaceStoreCreate(
                                     // Confirmed before the quotes leave: taking
                                     // them out changes the draft, which a
                                     // confirmation would then no longer clear.
-                                    created.getState().composerInput({
-                                        type: "submissionConfirmed",
-                                        revision: event.revision,
-                                    });
+                                    confirm();
                                     created
                                         .getState()
                                         .composerInput({ type: "quotesSent", quoteIds });
@@ -8422,6 +8489,8 @@ export function happyAgentWorkspaceStoreCreate(
                 task.draft === true &&
                 !task.archived &&
                 task.about?.kind === kind &&
+                // One whose first message is on its way is no longer empty.
+                !composerSubmissions.has(conversationId) &&
                 task.name === HAPPY_AGENT_TASK_UNNAMED &&
                 // A draft's agent has done nothing until its first message.
                 (own !== undefined ||
@@ -8498,6 +8567,17 @@ export function happyAgentWorkspaceStoreCreate(
         const project = teamProjectFind(groupId);
         if (project === undefined) return undefined;
         const sessionId = happyAgentTeamProjectOpens(project, client.teamProjects()?.viewerId());
+        return { groupId, ...(sessionId === undefined ? {} : { sessionId }) };
+    };
+    /** The same, once the reader's own agent in it is there to be opened. */
+    const teamProjectMadeLocation = async (
+        groupId: HappyAgentGroupId,
+    ): Promise<HappyAgentTaskContentLocation | undefined> => {
+        const project = teamProjectFind(groupId);
+        const sessionId =
+            project === undefined
+                ? undefined
+                : await teamProjectAgentEnsure(project).catch(() => undefined);
         return { groupId, ...(sessionId === undefined ? {} : { sessionId }) };
     };
     /** Starts a main agent just made for the reader on their default model. */
@@ -8612,8 +8692,7 @@ export function happyAgentWorkspaceStoreCreate(
         if (existing !== undefined) {
             if ((existing.private === true) !== options.private)
                 list.taskPrivateUpdate(existing.id, options.private);
-            if (kind === "project")
-                return Promise.resolve(teamProjectLocation(existing.workspaceId));
+            if (kind === "project") return teamProjectMadeLocation(existing.workspaceId);
             writer.contentFocus(existing.conversation.id);
             return Promise.resolve({
                 groupId: existing.workspaceId,
@@ -8628,11 +8707,14 @@ export function happyAgentWorkspaceStoreCreate(
             ...(selection === undefined ? {} : { selection }),
         });
         const { location } = creating;
-        if (kind === "project") teamProjectsCreating.add(location.groupId);
-        else writer.making(location.sessionId, creating.created);
-        let slow: ReturnType<typeof setTimeout> | undefined;
+        if (kind === "project") {
+            teamProjectsCreating.add(location.groupId);
+            writer.makeWaitingSet({ scope: options.scope, kind });
+        } else writer.making(location.sessionId, creating.created);
         const answered = creating.created.then(
-            (): HappyAgentTaskContentLocation => {
+            ():
+                | HappyAgentTaskContentLocation
+                | Promise<HappyAgentTaskContentLocation | undefined> => {
                 activityRecord({
                     kind: "taskCreated",
                     source: "sidebar",
@@ -8640,13 +8722,13 @@ export function happyAgentWorkspaceStoreCreate(
                 });
                 if (kind !== "project") return location;
                 teamProjectsCreating.delete(location.groupId);
-                const opens = teamProjectLocation(location.groupId) ?? {
-                    groupId: location.groupId,
-                };
-                if (opens.sessionId !== undefined) teamProjectAgentStart(opens.sessionId);
-                // It may have been opened before it was made.
+                const opens = teamProjectLocation(location.groupId);
+                if (opens?.sessionId !== undefined) teamProjectAgentStart(opens.sessionId);
+                // It may have been opened from the sidebar before it was made.
                 teamProjectOpenApply();
-                return opens;
+                return opens?.sessionId === undefined
+                    ? teamProjectMadeLocation(location.groupId)
+                    : opens;
             },
             (error: unknown) => {
                 teamProjectsCreating.delete(location.groupId);
@@ -8659,13 +8741,11 @@ export function happyAgentWorkspaceStoreCreate(
                 return undefined;
             },
         );
+        let slow: ReturnType<typeof setTimeout> | undefined;
         const waited = new Promise<HappyAgentTaskContentLocation>((resolve) => {
-            slow = setTimeout(
-                () => resolve(kind === "project" ? { groupId: location.groupId } : location),
-                TASK_CONTENT_OPEN_MS,
-            );
+            slow = setTimeout(() => resolve(location), TASK_CONTENT_OPEN_MS);
         });
-        const made = Promise.race([answered, waited])
+        const made = (kind === "project" ? answered : Promise.race([answered, waited]))
             .then((at) => {
                 if (at?.sessionId !== undefined && kind !== "project")
                     writer.contentFocus(at.sessionId);
@@ -8674,6 +8754,7 @@ export function happyAgentWorkspaceStoreCreate(
             .finally(() => {
                 clearTimeout(slow);
                 taskContentMakes.delete(key);
+                if (kind === "project") writer.makeWaitingSet(undefined);
             });
         taskContentMakes.set(key, made);
         return made;
@@ -12246,6 +12327,17 @@ export function happyAgentWorkspaceStoreCreate(
         },
         taskDraftOpen: (text) => taskDraftOpen(text),
         taskContentMake: (kind, options) => taskContentMake(kind, options),
+        conversationDraftCopy(to) {
+            const from = composer?.getState();
+            if (disposed || from === undefined || openId === undefined || openId === to) return;
+            // What is on its way belongs to the conversation it is on its way to.
+            if (from.submission.status === "pending") return;
+            void conversationDraftCarry(to, {
+                text: from.text,
+                // Notes on a checkout stay with it.
+                attachments: from.attachments.filter(({ kind }) => kind !== "reviewComments"),
+            }).catch(() => undefined);
+        },
         homeCardStart,
         taskCreateNameUpdate(name) {
             if (createKindTask(createKind)) createDraftNameUpdate(name);

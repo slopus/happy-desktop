@@ -303,7 +303,11 @@ export interface HappyMessagingChannelStore {
      * be forwarded, and empties the composer.
      */
     draftSubmit(): void;
-    /** Queue a standalone post without reading or changing the channel draft. */
+    /**
+     * Queue a standalone post without reading or changing the channel draft.
+     * Resolves once the server took it. One it refuses is let go of and the
+     * promise says why: whoever wrote it still has the words.
+     */
     messagePost(text: string, files: readonly File[]): Promise<void>;
     /** Posts a sticker at once, as the reply that is open, leaving the draft and its attachments alone. */
     stickerSend(sticker: HappyAgentSticker): void;
@@ -886,6 +890,11 @@ export function happyMessagingChannelStoreCreate(
     const olderOf = (): HappyMessagingChannelSnapshot["older"] =>
         olderReading ? "loading" : (ordered[0]?.seq ?? 1) > 1 ? "more" : "none";
 
+    /** Posts whoever asked for them waits on, by message. */
+    const posts = new Map<
+        HappyMessagingMessageId,
+        { readonly taken: () => void; readonly refused: (error: UserError) => void }
+    >();
     const deleteQueued = (messageId: HappyMessagingMessageId): boolean =>
         queue.some(({ op }) => op.kind === "delete" && op.messageId === messageId);
 
@@ -967,6 +976,11 @@ export function happyMessagingChannelStoreCreate(
             older: olderOf(),
             reactions: reactionsOf(),
         });
+        for (const [messageId, post] of posts) {
+            if (queue.some(({ op }) => op.messageId === messageId)) continue;
+            posts.delete(messageId);
+            post.taken();
+        }
     };
 
     /**
@@ -1818,6 +1832,13 @@ export function happyMessagingChannelStoreCreate(
                     if (status !== undefined && status >= 400 && status < 500) {
                         if (stickerRefusalOf(error) === "sticker_not_found") deps.stickerGone?.();
                         queue = queue.filter((queued) => queued !== entry);
+                        const post = posts.get(entry.op.messageId);
+                        if (post !== undefined) {
+                            posts.delete(entry.op.messageId);
+                            post.refused(refusal(entry.op, error));
+                            republish();
+                            continue;
+                        }
                         if (!queue.some((queued) => queued.op.messageId === entry.op.messageId))
                             opRestore(entry.op, error);
                         republish({ failure: refusal(entry.op, error) });
@@ -2123,15 +2144,19 @@ export function happyMessagingChannelStoreCreate(
             );
             if (disposed || snapshot.status !== "ready" || snapshot.membership === null)
                 throw new UserError(t().desktop.newTabSend.gone);
-            enqueue({
-                kind: "create",
-                messageId: idCreate() as HappyMessagingMessageId,
-                text,
-                mentions: [],
-                mentionsChannel: false,
-                attachments,
-                replyToId: null,
-                at: now(),
+            const messageId = idCreate() as HappyMessagingMessageId;
+            await new Promise<void>((taken, refused) => {
+                posts.set(messageId, { taken, refused });
+                enqueue({
+                    kind: "create",
+                    messageId,
+                    text,
+                    mentions: [],
+                    mentionsChannel: false,
+                    attachments,
+                    replyToId: null,
+                    at: now(),
+                });
             });
         },
         draftSubmit() {
@@ -2504,6 +2529,9 @@ export function happyMessagingChannelStoreCreate(
             videoJobs.clear();
             listeners.clear();
             queue = [];
+            for (const post of posts.values())
+                post.refused(new UserError(t().desktop.newTabSend.gone));
+            posts.clear();
         },
     };
     return store;

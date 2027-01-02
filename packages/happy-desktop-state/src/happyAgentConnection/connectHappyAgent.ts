@@ -6927,6 +6927,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     };
     const cloudQueued = new Map<string, Promise<void>>();
     const cloudAcceptances = new Map<string, ReturnType<typeof sendAcceptanceCreate>>();
+    /** Sends whose draft the composer keeps until they are taken, and so gets back. */
+    const sendsReturned = new Set<string>();
     const cloudTasks = new Map<
         string,
         { resolve: (response: TaskResponse) => void; reject: (error: Error) => void }
@@ -6958,6 +6960,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         for (const task of cloudTasks.values()) task.reject(new Error("The connection closed."));
         cloudTasks.clear();
         cloudAcceptances.clear();
+        sendsReturned.clear();
     };
     const cloudTaskWait = (
         item: Extract<CloudOutgoing, { kind: "task" }>,
@@ -7022,6 +7025,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
               : undefined;
     };
     const cloudMessageRemove = (sessionId: string, id: string, error: Error) => {
+        // Whoever still shows the draft keeps it, however the message was let go of.
+        if (sendsReturned.delete(id) && !(error instanceof MessageRefusedError))
+            error = new MessageRefusedError(error.message);
         const entry = sessions.get(sessionId);
         if (entry?.messages.get(id)?.pendingSend) {
             entry.messages.delete(id);
@@ -7222,6 +7228,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     if (entry?.messages.get(item.id)?.pendingSend)
                         background(requestSessionLoad(entry));
                 }
+                sendsReturned.delete(item.id);
                 cloudAcceptances.get(item.id)?.accept();
                 cloudAcceptances.delete(item.id);
             },
@@ -7252,6 +7259,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 const code = stickerRefusalOf(error);
                 if (code !== undefined)
                     return new MessageRefusedError(t().desktop.cloudMessages.messageRefused, code);
+                // Its draft still stands in the composer, which says why and sends it again.
+                if (sendsReturned.has(item.id) && !cloudRetryable(error))
+                    return new MessageRefusedError(happyAgentUserError(error).message);
                 // What it forwards or answers was deleted meanwhile, or can't be: no
                 // retry can send it, so its own words go back to the composer that waits for them. After a
                 // restart none does, and it stays a failed message, words and all.
@@ -8348,6 +8358,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             }
             if (outbox && !richContent.some((block) => block.type === "tool_call_request")) {
                 cloudAcceptances.set(mutationId, acceptance);
+                if (input.returned) sendsReturned.add(mutationId);
                 const queued = outbox
                     .enqueue({
                         kind: "message",

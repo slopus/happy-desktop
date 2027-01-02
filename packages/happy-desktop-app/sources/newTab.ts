@@ -61,6 +61,11 @@ export interface NewTabHost {
     readonly create?: readonly NewTabHostCreate[];
     /** Why the last of those was not made, and the draft it was asked from. */
     readonly createFailure?: { readonly scope: string; readonly message: string };
+    /** Which of them is being made, and is opened once it is, for the draft it was asked from. */
+    readonly createWaiting?: {
+        readonly scope: string;
+        readonly id: HappyAgentTaskContentMadeKind;
+    };
     readonly createFailureDismiss?: () => void;
 }
 

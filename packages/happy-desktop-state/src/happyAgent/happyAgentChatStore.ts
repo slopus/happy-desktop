@@ -724,6 +724,14 @@ function chatDraftless(
 /** The log of a conversation that is not an automaton's. */
 const NO_AUTOMATON_LOG: readonly HappyAgentAutomatonLogLine[] = [];
 
+/** What the composer of a conversation's first message is told as it goes out. */
+export interface HappyAgentFirstSend {
+    /** The message is safe on this device, or on its way where nothing keeps it. */
+    queued(): void;
+    /** The message was taken; its row is in the transcript when this returns to its caller. */
+    taken(): void;
+}
+
 export interface HappyAgentChatSnapshot {
     readonly delivery?: SessionState["delivery"];
     readonly sessionId: HappyAgentSessionId;
@@ -752,6 +760,11 @@ export interface HappyAgentChatSnapshot {
     readonly draftUpdatedAt?: number;
     readonly session: Loadable<HappyAgentSession>;
     readonly entries: readonly ConversationEntry[];
+    /**
+     * Its first message is on its way and not taken yet: the composer still
+     * shows it, and the conversation stands as it did, with nothing in it.
+     */
+    readonly sendHeld?: true;
     /**
      * When each message that came in live or was sent here arrived, by its
      * row key (`ConversationArrivals`); history is not in it.
@@ -866,6 +879,13 @@ export interface HappyAgentChatStore {
         uploads?: readonly HappyCloudAttachmentFile[],
         /** The message forwarded or answered with it; `carriedGone` says it never can be. */
         carried?: ComposerCarriedMessage,
+        /**
+         * Holds a conversation's first message back from the transcript until
+         * the host took it, and resolves only then. It rejects when the host
+         * refuses it, which `refused` is then not told. In a conversation that
+         * turns out to hold something already, the message goes out as any other.
+         */
+        first?: HappyAgentFirstSend,
     ): Promise<void>;
     /**
      * What forwarding one of its messages sends; undefined for one that is
@@ -1322,6 +1342,13 @@ export function happyAgentChatStoreCreate(
         reactionsHeld = { built, reactions, agent: ownAgent, senders, entries };
         return entries;
     };
+    /** The first message is out and the host has not taken it, so nothing of it shows yet. */
+    let sendHeld = false;
+    const sendRelease = (): void => {
+        if (!sendHeld) return;
+        sendHeld = false;
+        commit();
+    };
     const arrivalsFollowed = conversationArrivalsCreate();
     let arrivalsSnapshotReads = 0;
     const commit = (): void => {
@@ -1414,7 +1441,7 @@ export function happyAgentChatStoreCreate(
                       },
                       ...withHistory,
                   ];
-        const entries = entriesMerge(previous.entries, withMutation);
+        const entries = entriesMerge(previous.entries, sendHeld ? NO_EPHEMERAL : withMutation);
         const reactionFailure =
             connected?.reactionFailure !== undefined &&
             connected.reactionFailure.key !== reactionFailureDismissed
@@ -1440,7 +1467,9 @@ export function happyAgentChatStoreCreate(
             previous.ready && snapshotReads === arrivalsSnapshotReads,
         );
         arrivalsSnapshotReads = snapshotReads;
-        const waitingForModel = waitingForModelProject(connected, transcriptElements, runStatus);
+        const shownRunStatus = sendHeld ? "idle" : runStatus;
+        const waitingForModel =
+            !sendHeld && waitingForModelProject(connected, transcriptElements, runStatus);
         const usage =
             connected?.usage === undefined
                 ? undefined
@@ -1479,8 +1508,9 @@ export function happyAgentChatStoreCreate(
                 : { draftUpdatedAt: connected.draftUpdatedAt }),
             session: sessionLoadable(),
             entries,
+            ...(sendHeld ? { sendHeld } : {}),
             arrivals,
-            runStatus,
+            runStatus: shownRunStatus,
             ...(steeringSendId === undefined ? {} : { steeringSendId }),
             subagentsRunning: connected?.subagentsRunning ?? false,
             workingPhase: workingPhaseProject(connected, waitingForModel),
@@ -1499,7 +1529,9 @@ export function happyAgentChatStoreCreate(
             requestSubmissions: [...requestSubmissions.values()],
             requestSelections: new Map(requestSelections),
             queuedMessages:
-                connected === undefined ? [] : transcriptQueuedMessagesProject(connected),
+                connected === undefined || sendHeld
+                    ? []
+                    : transcriptQueuedMessagesProject(connected),
             slashCommands,
             tasks,
             ...(goal === undefined ? {} : { goal }),
@@ -1507,7 +1539,7 @@ export function happyAgentChatStoreCreate(
             backgroundProcesses,
             fileEdits,
             detachedBackgroundProcessIds,
-            modelLocked: connected?.modelLocked ?? false,
+            modelLocked: !sendHeld && (connected?.modelLocked ?? false),
             transcriptDisplay,
             automatonLog,
             ...(ownAgent === undefined
@@ -1827,6 +1859,7 @@ export function happyAgentChatStoreCreate(
         files?: readonly HappyCloudFileBlock[],
         uploads?: readonly HappyCloudAttachmentFile[],
         carried?: ComposerCarriedMessage,
+        first?: HappyAgentFirstSend,
         sticker?: HappyAgentSticker,
     ): Promise<void> =>
         rejecting(async () => {
@@ -1839,6 +1872,16 @@ export function happyAgentChatStoreCreate(
                     : carried.kind === "messageForward"
                       ? { forwarding: carried.forwarding }
                       : { replying: carried.replying };
+            const held =
+                first !== undefined &&
+                store.getState().entries.length === 0 &&
+                pendingQuestion === undefined &&
+                !steered;
+            const failed = (error: unknown): never => {
+                if (held) sendRelease();
+                throw error;
+            };
+            const returned = held ? { returned: true as const } : {};
             const mutationId = deps.connectActions.sendMessage(
                 sessionId,
                 sticker
@@ -1850,6 +1893,7 @@ export function happyAgentChatStoreCreate(
                       ? {
                             text,
                             ...carries,
+                            ...returned,
                             ...(uploads?.length ? { uploads } : {}),
                             content: [
                                 { type: "text", text },
@@ -1861,8 +1905,12 @@ export function happyAgentChatStoreCreate(
                                 ...(files ?? []).map((file) => ({ ...file })),
                             ],
                         }
-                      : text,
+                      : held
+                        ? { text, ...returned }
+                        : text,
                 (id) => {
+                    // Before its row is in the transcript, which it is next.
+                    if (held) sendHeld = true;
                     if (steered) steeringSendId = id;
                 },
             );
@@ -1909,7 +1957,9 @@ export function happyAgentChatStoreCreate(
                     },
                     () => undefined,
                 );
-            if (refused !== undefined)
+            const accepted = held ? deps.connectActions.sendAcceptanceWait(mutationId) : undefined;
+            void accepted?.catch(() => undefined);
+            if (refused !== undefined && !held)
                 void deps.connectActions.sendAcceptanceWait(mutationId).catch((error) => {
                     if (error instanceof MessageRefusedError)
                         refused(
@@ -1919,7 +1969,17 @@ export function happyAgentChatStoreCreate(
                         );
                 });
             const queued = deps.connectActions.sendQueuedWait?.(mutationId);
-            if (queued) await queued;
+            if (queued) await queued.catch(failed);
+            first?.queued();
+            if (accepted)
+                await accepted.catch((error: unknown) => {
+                    // A connection that ended keeps what it queued and sends it
+                    // later; anything else came back.
+                    if (queued === undefined || error instanceof MessageRefusedError) failed(error);
+                });
+            // In one call with the row's arrival, so no frame has both or neither.
+            first?.taken();
+            if (held) sendRelease();
             output({ type: "messageSent", sessionId, steered });
         });
 
@@ -2037,7 +2097,16 @@ export function happyAgentChatStoreCreate(
                 if (code === "sticker_not_found") deps.stickerGone?.();
                 commit();
             };
-            return messageSendRun("", undefined, refused, undefined, undefined, reply, sticker);
+            return messageSendRun(
+                "",
+                undefined,
+                refused,
+                undefined,
+                undefined,
+                reply,
+                undefined,
+                sticker,
+            );
         },
         stickerFailureDismiss() {
             if (stickerFailure === undefined) return;

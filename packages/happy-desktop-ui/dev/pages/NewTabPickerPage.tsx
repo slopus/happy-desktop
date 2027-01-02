@@ -194,13 +194,33 @@ function newTabScreen(
     picker: Omit<NewTabPickerProps, "threadExtra">,
     target: Target,
     homeCards = true,
+    /** What was asked of it is on its way: its first message, or a project. */
+    waiting?: "message" | "project",
 ) {
     const thread = picker.kind === "thread";
     return (
         <ConversationView
             dock={
                 <ConversationDock
-                    composer={composerWith("")}
+                    composer={
+                        waiting === undefined
+                            ? composerWith("")
+                            : {
+                                  ...composerWith("Plan the launch with the team"),
+                                  ...(waiting === "message"
+                                      ? {
+                                            submission: {
+                                                status: "pending" as const,
+                                                revision: 0,
+                                                held: {
+                                                    text: "Plan the launch with the team",
+                                                    attachmentIds: [],
+                                                },
+                                            },
+                                        }
+                                      : {}),
+                              }
+                    }
                     {...(thread
                         ? {
                               composerControls: (
@@ -257,7 +277,9 @@ function newTabScreen(
                               ? `Message ${target.value}`
                               : "Write a message"
                     }
-                    submitDisabled={!thread && target.value === undefined}
+                    submitDisabled={
+                        waiting === "project" || (!thread && target.value === undefined)
+                    }
                     onComposerAttachmentRemove={noop}
                     onComposerAttachmentsSelect={noop}
                     onComposerSend={noop}
@@ -269,6 +291,7 @@ function newTabScreen(
                     happyCloud
                     {...(homeCards ? { homeCards: { cards: HOME_CARDS, onAction: noop } } : {})}
                     newTab={picker}
+                    waiting={waiting !== undefined}
                 />
             }
             entries={[]}
@@ -413,6 +436,47 @@ export function NewTabPickerPage() {
                 stage="app"
             >
                 {region(newTabWithProjectScreen(), "light", { width: 1000, height: 760 })}
+            </Specimen>
+            {(["light", "dark"] as const).map((mode) => (
+                <Specimen
+                    detail={`${mode} · the first message is on its way · it stays in the composer, whose send control turns, until the server took it`}
+                    key={`sending-${mode}`}
+                    label={`Sending · ${mode}`}
+                    number={next()}
+                    stage="app"
+                >
+                    {region(
+                        newTabScreen(
+                            { ...picker("thread"), project: PROJECT, create: CREATE },
+                            {},
+                            false,
+                            "message",
+                        ),
+                        mode,
+                        { width: 1000, height: 760 },
+                    )}
+                </Specimen>
+            ))}
+            <Specimen
+                detail="light · a project being made · its card turns, and the draft waits to go along"
+                label="Making a project · light"
+                number={next()}
+                stage="app"
+            >
+                {region(
+                    newTabScreen(
+                        {
+                            ...picker("thread"),
+                            project: { ...PROJECT, making: true },
+                            create: CREATE,
+                        },
+                        {},
+                        false,
+                        "project",
+                    ),
+                    "light",
+                    { width: 1000, height: 760 },
+                )}
             </Specimen>
             {([3, 8] as const).flatMap((count) =>
                 (["light", "dark"] as const).map((mode) => (

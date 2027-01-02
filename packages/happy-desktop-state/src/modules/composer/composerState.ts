@@ -294,9 +294,24 @@ export function composerHasContent(draft: Pick<ComposerSnapshot, "text" | "attac
     );
 }
 
+/** The part of a draft that is being sent while the draft stays where it is. */
+export interface ComposerHeldDraft {
+    readonly text: string;
+    readonly attachmentIds: readonly string[];
+}
+
 export type ComposerSubmission =
     | { readonly status: "idle" }
-    | { readonly status: "pending"; readonly revision: number }
+    | {
+          readonly status: "pending";
+          readonly revision: number;
+          /**
+           * What is on its way, where the draft stays in the composer until
+           * the message was taken. The draft can still be written in then:
+           * its confirmation takes out only this.
+           */
+          readonly held?: ComposerHeldDraft;
+      }
     | { readonly status: "failed"; readonly revision: number; readonly error: UserError };
 
 export interface ComposerSnapshot {
@@ -405,6 +420,11 @@ export type ComposerInput =
       }
     | { readonly type: "agentUsersReconciled"; readonly agentUserIds: readonly string[] }
     | { readonly type: "submissionConfirmed"; readonly revision: number }
+    /**
+     * The draft being sent stays until the message was taken: writing on
+     * neither cancels that send nor lets a second one start.
+     */
+    | { readonly type: "submissionHeld"; readonly revision: number }
     /**
      * A send carrying these quotes was handed over after the draft changed
      * under it, so its confirmation cleared nothing: the quotes leave anyway.
@@ -607,6 +627,29 @@ function draftDerive(
     };
 }
 
+/** What the draft is sending and still shows, when it waits for the message to be taken. */
+export function composerHeldDraft(submission: ComposerSubmission): ComposerHeldDraft | undefined {
+    return submission.status === "pending" ? submission.held : undefined;
+}
+
+/** An edit makes a draft unsent again, except one that stays put while it is being sent. */
+function submissionEdited(submission: ComposerSubmission): ComposerSubmission {
+    return composerHeldDraft(submission) === undefined ? { status: "idle" } : submission;
+}
+
+/** What is left of a draft once what it sent is out: everything written since. */
+function heldDraftRemainder(
+    snapshot: ComposerSnapshot,
+    held: ComposerHeldDraft,
+): Pick<ComposerSnapshot, "text" | "attachments"> {
+    return {
+        text: snapshot.text.startsWith(held.text)
+            ? snapshot.text.slice(held.text.length).trimStart()
+            : snapshot.text,
+        attachments: snapshot.attachments.filter((item) => !held.attachmentIds.includes(item.id)),
+    };
+}
+
 /** Creates one self-contained composer store; every local mutation updates first and then emits. */
 export function composerStoreCreate(
     scopeId: string,
@@ -648,7 +691,7 @@ export function composerStoreCreate(
                 text,
                 ...(text.length === 0 ? { voiceDraft: undefined } : {}),
                 revision: previous.revision + 1,
-                submission: { status: "idle" },
+                submission: submissionEdited(previous.submission),
                 textUpdatedAt: now(),
                 ...derived,
                 ...(mentionEnded ? { mentionCandidates: [] } : {}),
@@ -681,7 +724,7 @@ export function composerStoreCreate(
             set({
                 attachments,
                 revision: previous.revision + 1,
-                submission: { status: "idle" },
+                submission: submissionEdited(previous.submission),
                 ...draftDerive(previous.text, { ...previous, attachments }),
             });
             output({ type: "attachmentAdded", scopeId, attachment: storedAttachment });
@@ -690,11 +733,14 @@ export function composerStoreCreate(
         attachmentRemove(attachmentId): void {
             const previous = get();
             if (!previous.attachments.some((item) => item.id === attachmentId)) return;
+            // It is on its way with the message already.
+            if (composerHeldDraft(previous.submission)?.attachmentIds.includes(attachmentId))
+                return;
             const attachments = previous.attachments.filter((item) => item.id !== attachmentId);
             set({
                 attachments,
                 revision: previous.revision + 1,
-                submission: { status: "idle" },
+                submission: submissionEdited(previous.submission),
                 ...draftDerive(previous.text, { ...previous, attachments }),
             });
             output({ type: "attachmentRemoved", scopeId, attachmentId });
@@ -740,7 +786,7 @@ export function composerStoreCreate(
                     item === quote ? (next.length > 0 ? { ...rest, comment: next } : rest) : item,
                 ),
                 revision: previous.revision + 1,
-                submission: { status: "idle" },
+                submission: submissionEdited(previous.submission),
             });
             output({ type: "quoteCommentUpdated", scopeId, quoteId, comment: next });
         },
@@ -748,7 +794,11 @@ export function composerStoreCreate(
         audienceUpdate(audience): void {
             const previous = get();
             if (previous.audience === audience) return;
-            set({ audience, revision: previous.revision + 1, submission: { status: "idle" } });
+            set({
+                audience,
+                revision: previous.revision + 1,
+                submission: submissionEdited(previous.submission),
+            });
             output({ type: "audienceUpdated", scopeId, audience });
         },
 
@@ -762,7 +812,7 @@ export function composerStoreCreate(
             set({
                 agentUserIds: [...previous.agentUserIds, agentUserId],
                 revision: previous.revision + 1,
-                submission: { status: "idle" },
+                submission: submissionEdited(previous.submission),
             });
             output({ type: "agentUserAdded", scopeId, agentUserId });
         },
@@ -773,14 +823,14 @@ export function composerStoreCreate(
             set({
                 agentUserIds: previous.agentUserIds.filter((id) => id !== agentUserId),
                 revision: previous.revision + 1,
-                submission: { status: "idle" },
+                submission: submissionEdited(previous.submission),
             });
             output({ type: "agentUserRemoved", scopeId, agentUserId });
         },
 
         commandInvoke(commandId): void {
             const previous = get();
-            if (previous.voiceDraft) return;
+            if (previous.voiceDraft || composerHeldDraft(previous.submission)) return;
             if (!previous.capabilities.commands.some((command) => command.id === commandId)) return;
             const textUpdatedAt = now();
             set({
@@ -880,7 +930,7 @@ export function composerStoreCreate(
                     return;
                 }
                 case "textReconciled":
-                    if (snapshot.voiceDraft) return;
+                    if (snapshot.voiceDraft || composerHeldDraft(snapshot.submission)) return;
                     if (snapshot.text !== event.text)
                         set({
                             text: event.text,
@@ -924,7 +974,41 @@ export function composerStoreCreate(
                         });
                     return;
                 }
-                case "submissionConfirmed":
+                case "submissionHeld":
+                    if (
+                        snapshot.submission.status === "pending" &&
+                        snapshot.submission.revision === event.revision &&
+                        snapshot.revision === event.revision
+                    )
+                        set({
+                            submission: {
+                                ...snapshot.submission,
+                                held: {
+                                    text: snapshot.text,
+                                    attachmentIds: snapshot.attachments.map((item) => item.id),
+                                },
+                            },
+                        });
+                    return;
+                case "submissionConfirmed": {
+                    const held = composerHeldDraft(snapshot.submission);
+                    if (held !== undefined && snapshot.revision !== event.revision) {
+                        if (
+                            snapshot.submission.status !== "pending" ||
+                            snapshot.submission.revision !== event.revision
+                        )
+                            return;
+                        const rest = heldDraftRemainder(snapshot, held);
+                        set({
+                            ...rest,
+                            ...(rest.text.length === 0 ? { voiceDraft: undefined } : {}),
+                            revision: snapshot.revision + 1,
+                            submission: { status: "idle" },
+                            mentionCandidates: [],
+                            ...draftDerive(rest.text, { ...snapshot, ...rest }),
+                        });
+                        return;
+                    }
                     if (
                         snapshot.submission.status === "pending" &&
                         snapshot.submission.revision === event.revision &&
@@ -942,6 +1026,7 @@ export function composerStoreCreate(
                             mentionCandidates: [],
                         });
                     return;
+                }
                 case "quotesSent": {
                     const sent = new Set(event.quoteIds);
                     const attachments = snapshot.attachments.filter(
@@ -990,12 +1075,14 @@ export function composerStoreCreate(
                     if (
                         snapshot.submission.status === "pending" &&
                         snapshot.submission.revision === event.revision &&
-                        snapshot.revision === event.revision
+                        // A draft that stayed put fails with whatever was added to it.
+                        (snapshot.revision === event.revision ||
+                            snapshot.submission.held !== undefined)
                     )
                         set({
                             submission: {
                                 status: "failed",
-                                revision: event.revision,
+                                revision: snapshot.revision,
                                 error: event.error,
                             },
                         });

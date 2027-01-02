@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { composerStoreCreate, type ComposerOutput } from "./composerState.js";
+import { UserError } from "../../types.js";
 
 describe("composerState slash commands", () => {
     it("clears the durable draft before invoking an accepted command", () => {
@@ -98,5 +99,82 @@ describe("composerState quotes", () => {
         expect(store.getState().submission.status).toBe("pending");
         store.getState().composerInput({ type: "submissionConfirmed", revision });
         expect(store.getState().attachments).toEqual([]);
+    });
+});
+
+describe("composerState held submissions", () => {
+    const image = (id: string) => ({
+        kind: "inlineImage" as const,
+        id,
+        name: `${id}.png`,
+        size: 1,
+        mediaType: "image/png",
+        file: new File(["x"], `${id}.png`),
+    });
+    const held = () => {
+        const output: ComposerOutput[] = [];
+        const store = composerStoreCreate("session-a", { output: (event) => output.push(event) });
+        store.getState().textUpdate("Plan the launch");
+        store.getState().attachmentAdd(image("sent"));
+        store.getState().textSubmit();
+        const revision = store.getState().revision;
+        store.getState().composerInput({ type: "submissionHeld", revision });
+        return {
+            store,
+            revision,
+            submits: () => output.filter((event) => event.type === "textSubmitted").length,
+        };
+    };
+
+    it("sends once, however often it is pressed and whatever is written meanwhile", () => {
+        const { store, submits } = held();
+        store.getState().textSubmit();
+        store.getState().textUpdate("Plan the launch and book the room");
+        store.getState().attachmentAdd(image("next"));
+        store.getState().textSubmit();
+        expect(submits()).toBe(1);
+        expect(store.getState().submission.status).toBe("pending");
+        // What is on its way goes with its message.
+        store.getState().attachmentRemove("sent");
+        expect(store.getState().attachments.map(({ id }) => id)).toEqual(["sent", "next"]);
+    });
+
+    it("empties once it was taken, and keeps only what was written since", () => {
+        const plain = held();
+        plain.store
+            .getState()
+            .composerInput({ type: "submissionConfirmed", revision: plain.revision });
+        expect(plain.store.getState()).toMatchObject({
+            text: "",
+            attachments: [],
+            submission: { status: "idle" },
+        });
+
+        const { store, revision, submits } = held();
+        store.getState().textUpdate("Plan the launch and book the room");
+        store.getState().attachmentAdd(image("next"));
+        store.getState().composerInput({ type: "submissionConfirmed", revision });
+        expect(store.getState()).toMatchObject({
+            text: "and book the room",
+            submission: { status: "idle" },
+        });
+        expect(store.getState().attachments.map(({ id }) => id)).toEqual(["next"]);
+        store.getState().textSubmit();
+        expect(submits()).toBe(2);
+    });
+
+    it("keeps everything when it was refused, and can be sent again", () => {
+        const { store, revision, submits } = held();
+        store.getState().textUpdate("Plan the launch today");
+        store
+            .getState()
+            .composerInput({ type: "submissionFailed", revision, error: new UserError("No room") });
+        expect(store.getState()).toMatchObject({
+            text: "Plan the launch today",
+            submission: { status: "failed", error: { message: "No room" } },
+        });
+        expect(store.getState().attachments).toHaveLength(1);
+        store.getState().textSubmit();
+        expect(submits()).toBe(2);
     });
 });

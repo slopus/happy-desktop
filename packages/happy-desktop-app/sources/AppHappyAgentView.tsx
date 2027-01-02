@@ -10629,6 +10629,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                             },
                                         }
                                       : {}),
+                                  ...(taskContents.makeWaiting
+                                      ? {
+                                            createWaiting: {
+                                                scope: taskContents.makeWaiting.scope,
+                                                id: taskContents.makeWaiting.kind,
+                                            },
+                                        }
+                                      : {}),
                                   createFailureDismiss: () =>
                                       taskContentsStore?.makeFailureDismiss(),
                               },
@@ -15110,8 +15118,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // into takes its place: the destination opens, and the draft, if nothing
     // was written in it, is discarded, which takes it out of the sidebar and
     // out of this window's history wherever it stood, pinned or not.
+    const draftSending =
+        workspace.conversation.type === "ready" &&
+        workspace.conversation.value.conversationId === openTask?.conversation.id &&
+        workspace.conversation.value.sendHeld === true;
+    // Taken by the server a moment before its message shows, it is still the
+    // page that is sending.
+    const draftPage = openTask?.draft === true || draftSending;
     const newTabHost =
-        openTask?.draft === true && taskContent === undefined && teamProject === undefined
+        draftPage && taskContent === undefined && teamProject === undefined
             ? props.newTab
             : undefined;
     /** The composer of the draft this page is, while it is the one still open. */
@@ -15122,10 +15137,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             ? current.value.composer
             : undefined;
     };
-    const newTabLeave = (go: () => void) => {
+    const newTabLeave = (go: () => void, draftCopied = false) => {
         const draft = newTabComposerStore()?.get();
         const empty =
-            draft !== undefined && draft.text.trim() === "" && draft.attachments.length === 0;
+            draftCopied ||
+            (draft !== undefined && draft.text.trim() === "" && draft.attachments.length === 0);
         go();
         if (openTask && empty && happyAgentOnline())
             void props.workspace.taskArchive(openTask.id).catch(() => undefined);
@@ -15134,8 +15150,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         newTabMessaging.status === "unavailable" || newTabHost === undefined
             ? t().app.newTabFlow.notOnServer
             : undefined;
+    /** What this New Tab is turning into; until then it stands as it is and sends nothing. */
+    const newTabWaiting =
+        newTabHost?.createWaiting !== undefined && newTabHost.createWaiting.scope === openTask?.id
+            ? newTabHost.createWaiting.id
+            : undefined;
     const newTabCreate = (entry: NewTabHostCreate): NewTabCreate => ({
         ...entry,
+        ...(entry.id === newTabWaiting ? { making: true } : {}),
         onCreate: (shown) => {
             const from = newTabComposerStore();
             void props.workspace
@@ -15146,8 +15168,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 .then((made) => {
                     // Someone who went elsewhere meanwhile stays there:
                     // it is in their sidebar.
-                    if (made && shown() && newTabComposerStore() === from)
-                        newTabLeave(() => props.onChatSelect(made.groupId, made.sessionId));
+                    if (!made || !shown() || newTabComposerStore() !== from) return;
+                    // A project's agent is written to in the same words; a document is not.
+                    const carries = entry.id === "project" && made.sessionId !== undefined;
+                    if (carries) props.workspace.conversationDraftCopy(made.sessionId!);
+                    newTabLeave(() => props.onChatSelect(made.groupId, made.sessionId), carries);
                 });
         },
     });
@@ -17023,6 +17048,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 instanceId={props.instanceId}
                 webOrigin={props.webOrigin}
                 {...(newTabComposer ? { composerOverride: newTabComposer } : {})}
+                {...(newTabWaiting === undefined ? {} : { sendWaiting: true })}
                 {...(taskArtifactBeside ? { onArtifactBeside: taskArtifactBeside } : {})}
                 {...(props.onInvalidMessageReport === undefined
                     ? {}
@@ -17168,7 +17194,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                             }
                             suggestionsLabel={t().documents.chat.suggestions}
                         />
-                    ) : openTask?.draft === true ? (
+                    ) : openTask && draftPage ? (
                         // A draft is the new thread itself: the page a task is
                         // made on heads it until its first message. A shared
                         // one offers the server's home cards under it; each
@@ -17176,6 +17202,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         <HappyAgentCreateTaskPage
                             happyCloud={props.happyCloud}
                             {...(newTabPicker ? { newTab: newTabPicker } : {})}
+                            {...(draftSending || newTab.sending || newTabWaiting !== undefined
+                                ? { waiting: true }
+                                : {})}
                             {...(props.homeCards && openTask.private !== true
                                 ? {
                                       homeCards: {
@@ -20546,6 +20575,8 @@ function HappyAgentConversationBody(props: {
     workspace: HappyAgentWorkspaceStore;
     /** See `HappyAgentConversationSurface`'s. */
     composerOverride?: ComposerOverride;
+    /** What the draft turns into is being made, which takes the draft along: it is not sent here. */
+    sendWaiting?: boolean;
     /** What the input asks for, where the place says more than a chat's own. */
     composerPlaceholder?: string;
 }) {
@@ -20601,6 +20632,7 @@ function HappyAgentConversationBody(props: {
                     : { readOnlyReason: props.readOnlyReason })}
                 {...(props.writeRefusal === undefined ? {} : { writeRefusal: props.writeRefusal })}
                 {...(props.composerOverride ? { composerOverride: props.composerOverride } : {})}
+                {...(props.sendWaiting ? { sendWaiting: true } : {})}
                 {...(props.composerPlaceholder === undefined
                     ? {}
                     : { composerPlaceholder: props.composerPlaceholder })}
@@ -21445,6 +21477,8 @@ function HappyAgentConversationSurface(props: {
      * The composer is the same box either way, so nothing moves.
      */
     composerOverride?: ComposerOverride;
+    /** What the draft turns into is being made, which takes the draft along: it is not sent here. */
+    sendWaiting?: boolean;
     /** What the input asks for, where the place says more than a chat's own. */
     composerPlaceholder?: string;
 }) {
@@ -21899,7 +21933,8 @@ function HappyAgentConversationSurface(props: {
                     submitDisabled={
                         sendRefusal !== undefined ||
                         props.restarting === true ||
-                        props.composerOverride?.submitDisabled === true
+                        props.composerOverride?.submitDisabled === true ||
+                        props.sendWaiting === true
                     }
                     // Connection state is said in one plain line above the input,
                     // and only while the input is open. A locked chat says why on

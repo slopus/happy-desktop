@@ -200,6 +200,44 @@
     width: 100%;
 }
 
+/* The first message's transcript stands where this did, under it from its first
+   frame. This one goes out of the flow at the place and size it had, so nothing
+   in it moves, and fades: opacity alone, which the compositor does while the
+   transcript is still being drawn. */
+.happy-conversation__empty {
+    display: flex;
+    flex-direction: column;
+}
+
+.happy-conversation__empty[data-leaving] {
+    position: absolute;
+    z-index: 1;
+    width: var(--happy-conversation-empty-width, 100%);
+    height: var(--happy-conversation-empty-height, auto);
+    margin-top: var(--happy-conversation-empty-top, 0);
+    pointer-events: none;
+    animation: happy-conversation-empty-leave 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.happy-conversation__empty-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+}
+
+@keyframes happy-conversation-empty-leave {
+    to {
+        opacity: 0;
+    }
+}
+
+/* Gone at once, and still gone by an end the view hears. */
+@media (prefers-reduced-motion: reduce) {
+    .happy-conversation__empty[data-leaving] {
+        animation-duration: 1ms;
+    }
+}
+
 .happy-conversation__panel-viewport,
 .happy-conversation__empty-viewport {
     display: flex;
