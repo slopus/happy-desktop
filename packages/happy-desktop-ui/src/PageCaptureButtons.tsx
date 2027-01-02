@@ -21,19 +21,13 @@ export interface PageCaptureButtonsProps {
 }
 
 /**
- * C-401 PageCaptureButtons — a screenshot and a recording of the page a
- * toolbar stands over. The camera takes the page as it is now; the video
- * camera starts recording, and turns into the stop button, drawn in the
- * danger colour, until the recording is stopped or stops on its own. Each
- * result is handed to the owner as a file, which decides where it goes.
+ * Takes screenshots and recordings of a page for whichever controls offer
+ * them, one at a time. Each result is handed to the owner as a file.
  */
-export function PageCaptureButtons(props: PageCaptureButtonsProps) {
+export function usePageCapturing(props: PageCaptureButtonsProps) {
     const [recording, recordingSet] = useState<PageRecording | undefined>(undefined);
     const [busy, busySet] = useState(false);
     const capture = props.capture;
-    const unavailable = props.disabled === true || capture === undefined;
-    const words = t().shell.pageCapture;
-    const destination = props.destination;
 
     const deliver = (file: Promise<File>) => {
         busySet(true);
@@ -41,22 +35,42 @@ export function PageCaptureButtons(props: PageCaptureButtonsProps) {
             .catch((error: unknown) => console.error("The page could not be captured.", error))
             .finally(() => busySet(false));
     };
-    const screenshot = () => {
-        if (capture) deliver(pageScreenshotTake(capture));
-    };
     const recordingStop = (current: PageRecording) => {
         recordingSet((held) => (held === current ? undefined : held));
         deliver(current.stop());
     };
-    const recordingToggle = () => {
-        if (recording) {
-            recordingStop(recording);
-            return;
-        }
-        if (!capture) return;
-        const started: PageRecording = pageRecordingStart(capture, () => recordingStop(started));
-        recordingSet(started);
+    return {
+        recording: recording !== undefined,
+        /** Nothing can be captured now: there is no page yet, or a capture is being kept. */
+        unavailable: props.disabled === true || capture === undefined || busy,
+        screenshot: () => {
+            if (capture) deliver(pageScreenshotTake(capture));
+        },
+        recordingToggle: () => {
+            if (recording) {
+                recordingStop(recording);
+                return;
+            }
+            if (!capture) return;
+            const started: PageRecording = pageRecordingStart(capture, () =>
+                recordingStop(started),
+            );
+            recordingSet(started);
+        },
     };
+}
+
+/**
+ * C-401 PageCaptureButtons — a screenshot and a recording of the page a
+ * toolbar stands over. The camera takes the page as it is now; the video
+ * camera starts recording, and turns into the stop button, drawn in the
+ * danger colour, until the recording is stopped or stops on its own. Each
+ * result is handed to the owner as a file, which decides where it goes.
+ */
+export function PageCaptureButtons(props: PageCaptureButtonsProps) {
+    const { recording, unavailable, screenshot, recordingToggle } = usePageCapturing(props);
+    const words = t().shell.pageCapture;
+    const destination = props.destination;
 
     return (
         <>
@@ -66,7 +80,7 @@ export function PageCaptureButtons(props: PageCaptureButtonsProps) {
             >
                 <Button
                     aria-label={words.screenshot}
-                    disabled={unavailable || busy}
+                    disabled={unavailable}
                     iconOnly
                     onClick={screenshot}
                     size="small"
@@ -87,10 +101,10 @@ export function PageCaptureButtons(props: PageCaptureButtonsProps) {
             >
                 <Button
                     aria-label={recording ? words.stopRecording : words.record}
-                    aria-pressed={recording !== undefined}
+                    aria-pressed={recording}
                     className="happy-page-capture__record"
                     data-recording={recording ? "" : undefined}
-                    disabled={recording ? false : unavailable || busy}
+                    disabled={recording ? false : unavailable}
                     iconOnly
                     onClick={recordingToggle}
                     size="small"

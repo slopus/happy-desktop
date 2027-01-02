@@ -209,7 +209,7 @@ export function PaneHeaderPage() {
             width={TASK_WINDOW.width + 64}
         >
             <FullScreenSpecimen
-                detail="A todo list in a task's side card: its header names it, and pressing the name renames it in place; ⋯ and the link end the bar. No rule under the bar while the list is at its top. The task's chat keeps its pills."
+                detail="A todo list in a task's side card: its tab names it, and ⋯ at the strip's far end holds everything else. The list starts directly under the strip. The task's chat keeps its pills."
                 label="Artifact tab"
                 number="01"
                 screen="01-artifact-tab-1280x792"
@@ -218,7 +218,7 @@ export function PaneHeaderPage() {
                 <RenamableChecklist />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Pressed, the name is a field in its own place: Enter or leaving it saves, Escape puts the name back. A refused name keeps the field open and says why beside it."
+                detail="Rename, from ⋯, asks in a dialog. A refused name keeps it open and says why."
                 label="Artifact tab · renaming"
                 number="02"
                 screen="02-artifact-rename-1280x792"
@@ -227,7 +227,7 @@ export function PaneHeaderPage() {
                 <RenamableChecklist failed />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="A Markdown artifact at its top: its name, then the Diff / Latest switch, ⋯ and the link, and no rule under the bar."
+                detail="A Markdown artifact: the document alone under the strip, its changes and history behind ⋯."
                 label="Markdown artifact tab"
                 number="03"
                 screen="03-markdown-tab-1280x792"

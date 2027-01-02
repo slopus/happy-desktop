@@ -1074,11 +1074,7 @@ const GONE_NODE = { phase: "gone", error: null } as const;
 /** The page of a quest the reader lost while it was open: nothing of it, and what became of it. */
 export function HappyAgentQuestLostPage() {
     return (
-        <HappyAgentTaskContentPage
-            gone={t().quests.modal.goneTitle}
-            icon="folder"
-            titlePlaceholder=""
-        >
+        <HappyAgentTaskContentPage gone={t().quests.modal.goneTitle}>
             <QuestNodeState node={GONE_NODE} onRetry={() => undefined} />
         </HappyAgentTaskContentPage>
     );
@@ -1088,7 +1084,7 @@ export function HappyAgentQuestLostPage() {
 export function HappyAgentQuestTab(props: {
     readonly window: QuestWindow;
     readonly questId: string;
-    /** Puts it under the header of its tab, which says `gone` in place of a name the reader has lost. */
+    /** Puts it on the page of its tab, which says `gone` over one the reader has lost. */
     readonly page: (content: ReactNode, gone?: string) => ReactNode;
 }) {
     const { page, questId, window } = props;

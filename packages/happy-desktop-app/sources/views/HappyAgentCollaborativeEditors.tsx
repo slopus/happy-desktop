@@ -13,11 +13,10 @@ export function HappyAgentDocumentSurface(props: {
     user: DocumentEditorUser;
     /** The reader may only look at it. */
     readOnly?: boolean;
-    /**
-     * Its page has a title of its own, where the caret starts in one made
-     * here, and says itself what the server refused.
-     */
-    titled?: boolean;
+    /** Its page says itself what the server refused, and, with `made`, where the caret starts. */
+    paged?: boolean;
+    /** It was just made here: the caret goes to its empty first line. */
+    made?: boolean;
     /** Stands in a page that scrolls, rather than being one. */
     flow?: boolean;
     focusOnType: boolean;
@@ -42,7 +41,7 @@ export function HappyAgentDocumentSurface(props: {
                     onPointerPress: store.pointerPressUpdate,
                     onEdit: store.edited,
                     sync: document.sync,
-                    ...(document.failure === undefined || props.titled
+                    ...(document.failure === undefined || props.paged
                         ? {}
                         : { failure: document.failure.message }),
                 };
@@ -54,7 +53,7 @@ export function HappyAgentDocumentSurface(props: {
             {...(props.readOnly ? { readOnly: true } : {})}
             {...(props.flow ? { flow: true } : {})}
             // A document made here opens with the caret in its empty first line.
-            {...(document.status === "live" && document.madeHere && !props.titled
+            {...(document.status === "live" && (props.paged ? props.made : document.madeHere)
                 ? { focusKey: document.surfaceId }
                 : {})}
             focusOnType={props.focusOnType}
@@ -67,17 +66,17 @@ export function HappyAgentDocumentSurface(props: {
 export function HappyAgentTodoSurface(props: {
     store: HappyAgentTodoListStore;
     focusOnType: boolean;
+    /** It was just made here: the caret goes to the field that adds to it. */
+    made?: boolean;
     /** The reader may only look at it. */
     readOnly?: boolean;
-    /** The chat wallpaper under it instead of the artifact's picture. */
-    backdrop?: "picture" | "wallpaper";
 }) {
     const store = props.store;
     const list = useSyncExternalStore(store.subscribe, store.get, store.get);
     return (
         <HappyAgentTodoSurfacePage
-            {...(props.backdrop ? { backdrop: props.backdrop } : {})}
             focusOnType={props.focusOnType}
+            {...(props.made ? { focusKey: list.surfaceId } : {})}
             {...(props.readOnly ? { readOnly: true } : {})}
             list={list}
             onCompletedShownChange={store.completedShownUpdate}

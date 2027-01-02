@@ -60,7 +60,8 @@ it.each([false, true])(
         expect(left.height).toBeCloseTo(expectedHeight, 1);
         expect(left.y + left.height / 2 - (band.y + band.height / 2)).toBeCloseTo(0, 1);
         const first = view.$('[data-testid="main"] [data-tab-id="first"]').bounds();
-        expect(first.x).toBe(band.x + (collapsed ? left.x - band.x : 0));
+        // The strip's own 5px keeps the first tab's bubble off the edge.
+        expect(first.x).toBe((collapsed ? left.x : band.x) + 5);
         if (!collapsed) {
             expect(left.x).toBe(
                 view.$('[data-happy-desktop-ui="app-shell-sidebar"]').bounds().x +

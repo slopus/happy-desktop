@@ -1062,14 +1062,6 @@
     min-height: 0;
 }
 
-/* Both integrated strips retain a solid selection mark across pane focus. */
-.happy-desktop-app-shell[data-navigation-chrome="integrated"]
-    .happy-tabbed-pane[data-tab-sizing="content"]
-    .happy-tabs__tab[data-active]
-    .happy-tabs__tab-underline {
-    opacity: 1;
-}
-
 /*
  * A task whose chat runs under the band stands its corner controls in pills
  * (TaskLayout's `controlsAppearance`, C-392 HeaderPill). A folded sidebar's

@@ -12,15 +12,12 @@ export default source({
     untitledQuest: "Untitled quest",
     untitledArtifact: "Untitled artifact",
     artifactGone: "It may have been removed, or you may no longer have access to it.",
-    titleLabel: "Title",
-    changePicture: "Change picture",
     viewOnly: "View only",
     unsaved: {
         message: "Your last changes weren’t saved. You can copy what you wrote.",
         copy: "Copy my text",
     },
     chat: {
-        title: "Agent",
         suggestions: "Suggestions",
         document: {
             emptyWrite: "Ask about this document, or have it changed for you.",

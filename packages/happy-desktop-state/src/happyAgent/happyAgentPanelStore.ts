@@ -246,10 +246,10 @@ export interface HappyAgentTaskSideSnapshot {
     readonly shown: boolean;
     /**
      * Activity, the new tab, one of this viewer's own views, the layout's side
-     * tab, or, beside a task's content, the task's own conversation.
+     * tab, or what the task holds.
      */
-    readonly front: "activity" | "start" | "local" | "shared" | "conversation";
-    /** Main shows what the task holds, and its conversation stands in this pane. */
+    readonly front: "activity" | "start" | "local" | "shared" | "content";
+    /** The task holds something, such as a document: it is this pane's first tab. */
     readonly content: boolean;
     /** Whether the new tab, which offers what can be started, is in the strip. */
     readonly startOpen: boolean;
@@ -283,14 +283,14 @@ export interface HappyAgentPanelStore {
     panelToggle(): void;
     /** Opens the task's new tab, or goes to the one already open, and shows the pane. */
     taskSideStartShow(): void;
-    /** Closes the task's new tab; Activity takes the front where it had it. */
+    /** Closes the task's new tab; what the task holds, or Activity, takes the front where it had it. */
     taskSideStartClose(): void;
     /** Chooses where the page the task's new tab becomes is browsed from. */
     taskSideStartPlaceUpdate(place: HappyAgentBrowserPlace): void;
     taskSideShownSet(shown: boolean): void;
     taskSideSharedSelect(): void;
-    /** Shows the conversation of a task whose content main shows. */
-    taskSideConversationShow(): void;
+    /** Shows what the task holds, in its own tab. */
+    taskSideContentShow(): void;
     taskSideSizeUpdate(size: HappyAgentTaskLayoutSize): void;
     /** Selects the workspace-files tab, bringing it back if closed, and opens the panel. */
     filesSelect(): void;
@@ -382,13 +382,6 @@ export interface HappyAgentPanelStore {
      * slot, so whatever it held steps aside.
      */
     artifactTabAttach(tabId: HappyAgentPanelTabId, version: number | undefined): void;
-    /**
-     * Records the version the reader picked in an artifact view — the panel's
-     * artifact tab (`viewId` `"artifact"`) or a main-content artifact tab —
-     * so it is the version that view opens on again, after a restart too.
-     * Absent follows the latest.
-     */
-    artifactVersionUpdate(viewId: string, version: number | undefined): void;
     /**
      * Adds a terminal tab to the open group and selects it. The shell runs in
      * the open session, so there has to be one; the tab itself belongs to the
@@ -754,24 +747,23 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         // A new layout selection takes precedence over this window's own views,
         // but a fold, resize, or the same selection again does not.
         const size = shared?.size ?? left?.size;
-        // Main gives way to what the task holds, so its conversation comes to
-        // the pane, which opens for it; a fold kept from before holds when the
-        // task is first shown, never when it turns into one on screen.
+        // What the task holds comes to the front of the pane, which opens for
+        // it: when the task is first shown, and when it turns into one on
+        // screen. From then on the pane is the reader's to fold.
         const arriving = content && left?.content !== true;
         taskSideSet({
             owner,
             content,
-            shown:
-                arriving && left !== undefined
-                    ? true
-                    : shared !== null && shared.collapsed !== before?.collapsed
-                      ? !shared.collapsed
-                      : (left?.shown ?? content),
+            shown: arriving
+                ? true
+                : shared !== null && shared.collapsed !== before?.collapsed
+                  ? !shared.collapsed
+                  : (left?.shown ?? false),
             front: arriving
-                ? "conversation"
+                ? "content"
                 : shared !== null && shared.active !== before?.active
                   ? "shared"
-                  : left?.front === "conversation" && !content
+                  : left?.front === "content" && !content
                     ? "activity"
                     : (left?.front ?? "activity"),
             startOpen: left?.startOpen ?? false,
@@ -1397,7 +1389,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                     taskSide.front !== "start"
                         ? taskSide.front
                         : taskSide.content
-                          ? "conversation"
+                          ? "content"
                           : "activity",
             });
             recompute();
@@ -1417,9 +1409,9 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             taskSideSet({ ...taskSide, front: "shared" });
             recompute();
         },
-        taskSideConversationShow() {
+        taskSideContentShow() {
             if (disposed || !taskSide?.content) return;
-            taskSideSet({ ...taskSide, shown: true, front: "conversation" });
+            taskSideSet({ ...taskSide, shown: true, front: "content" });
             recompute();
         },
         taskSideSizeUpdate(size) {
@@ -1633,26 +1625,6 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             activeViewId = "artifact";
             localShow();
             remember();
-            recompute();
-        },
-        artifactVersionUpdate(viewId, version) {
-            if (disposed) return;
-            if (viewId === "artifact") {
-                if (artifactView === undefined || artifactView.version === version) return;
-                artifactView =
-                    version === undefined
-                        ? { artifactId: artifactView.artifactId }
-                        : { artifactId: artifactView.artifactId, version };
-                remember();
-                recompute();
-                return;
-            }
-            const tab = tabs.find(
-                (candidate) => candidate.id === viewId && candidate.kind === "artifact",
-            );
-            if (!tab || tab.version === version) return;
-            tab.version = version;
-            remember(tab.groupId);
             recompute();
         },
         terminalAdd(replacing) {

@@ -12,15 +12,12 @@ export default translation<"zh-Hans", typeof en>()({
     untitledQuest: "未命名征程",
     untitledArtifact: "未命名产物",
     artifactGone: "它可能已被移除，或者你已无权访问。",
-    titleLabel: "标题",
-    changePicture: "更改图片",
     viewOnly: "仅可查看",
     unsaved: {
         message: "你最近的更改未能保存。你可以复制自己写的内容。",
         copy: "复制我的文字",
     },
     chat: {
-        title: "智能体",
         suggestions: "建议",
         document: {
             emptyWrite: "询问有关此文档的问题，或让它替你修改。",

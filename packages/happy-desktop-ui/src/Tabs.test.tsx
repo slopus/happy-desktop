@@ -50,7 +50,7 @@ const uiFont = () =>
         ? "happy Figtree, system-ui, sans-serif"
         : '"happy Figtree", system-ui, sans-serif';
 
-it("holds Tabs dimensions, typography, colors, and the active underline for every size", async () => {
+it("holds Tabs dimensions, typography, and colors for every size", async () => {
     const view = createRenderer();
 
     const surfaceWidth = 640;
@@ -95,7 +95,7 @@ it("holds Tabs dimensions, typography, colors, and the active underline for ever
         });
 
         // Every tab: same height/typography, blockified flex item, transparent
-        // borderless background. Active tab is primary text, idle is secondary.
+        // borderless background. Active tab is primary text, idle is quiet.
         let sharedBaseline: number | undefined;
         for (const tab of inboxTabs) {
             const active = tab.id === "unread";
@@ -127,7 +127,7 @@ it("holds Tabs dimensions, typography, colors, and the active underline for ever
                 "background-color": "rgba(0, 0, 0, 0)",
                 "border-top-width": "0px",
                 "box-sizing": "border-box",
-                color: active ? "rgb(26, 26, 26)" : "rgb(80, 80, 80)",
+                color: active ? "rgb(26, 26, 26)" : "rgb(115, 115, 115)",
                 cursor: "pointer",
                 display: "flex",
                 "font-family": uiFont(),
@@ -184,36 +184,6 @@ it("holds Tabs dimensions, typography, colors, and the active underline for ever
             `${size} label-only line-box symmetry`,
         ).toBeLessThanOrEqual(0.5);
 
-        // Active underline: 2px accent bar spanning the full active tab, dropped
-        // 1px below the tab box to overlap the container hairline.
-        const activeTab = view.$(`.happy-tabs[data-size="${size}"] [data-tab-id="unread"]`);
-        const underline = view.$(
-            `.happy-tabs[data-size="${size}"] [data-tab-id="unread"] [data-happy-desktop-ui="tab-underline"]`,
-        );
-        const tb = activeTab.bounds();
-        const ub = underline.bounds();
-        expect(ub.height, `${size} underline height`).toBe(2);
-        expect(ub.width, `${size} underline width`).toBe(tb.width);
-        expect(Math.abs(ub.x - tb.x), `${size} underline x`).toBeLessThanOrEqual(0.05);
-        expect(
-            Math.abs(ub.y - tb.y - (spec.height - 1)),
-            `${size} underline drop`,
-        ).toBeLessThanOrEqual(0.05);
-        // Neutral, not the accent: the underline marks position, not state.
-        expect(underline.computedStyle("background-color"), `${size} underline color`).toBe(
-            "rgb(26, 26, 26)",
-        );
-
-        // Idle tabs carry no underline element at all.
-        for (const id of ["all", "mentions", "channels", "reactions"]) {
-            expect(
-                view
-                    .$(`.happy-tabs[data-size="${size}"] [data-tab-id="${id}"]`)
-                    .element.querySelector('[data-happy-desktop-ui="tab-underline"]'),
-                `${size}/${id} no underline`,
-            ).toBeNull();
-        }
-
         // Exactly one active tab per bar.
         expect(
             view.$(`.happy-tabs[data-size="${size}"]`).element.querySelectorAll("[data-active]")
@@ -265,18 +235,6 @@ it("holds Tabs dimensions, typography, colors, and the active underline for ever
     // Pass B — painted-ink measurements. Each visibleMetrics() capture guards
     // pixelCount > 0 so a blank/clipped screenshot can never pass silently.
     for (const size of sizes) {
-        // Active underline actually paints its accent bar.
-        expect(
-            (
-                await view
-                    .$(
-                        `.happy-tabs[data-size="${size}"] [data-tab-id="unread"] [data-happy-desktop-ui="tab-underline"]`,
-                    )
-                    .visibleMetrics()
-            ).pixelCount,
-            `${size} underline ink`,
-        ).toBeGreaterThan(0);
-
         // Label ink present and unclipped inside its own line box.
         for (const tab of inboxTabs) {
             const label = view.$(
@@ -353,7 +311,7 @@ it("holds Tabs arity, active sweep, and count badges", async () => {
     }
     await view.ready();
 
-    // Arity: each bar renders exactly its tab count and one active underline.
+    // Arity: each bar renders exactly its tab count and one active tab.
     for (const [selector, count, activeId] of [
         ['.happy-tabs [data-tab-id="a"]', 2, "a"],
         ['.happy-tabs [data-tab-id="members"]', 4, "members"],
@@ -364,17 +322,11 @@ it("holds Tabs arity, active sweep, and count badges", async () => {
             `${activeId} arity`,
         ).toBe(count);
         expect(
-            bar.querySelectorAll('[data-happy-desktop-ui="tab-underline"]').length,
-            `${activeId} one underline`,
-        ).toBe(1);
-        expect(
-            bar
-                .querySelector(
-                    `[data-tab-id="${activeId}"] [data-happy-desktop-ui="tab-underline"]`,
-                )
-                ?.parentElement?.getAttribute("data-tab-id"),
-            `${activeId} underline on active`,
-        ).toBe(activeId);
+            [...bar.querySelectorAll("[data-active]")].map((tab) =>
+                tab.getAttribute("data-tab-id"),
+            ),
+            `${activeId} alone is active`,
+        ).toEqual([activeId]);
     }
 
     // Count badge grows with digit count (CountBadge stepped width 18/25/32).
@@ -390,16 +342,10 @@ it("holds Tabs arity, active sweep, and count badges", async () => {
         "triple-digit badge",
     ).toBeGreaterThan(18);
 
-    // Sweep: active underline follows activeId, all bars agree on tab height.
+    // Sweep: selection follows activeId, all bars agree on tab height.
     for (const active of ["all", "mentions", "reactions"] as const) {
         const tab = view.$(`[data-tab-id="${active}"][aria-selected="true"]`);
         expect(tab.height(), `${active} swept height`).toBe(40);
-        const underline = view.$(
-            `[data-tab-id="${active}"][aria-selected="true"] [data-happy-desktop-ui="tab-underline"]`,
-        );
-        expect(underline.bounds().width, `${active} swept underline width`).toBe(
-            tab.bounds().width,
-        );
     }
 
     await view.screenshot("Tabs.variants.test");

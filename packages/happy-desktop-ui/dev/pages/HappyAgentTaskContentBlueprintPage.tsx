@@ -12,14 +12,21 @@ import { HappyAgentTodoSurfacePage } from "../../src/pages/surfaces/HappyAgentTo
 import { PersonOpenContext } from "../../src/PersonOpen";
 import { HappyAgentQuestCard } from "../../src/pages/quests/HappyAgentQuestCard";
 import { HappyAgentArtifactViewer } from "../../src/pages/artifacts/HappyAgentArtifactViewer";
-import { TaskLayout } from "../../src/TaskLayout";
+import type { TabItem } from "../../src/Tabs";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
+import { TaskWindow } from "./taskWindowFixture";
 import { labels, launchViewer, viewerHandlers } from "./HappyAgentArtifactsBlueprintPage";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "P-073";
 
 const noop = () => undefined;
+
+/** A task's side strip with what it holds first, which never closes. */
+const contentTabs = (label: string): TabItem[] => [
+    { id: "content", label, closable: false, pinned: true },
+    { id: "activity", label: "Activity", closable: false, pinned: true },
+];
 const WINDOW = { width: 1100, height: 640 } as const;
 const WIDE = { width: 1280, height: 720 } as const;
 
@@ -62,7 +69,6 @@ const LIST = {
 
 const list = (readOnly: boolean) => (
     <HappyAgentTodoSurfacePage
-        backdrop="wallpaper"
         list={LIST}
         onCompletedShownChange={noop}
         onDraftChange={noop}
@@ -95,23 +101,15 @@ const artifactVersions = launchViewer.versions.map((version) => ({
 const artifactViewer = {
     ...launchViewer,
     versions: artifactVersions,
-    versionSelected: 2,
-    version: artifactVersions.find((version) => version.number === 2)!,
 };
 
 const LONG_NAME =
     "Move every customer still on the old billing plan to the new one before the end of the quarter";
 
+/** Someone who may change it has Edit behind its `…`. */
 const editable: Partial<HappyAgentTaskContentPageProps> = {
-    onTitleCommit: noop,
-    onPictureEdit: noop,
+    edit: { disabled: false, onOpen: noop },
 };
-const KINDS = {
-    document: { icon: "doc", titlePlaceholder: "Untitled document" },
-    todoList: { icon: "tasks", titlePlaceholder: "Untitled list" },
-    quest: { icon: "folder", titlePlaceholder: "Untitled quest" },
-    artifact: { icon: "spark", titlePlaceholder: "Untitled artifact" },
-} as const;
 
 export function HappyAgentTaskContentBlueprintPage() {
     const chat = t().documents.chat;
@@ -119,78 +117,44 @@ export function HappyAgentTaskContentBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="What a task holds besides its conversation, a document, a todo list, a quest or an artifact, as the main content of its page: its face and name, changed in place by whoever may edit it, the task's conversation beside it, and the view-only reading of it."
+            summary="What a task holds besides its conversation, a document, a todo list, a quest or an artifact, as the first tab of its side pane: the content alone, named by its tab, with what can be done with it behind one menu in the strip, and the task's conversation in main."
             title="HappyAgentTaskContentPage"
         >
             <FullScreenSpecimen
-                detail="A document with a picture of its own."
+                detail="The task's conversation in main, and its document locked as the side pane's first tab, which names it. Edit, for its name and picture, is behind the one menu in the strip."
                 label="Document"
                 number="01"
-                screen="01-document-1100x640"
-                window={WINDOW}
-            >
-                <HappyAgentTaskContentPage
-                    {...editable}
-                    {...KINDS.document}
-                    imageTile={{ emoji: "🚀" }}
-                    title="Launch plan"
-                >
-                    {document(false)}
-                </HappyAgentTaskContentPage>
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="A todo list without a picture of its own wears its kind's mark."
-                label="Todo list"
-                number="02"
-                screen="02-todo-list-1100x640"
-                window={WINDOW}
-            >
-                <HappyAgentTaskContentPage {...editable} {...KINDS.todoList} title="Offsite">
-                    {list(false)}
-                </HappyAgentTaskContentPage>
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="Not named yet: a placeholder stands in until someone types a name or the server gives it one."
-                label="No name yet"
-                number="03"
-                screen="03-unnamed-1100x640"
-                window={WINDOW}
-            >
-                <HappyAgentTaskContentPage {...editable} {...KINDS.document}>
-                    {document(false)}
-                </HappyAgentTaskContentPage>
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="Someone who may only view it: no field, checkbox, drag or delete, and nothing to rename."
-                label="View only"
-                number="04"
-                screen="04-view-only-1100x640"
-                window={WINDOW}
-            >
-                <HappyAgentTaskContentPage {...KINDS.todoList} title="Offsite">
-                    {list(true)}
-                </HappyAgentTaskContentPage>
-            </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="The task's conversation beside it, before its first message."
-                label="Conversation beside it"
-                number="05"
-                screen="05-conversation-1280x720"
+                screen="01-document-1280x720"
                 window={WIDE}
             >
-                <TaskLayout
-                    defaultSize={{ kind: "ratio", main: 2, side: 1 }}
+                <TaskWindow
+                    front="content"
                     main={
-                        <HappyAgentTaskContentPage
-                            {...editable}
-                            {...KINDS.todoList}
-                            title="Offsite"
-                        >
-                            {list(false)}
-                        </HappyAgentTaskContentPage>
+                        <HappyAgentTaskContentChatEmpty
+                            onSuggestionChoose={noop}
+                            suggestions={[chat.document.summarize, chat.document.outline]}
+                            suggestionsLabel={chat.suggestions}
+                            text={chat.document.emptyWrite}
+                        />
                     }
-                    onSideCollapsedChange={noop}
-                    side={
+                    tabs={contentTabs("Launch plan")}
+                    viewLane
+                >
+                    <HappyAgentTaskContentPage {...editable} name="Launch plan">
+                        {document(false)}
+                    </HappyAgentTaskContentPage>
+                </TaskWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A todo list, the same way."
+                label="Todo list"
+                number="02"
+                screen="02-todo-list-1280x720"
+                window={WIDE}
+            >
+                <TaskWindow
+                    front="content"
+                    main={
                         <HappyAgentTaskContentChatEmpty
                             onSuggestionChoose={noop}
                             suggestions={[chat.todoList.first, chat.todoList.breakDown]}
@@ -198,18 +162,48 @@ export function HappyAgentTaskContentBlueprintPage() {
                             text={chat.todoList.emptyWrite}
                         />
                     }
-                />
+                    tabs={contentTabs("Offsite")}
+                    viewLane
+                >
+                    <HappyAgentTaskContentPage {...editable} name="Offsite">
+                        {list(false)}
+                    </HappyAgentTaskContentPage>
+                </TaskWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Someone who may only view it: no field, checkbox, drag or delete, and the menu says so."
+                label="View only"
+                number="03"
+                screen="03-view-only-1280x720"
+                window={WIDE}
+            >
+                <TaskWindow
+                    front="content"
+                    main={
+                        <HappyAgentTaskContentChatEmpty
+                            onSuggestionChoose={noop}
+                            suggestions={[chat.todoList.first, chat.todoList.left]}
+                            suggestionsLabel={chat.suggestions}
+                            text={chat.todoList.emptyRead}
+                        />
+                    }
+                    tabs={contentTabs("Offsite")}
+                    viewLane
+                >
+                    <HappyAgentTaskContentPage viewOnly name="Offsite">
+                        {list(true)}
+                    </HappyAgentTaskContentPage>
+                </TaskWindow>
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="What the server refused is said over the content; what was written can be copied."
                 label="Not saved"
-                number="06"
-                screen="06-not-saved-1100x640"
+                number="04"
+                screen="04-not-saved-1100x640"
                 window={WINDOW}
             >
                 <HappyAgentTaskContentPage
-                    {...KINDS.document}
-                    title="Launch plan"
+                    name="Launch plan"
                     unsaved={{ onCopy: noop, onDismiss: noop }}
                 >
                     {document(true)}
@@ -219,30 +213,13 @@ export function HappyAgentTaskContentBlueprintPage() {
                 <FullScreenSpecimen
                     detail="A quest: its picture, name and owner in the centre, and its conversation beside it."
                     label="Quest"
-                    number="07"
-                    screen="07-quest-1280x720"
+                    number="05"
+                    screen="05-quest-1280x720"
                     window={WIDE}
                 >
-                    <TaskLayout
-                        defaultSize={{ kind: "ratio", main: 2, side: 1 }}
+                    <TaskWindow
+                        front="content"
                         main={
-                            <HappyAgentTaskContentPage
-                                {...editable}
-                                {...KINDS.quest}
-                                imageTile={{ emoji: "🚀" }}
-                                title="Website relaunch"
-                            >
-                                <HappyAgentQuestCard
-                                    quest={{
-                                        name: "Website relaunch",
-                                        imageTile: { emoji: "🚀" },
-                                        owner: { userId: "user-maya", name: "Maya Okafor" },
-                                    }}
-                                />
-                            </HappyAgentTaskContentPage>
-                        }
-                        onSideCollapsedChange={noop}
-                        side={
                             <HappyAgentTaskContentChatEmpty
                                 onSuggestionChoose={noop}
                                 suggestions={[chat.quest.steps, chat.quest.status]}
@@ -250,49 +227,42 @@ export function HappyAgentTaskContentBlueprintPage() {
                                 text={chat.quest.emptyWrite}
                             />
                         }
-                    />
+                        tabs={contentTabs("Website relaunch")}
+                        viewLane
+                    >
+                        <HappyAgentTaskContentPage {...editable} name="Website relaunch">
+                            <HappyAgentQuestCard
+                                quest={{
+                                    name: "Website relaunch",
+                                    imageTile: { emoji: "🚀" },
+                                    owner: { userId: "user-maya", name: "Maya Okafor" },
+                                }}
+                            />
+                        </HappyAgentTaskContentPage>
+                    </TaskWindow>
                 </FullScreenSpecimen>
                 <FullScreenSpecimen
                     detail="Without a picture it wears the folder mark, a long name wraps, and nobody owns it."
                     label="Quest, no picture"
-                    number="08"
-                    screen="08-quest-plain-1100x640"
+                    number="06"
+                    screen="06-quest-plain-1100x640"
                     window={WINDOW}
                 >
-                    <HappyAgentTaskContentPage {...KINDS.quest} title={LONG_NAME}>
+                    <HappyAgentTaskContentPage name={LONG_NAME}>
                         <HappyAgentQuestCard quest={{ name: LONG_NAME }} />
                     </HappyAgentTaskContentPage>
                 </FullScreenSpecimen>
             </PersonOpenContext>
             <FullScreenSpecimen
-                detail="An artifact: its version history and file actions join the task's own header, and nothing deletes or shares it by itself. Version 2 was written by an agent this reader cannot see."
+                detail="An artifact: the page alone, named by its tab, with one menu in the strip for its versions, changes and files. Nothing deletes or shares it by itself."
                 label="Artifact"
-                number="09"
-                screen="09-artifact-1280x720"
+                number="07"
+                screen="07-artifact-1280x720"
                 window={WIDE}
             >
-                <TaskLayout
-                    defaultSize={{ kind: "ratio", main: 2, side: 1 }}
+                <TaskWindow
+                    front="content"
                     main={
-                        <HappyAgentArtifactViewer
-                            {...artifactHandlers}
-                            defaultHistoryShown
-                            labels={artifactLabels}
-                            page={({ tools, content }) => (
-                                <HappyAgentTaskContentPage
-                                    {...editable}
-                                    {...KINDS.artifact}
-                                    actions={tools}
-                                    title="Launch post"
-                                >
-                                    {content}
-                                </HappyAgentTaskContentPage>
-                            )}
-                            viewer={artifactViewer}
-                        />
-                    }
-                    onSideCollapsedChange={noop}
-                    side={
                         <HappyAgentTaskContentChatEmpty
                             onSuggestionChoose={noop}
                             suggestions={[
@@ -304,20 +274,33 @@ export function HappyAgentTaskContentBlueprintPage() {
                             text={chat.artifact.emptyWrite}
                         />
                     }
-                />
+                    tabs={contentTabs("Launch post")}
+                    viewLane
+                >
+                    <HappyAgentArtifactViewer
+                        {...artifactHandlers}
+                        ownerEdit={{ disabled: false, onOpen: noop }}
+                        labels={artifactLabels}
+                        page={(content) => (
+                            <HappyAgentTaskContentPage name="Launch post">
+                                {content}
+                            </HappyAgentTaskContentPage>
+                        )}
+                        viewer={artifactViewer}
+                    />
+                </TaskWindow>
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Deleted, or no longer the reader's: its name, picture and controls are gone from the header too."
+                detail="Deleted, or no longer the reader's: a bar over it says so, and its controls are gone."
                 label="Gone"
-                number="10"
-                screen="10-gone-1100x640"
+                number="08"
+                screen="08-gone-1100x640"
                 window={WINDOW}
             >
                 <HappyAgentTaskContentPage
                     {...editable}
-                    {...KINDS.quest}
                     gone={t().quests.modal.goneTitle}
-                    title="Website relaunch"
+                    name="Website relaunch"
                 >
                     <EmptyState icon="folder" title={t().quests.modal.goneDescription} />
                 </HappyAgentTaskContentPage>

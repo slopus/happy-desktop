@@ -290,7 +290,7 @@ export function ArtifactAppModeDesktopPage() {
             </FullScreenSpecimen>
 
             <FullScreenSpecimen
-                detail="The game fills the pane under the header, edge to edge, with no page scrolling; Full screen leads the header's actions."
+                detail="The game fills the pane under the header, edge to edge, with no page scrolling; Full screen is in the header's menu."
                 label="Viewer · app"
                 number="02"
                 screen="02-viewer-app-1440x900"

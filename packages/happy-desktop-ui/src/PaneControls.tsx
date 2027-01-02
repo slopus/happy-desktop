@@ -150,6 +150,14 @@ export type PaneHeaderProps = {
     onMenuSelect?: (itemId: string) => void;
     /** Marks `⋯` as standing for something shown, such as an open history. */
     menuSelected?: boolean;
+    /** What `⋯` shows for a moment in place of its dots: how a row chosen from it went. */
+    menuIcon?: IconName;
+    /**
+     * Under a strip, stands only the controls in the strip's own band, at its
+     * far end, and draws no bar: the view starts directly under the strip,
+     * whose tab names it. The pane keeps room for `⋯` there with `viewLane`.
+     */
+    band?: boolean;
     /**
      * The view the header belongs to. Given, the header and the view are laid
      * in one frame the header is placed from; absent, the header is placed
@@ -197,6 +205,7 @@ export interface PaneHeaderRename {
  */
 export function PaneHeader(props: PaneHeaderProps) {
     const [local, rest] = partitionComponentProps(props, [
+        "band",
         "children",
         "chrome",
         "className",
@@ -205,6 +214,7 @@ export function PaneHeader(props: PaneHeaderProps) {
         "mark",
         "menu",
         "rename",
+        "menuIcon",
         "menuSelected",
         "onMenuSelect",
         "style",
@@ -212,6 +222,7 @@ export function PaneHeader(props: PaneHeaderProps) {
         "tools",
     ]);
     const chrome = local.chrome;
+    const band = local.band === true && chrome?.layout === "strip";
     const paneRows = chrome?.menu ?? [];
     const viewRows = local.menu ?? [];
     const rows: MenuItem[] =
@@ -244,16 +255,17 @@ export function PaneHeader(props: PaneHeaderProps) {
                 ]
                     .filter(Boolean)
                     .join(" ")}
+                data-band={band ? "" : undefined}
                 data-happy-desktop-ui="pane-header"
                 data-layout={chrome.layout}
                 ref={scrollWatch}
                 role="toolbar"
                 style={local.children === undefined ? local.style : undefined}
             >
-                {chrome.layout === "lone" ||
-                local.mark !== undefined ||
-                local.title !== undefined ||
-                local.lead !== undefined ? (
+                {band ? null : chrome.layout === "lone" ||
+                  local.mark !== undefined ||
+                  local.title !== undefined ||
+                  local.lead !== undefined ? (
                     <div
                         className="happy-pane-header__lead"
                         data-happy-desktop-ui="pane-header-lead"
@@ -289,10 +301,11 @@ export function PaneHeader(props: PaneHeaderProps) {
                     </div>
                 ) : null}
                 <div className="happy-pane-header__tools" data-happy-desktop-ui="pane-header-tools">
+                    {band ? local.tools : null}
                     {rows.length > 0 ? (
                         <MenuButton
                             align="end"
-                            icon="more"
+                            icon={local.menuIcon ?? "more"}
                             items={rows}
                             label={t().common.word.more}
                             onSelect={(itemId) => {
@@ -306,7 +319,7 @@ export function PaneHeader(props: PaneHeaderProps) {
                             variant="ghost"
                         />
                     ) : null}
-                    {local.tools}
+                    {band ? null : local.tools}
                     {close ? (
                         <Tooltip
                             label={closeLabel}

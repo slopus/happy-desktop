@@ -12,15 +12,12 @@ export default translation<"ru", typeof en>()({
     untitledQuest: "Квест без названия",
     untitledArtifact: "Артефакт без названия",
     artifactGone: "Возможно, он удалён или у вас больше нет к нему доступа.",
-    titleLabel: "Название",
-    changePicture: "Изменить картинку",
     viewOnly: "Только просмотр",
     unsaved: {
         message: "Последние изменения не сохранились. Вы можете скопировать написанное.",
         copy: "Скопировать мой текст",
     },
     chat: {
-        title: "Агент",
         suggestions: "Подсказки",
         document: {
             emptyWrite: "Спросите об этом документе или попросите его изменить.",

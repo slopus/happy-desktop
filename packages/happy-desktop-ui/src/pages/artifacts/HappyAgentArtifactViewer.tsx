@@ -20,12 +20,9 @@ import {
     type HappyAgentArtifactMarkdownView,
     type HappyAgentArtifactMemoryAccess,
     type HappyAgentArtifactRename,
-    type HappyAgentArtifactVersion,
     type HappyAgentArtifactViewerSnapshot,
 } from "happy-desktop-state";
 import { t } from "happy-desktop-i18n";
-import { Avatar } from "../../Avatar";
-import { PersonOpenButton } from "../../PersonOpen";
 import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -37,10 +34,12 @@ import { Icon } from "../../Icon";
 import type { HtmlPreviewRenderer } from "../../htmlPreview";
 import type { PageCapture } from "../../pageCapture";
 import { PageGuestOver, type PageGuestRetention } from "../../pageGuest";
-import { PageCaptureButtons } from "../../PageCaptureButtons";
+import { usePageCapturing } from "../../PageCaptureButtons";
+import { ENTITY_EDIT_MENU_ID, entityEditMenuItem } from "../../EntityEdit";
 import { ImageViewer } from "../../ImageViewer";
 import {
-    FileHeaderActions,
+    fileMenuItemAction,
+    fileMenuItems,
     useFileActionRunner,
     useFileMenu,
     type FileMenuActions,
@@ -58,7 +57,6 @@ import { PaneHeader, type PaneHeaderChrome, type PaneHeaderRename } from "../../
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { ScrollArea } from "../../Scrollbar";
-import { SegmentedControl } from "../../SegmentedControl";
 import { TextField } from "../../TextField";
 import { Tooltip } from "../../Tooltip";
 import { VideoViewer } from "../../VideoViewer";
@@ -116,22 +114,29 @@ export interface HappyAgentArtifactViewerProps {
     /**
      * Drawn as a tab's content — beside a chat in the side panel, or as a tab
      * of the main content — under a strip that is already the window's header
-     * row, so the viewer's own header is a slim toolbar.
+     * row, so the viewer's own header is a slim toolbar, where it has one.
      */
     tab?: boolean;
     /**
-     * Drawn as a tab of a pane that brings its own chrome: the viewer's header
-     * is the pane's one row then, holding the pane's menu rows and close, and
-     * the viewer's content starts directly under it.
+     * Drawn as a tab of a pane that brings its own chrome. Alone in the pane,
+     * the viewer's header is the pane's one row, with the artifact's name, the
+     * pane's menu rows and its close; under a strip it is only the `…` in it.
      */
     pane?: PaneHeaderChrome;
     /**
-     * Draws the artifact as what a page of its owner's holds, a task's: under
-     * that page's header, which has the name, picture and sharing, and gets the
-     * `tools` of the version on screen. The viewer then has no header and no
-     * control over the artifact itself.
+     * Drawn under a strip that keeps a lane for its `…` (`TabbedPane`'s
+     * `viewLane`): the viewer has no header, and the tab names it. A `pane`
+     * with a strip, and a `page`, are drawn so too.
      */
-    page?: (parts: { readonly tools: ReactNode; readonly content: ReactNode }) => ReactNode;
+    band?: boolean;
+    /**
+     * Draws the artifact as what a page of its owner's holds, a task's. The
+     * viewer then offers nothing over the artifact itself, only over the
+     * version on screen.
+     */
+    page?: (content: ReactNode) => ReactNode;
+    /** With `page`: opens the picker of its owner's name and picture. */
+    ownerEdit?: { readonly disabled: boolean; readonly onOpen: () => void };
     /**
      * The host's isolated guest for an HTML version served as a site. Absent
      * where the host has none, in which case the viewer never holds a site.
@@ -236,6 +241,9 @@ export interface HappyAgentArtifactViewerProps {
  * Deleting asks first, and names the version it is deleting so a change made
  * meanwhile is not deleted unseen.
  *
+ * The artifact is what is on screen; everything that can be done with it is
+ * behind one `…`. Under a strip that is all there is of a header.
+ *
  * A page that declares itself an app fills the slot edge to edge and never
  * scrolls as a page, and the header offers to show it full screen: the slot
  * alone takes the screen, Escape or the window's own control brings it back,
@@ -247,10 +255,18 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
     const words = t().content.artifactViewer;
     const untitled = t().content.untitled;
     const viewer = props.viewer;
-    const [historyShown, setHistoryShown] = useState(props.defaultHistoryShown ?? false);
+    const [historyAsked, setHistoryAsked] = useState(props.defaultHistoryShown ?? false);
     const state = viewer.artifact;
     const artifact = state.type === "ready" ? state.value : undefined;
     const shown = artifact ? (viewer.versionSelected ?? artifact.latestVersion) : 0;
+    // An older version is on screen only beside the history that marks it, and
+    // closing the history goes back to the latest: nothing else says so.
+    const historyShown = historyAsked || viewer.versionSelected !== undefined;
+    const historyToggle = () => {
+        setHistoryAsked(!historyShown);
+        if (historyShown && artifact && viewer.versionSelected !== undefined)
+            props.onVersionSelect(artifact.latestVersion);
+    };
     // Which picture of a series is large: the header saves and copies that one,
     // and a new version starts again from the first.
     const [galleryAt, setGalleryAt] = useState<{ version: number; index: number }>();
@@ -370,82 +386,157 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                           : memoryActions.onAllow(),
               }
             : undefined;
-    const artifactMark = artifact ? (
-        <PersonOpenButton
-            name={props.labels.author(artifact.createdBy)}
-            userId={
-                artifact.createdBy.kind === "user"
-                    ? (artifact.createdBy.userId ?? undefined)
-                    : undefined
-            }
-        >
-            <Avatar
-                {...props.labels.face(artifact.createdBy)}
-                size="xs"
-                title={props.labels.author(artifact.createdBy)}
-            />
-        </PersonOpenButton>
-    ) : null;
-    const artifactTools = artifact ? (
+    const capturing = usePageCapturing({
+        ...(pageCapture ? { capture: pageCapture } : {}),
+        onCaptured: (file) => props.capture?.onCaptured(file),
+    });
+    const captureWords = t().shell.pageCapture;
+    const captureTo = props.capture?.destination;
+    // What is done with the version on screen, as rows of the one `…`.
+    const versionRows: MenuItem[] =
+        artifact?.status === "active"
+            ? [
+                  ...fileMenuItems(fileActions),
+                  ...(app
+                      ? [
+                            {
+                                kind: "item" as const,
+                                id: MORE_FULL_SCREEN,
+                                label: words.fullScreen,
+                                icon: "full-screen" as const,
+                            },
+                        ]
+                      : []),
+                  ...(captureOffered
+                      ? [
+                            {
+                                kind: "item" as const,
+                                id: MORE_SCREENSHOT,
+                                label: captureTo
+                                    ? captureWords.screenshotTo({ destination: captureTo })
+                                    : captureWords.screenshot,
+                                icon: "image" as const,
+                                ...(capturing.unavailable ? { disabled: true } : {}),
+                            },
+                            ...(capturing.recording
+                                ? []
+                                : [
+                                      {
+                                          kind: "item" as const,
+                                          id: MORE_RECORD,
+                                          label: captureWords.record,
+                                          icon: "video" as const,
+                                          ...(capturing.unavailable ? { disabled: true } : {}),
+                                      },
+                                  ]),
+                        ]
+                      : []),
+              ]
+            : [];
+    const versionRowSelect = (id: string) => {
+        const file = fileMenuItemAction(id);
+        if (file) fileRunner.run(file, fileActions[file]);
+        else if (id === MORE_FULL_SCREEN) fullScreenEnter();
+        else if (id === MORE_SCREENSHOT) capturing.screenshot();
+        else if (id === MORE_RECORD) capturing.recordingToggle();
+    };
+    // A recording under way is stopped here, in sight: it is never behind `…`.
+    const headerTools = (
         <>
             {props.viewers}
-            {captureOffered && props.capture ? (
-                <PageCaptureButtons
-                    {...(pageCapture ? { capture: pageCapture } : {})}
-                    {...(props.capture.destination
-                        ? { destination: props.capture.destination }
-                        : {})}
-                    onCaptured={props.capture.onCaptured}
-                />
+            {capturing.recording ? (
+                <Tooltip label={captureWords.stopRecording} placement="bottom">
+                    <Button
+                        aria-label={captureWords.stopRecording}
+                        className="happy-page-capture__record"
+                        data-recording=""
+                        iconOnly
+                        onClick={capturing.recordingToggle}
+                        size="small"
+                        variant="ghost"
+                    >
+                        <Ionicon name="stop-circle" size={14} />
+                    </Button>
+                </Tooltip>
             ) : null}
-            {/* The one control of the artifact's own kind,
-                                    before the link and `…`, which every
-                                    artifact has and which never move. */}
-            {diffOffered ? (
-                <SegmentedControl
-                    aria-label={words.markdownView}
-                    data-testid="happy-agent-artifact-markdown-view"
-                    onChange={(value) =>
-                        props.onMarkdownViewSelect(value === "diff" ? "diff" : "document")
-                    }
-                    segments={[
-                        {
-                            value: "diff",
-                            label: words.diff,
-                            title: words.changesSince({ number: String(shown - 1) }),
-                        },
-                        {
-                            value: "document",
-                            label:
-                                shown === artifact.latestVersion
-                                    ? words.latest
-                                    : t().content.artifacts.version({ number: String(shown) }),
-                        },
-                    ]}
-                    size="small"
-                    value={viewer.markdownView}
-                />
-            ) : null}
-            {app ? (
-                <Button
-                    data-testid="happy-agent-artifact-full-screen"
-                    icon="full-screen"
-                    onClick={fullScreenEnter}
-                    size="small"
-                    title={words.fullScreenTitle}
-                    variant="ghost"
-                >
-                    {words.fullScreen}
-                </Button>
-            ) : null}
-            <FileHeaderActions
-                actions={fileActions}
-                runner={fileRunner}
-                testIdPrefix="happy-agent-artifact"
-            />
         </>
-    ) : null;
+    );
     const { page, deletion } = props;
+    const band = page !== undefined || props.band === true || props.pane?.layout === "strip";
+    const bandChrome = props.pane ?? PANE_STRIP;
+    const fileStatus = FILE_ACTIONS.map((kind) => fileRunner.statusOf(kind));
+    const menu = artifact ? (
+        <ArtifactMenu
+            artifactId={artifact.id}
+            band={band}
+            deleting={viewer.deletion.phase !== "idle"}
+            {...(diffOffered
+                ? {
+                      diff: {
+                          shown: viewer.markdownView === "diff",
+                          label: words.changesSince({ number: String(shown - 1) }),
+                          onToggle: () =>
+                              props.onMarkdownViewSelect(
+                                  viewer.markdownView === "diff" ? "document" : "diff",
+                              ),
+                      },
+                  }
+                : {})}
+            {...(collaborative
+                ? {}
+                : {
+                      history: {
+                          shown: historyShown,
+                          onToggle: historyToggle,
+                      },
+                  })}
+            {...(collaborative && renameShown
+                ? {
+                      rename: {
+                          busy: viewer.rename.phase !== "closed",
+                          onOpen: renameShown.onOpen,
+                      },
+                  }
+                : {})}
+            {...(live && onLiveOpen ? { onLiveOpen: () => onLiveOpen(live) } : {})}
+            {...(memoryToggle ? { memory: memoryToggle } : {})}
+            {...(props.icon ? { icon: props.icon } : {})}
+            {...(deletion ? { onDelete: deletion.onRequest } : {})}
+            {...(fileStatus.includes("failed")
+                ? { outcome: "alert" as const }
+                : fileStatus.includes("done")
+                  ? { outcome: "check" as const }
+                  : {})}
+            owned={page !== undefined}
+            {...(props.ownerEdit ? { ownerEdit: props.ownerEdit } : {})}
+            {...(band || props.pane
+                ? {
+                      pane: {
+                          chrome: bandChrome,
+                          ...(collaborative && renameShown && !band
+                              ? {
+                                    rename: {
+                                        editing: viewer.rename.phase !== "closed",
+                                        saving: viewer.rename.phase === "pending",
+                                        ...(viewer.rename.phase === "failed"
+                                            ? { error: viewer.rename.error.message }
+                                            : {}),
+                                        label: words.renameType({ type: artifact.type }),
+                                        onOpen: renameShown.onOpen,
+                                        onCancel: renameShown.onCancel,
+                                        onSubmit: renameShown.onSubmit,
+                                    },
+                                }
+                              : {}),
+                      },
+                  }
+                : {})}
+            title={artifact.title || untitled}
+            tools={headerTools}
+            versionRows={versionRows}
+            onVersionRow={versionRowSelect}
+        />
+    ) : null;
     const drawn = (
         <div
             className={["happy-agent-artifact-viewer", props.className].filter(Boolean).join(" ")}
@@ -459,67 +550,19 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                     ? viewer.content.type
                     : undefined
             }
-            data-pane={props.pane ? "" : undefined}
+            data-pane={band || props.pane ? "" : undefined}
             data-testid={props["data-testid"]}
             style={props.style}
         >
             {artifact ? (
                 <>
-                    {page ? null : props.pane ? (
+                    {artifact.status !== "active" && band ? null : props.pane || band ? (
                         artifact.status === "active" ? (
-                            <ArtifactLinkAndMore
-                                artifactId={artifact.id}
-                                shareTitle={artifact.title}
-                                deleting={viewer.deletion.phase !== "idle"}
-                                history={
-                                    collaborative
-                                        ? undefined
-                                        : {
-                                              shown: historyShown,
-                                              onToggle: () => setHistoryShown(!historyShown),
-                                          }
-                                }
-                                {...(collaborative && renameShown
-                                    ? {
-                                          rename: {
-                                              busy: viewer.rename.phase !== "closed",
-                                              onOpen: renameShown.onOpen,
-                                          },
-                                      }
-                                    : {})}
-                                {...(live && onLiveOpen
-                                    ? { onLiveOpen: () => onLiveOpen(live) }
-                                    : {})}
-                                {...(memoryToggle ? { memory: memoryToggle } : {})}
-                                {...(props.icon ? { icon: props.icon } : {})}
-                                {...(deletion ? { onDelete: deletion.onRequest } : {})}
-                                pane={{
-                                    chrome: props.pane,
-                                    mark: artifactMark,
-                                    title: artifact.title || untitled,
-                                    before: artifactTools,
-                                    ...(collaborative && renameShown
-                                        ? {
-                                              rename: {
-                                                  editing: viewer.rename.phase !== "closed",
-                                                  saving: viewer.rename.phase === "pending",
-                                                  ...(viewer.rename.phase === "failed"
-                                                      ? { error: viewer.rename.error.message }
-                                                      : {}),
-                                                  label: words.renameType({ type: artifact.type }),
-                                                  onOpen: renameShown.onOpen,
-                                                  onCancel: renameShown.onCancel,
-                                                  onSubmit: renameShown.onSubmit,
-                                              },
-                                          }
-                                        : {}),
-                                }}
-                            />
+                            menu
                         ) : (
                             <PaneHeader
                                 chrome={props.pane}
                                 label={artifact.title || untitled}
-                                mark={artifactMark}
                                 title={artifact.title || untitled}
                             />
                         )
@@ -527,61 +570,10 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                         <ArtifactHeader
                             className="happy-agent-artifact-viewer__header"
                             {...(props.tab ? { compact: true } : {})}
-                            mark={artifactMark}
-                            subtitle={words.subtitle({
-                                kind: app
-                                    ? words.app
-                                    : t().content.artifactType({ type: artifact.type }),
-                                author: props.labels.author(artifact.createdBy),
-                            })}
                             title={artifact.title || untitled}
-                            trailing={
-                                <>
-                                    {artifactTools}
-                                    {artifact.status === "active" ? (
-                                        <ArtifactLinkAndMore
-                                            artifactId={artifact.id}
-                                            shareTitle={artifact.title}
-                                            deleting={viewer.deletion.phase !== "idle"}
-                                            history={
-                                                collaborative
-                                                    ? undefined
-                                                    : {
-                                                          shown: historyShown,
-                                                          onToggle: () =>
-                                                              setHistoryShown(!historyShown),
-                                                      }
-                                            }
-                                            {...(collaborative && renameShown
-                                                ? {
-                                                      rename: {
-                                                          busy: viewer.rename.phase !== "closed",
-                                                          onOpen: renameShown.onOpen,
-                                                      },
-                                                  }
-                                                : {})}
-                                            {...(live && onLiveOpen
-                                                ? { onLiveOpen: () => onLiveOpen(live) }
-                                                : {})}
-                                            {...(memoryToggle ? { memory: memoryToggle } : {})}
-                                            {...(props.icon ? { icon: props.icon } : {})}
-                                            {...(deletion ? { onDelete: deletion.onRequest } : {})}
-                                        />
-                                    ) : null}
-                                </>
-                            }
+                            trailing={artifact.status === "active" ? menu : undefined}
                         />
                     )}
-                    {viewer.versionSelected !== undefined &&
-                    artifact.status === "active" &&
-                    !collaborative ? (
-                        <ArtifactOlder
-                            labels={props.labels}
-                            onLatestShow={() => props.onVersionSelect(artifact.latestVersion)}
-                            {...(viewer.version ? { version: viewer.version } : {})}
-                            versionSelected={viewer.versionSelected}
-                        />
-                    ) : null}
                     <div
                         className="happy-agent-artifact-viewer__main"
                         data-happy-desktop-ui="happy-agent-artifact-viewer-main"
@@ -671,8 +663,10 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                             />
                         ) : null}
                     </div>
-                    {/* A pane's header renames the artifact where its name stands. */}
-                    {viewer.rename.phase === "closed" || !renameShown || props.pane ? null : (
+                    {/* A lone pane's header renames the artifact where its name stands. */}
+                    {viewer.rename.phase === "closed" ||
+                    !renameShown ||
+                    (props.pane && !band) ? null : (
                         <ArtifactRenameDialog
                             rename={viewer.rename}
                             title={artifact.title}
@@ -692,7 +686,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                 </>
             ) : (
                 <>
-                    {page ? null : props.pane ? (
+                    {band ? null : props.pane ? (
                         <PaneHeader chrome={props.pane} label={words.artifact} />
                     ) : (
                         <ArtifactHeader
@@ -729,40 +723,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
             )}
         </div>
     );
-    if (!page) return drawn;
-    const tools =
-        artifact?.status === "active" ? (
-            <>
-                {artifactTools}
-                {memoryToggle ? (
-                    <MenuButton
-                        align="end"
-                        data-testid="happy-agent-artifact-more"
-                        icon="more"
-                        items={[memoryMenuItem(memoryToggle)]}
-                        label={words.moreActions}
-                        onSelect={memoryToggle.onToggle}
-                        overlay
-                        placement="below"
-                        size="small"
-                        variant="ghost"
-                    />
-                ) : null}
-                <Tooltip label={words.history} placement="bottom">
-                    <Button
-                        aria-label={words.history}
-                        aria-pressed={historyShown}
-                        data-testid="happy-agent-artifact-history-toggle"
-                        icon="history"
-                        iconOnly
-                        onClick={() => setHistoryShown(!historyShown)}
-                        size="small"
-                        variant={historyShown ? "secondary" : "ghost"}
-                    />
-                </Tooltip>
-            </>
-        ) : null;
-    return page({ tools, content: drawn });
+    return page ? page(drawn) : drawn;
 }
 
 /** The menu row that says, and changes, whether the app may change memory as the reader. */
@@ -790,21 +751,50 @@ const MORE_MEMORY = "artifact-memory";
 const MORE_DELETE = "artifact-delete";
 const MORE_SHARE = "artifact-share";
 
+const MORE_DIFF = "artifact-diff";
+const MORE_FULL_SCREEN = "artifact-full-screen";
+const MORE_SCREENSHOT = "artifact-screenshot";
+const MORE_RECORD = "artifact-record";
+
+/** A strip the viewer stands under when its owner gives it no chrome of its own. */
+const PANE_STRIP: PaneHeaderChrome = { layout: "strip" };
+const FILE_ACTIONS = ["imageCopy", "textCopy", "save"] as const;
+
+/** Groups of rows, each set off from the one before it. */
+function menuGroups(groups: readonly (readonly MenuItem[])[]): MenuItem[] {
+    return groups
+        .filter((group) => group.length > 0)
+        .flatMap((group, index) =>
+            index === 0 ? group : [{ kind: "separator" as const }, ...group],
+        );
+}
+
 /**
- * The header's last controls: the link icon, which copies the artifact's
- * link, and `…` with what is done to the artifact rather than with the version
- * on screen — copying its link again, showing its versions, renaming a
- * document, todo list, or calendar, opening a live page in a browser tab, and
- * deleting it, which asks first. `…` is the one control at the trailing edge, so it never
- * moves as the controls before it come and go.
+ * The artifact's one control, `…`, with everything that can be done: to the
+ * artifact, sharing it, naming it, opening a live page in a browser tab; with
+ * the version on screen, copying, saving and capturing it; seeing what changed
+ * and every version; and deleting it, which asks first. It stands at the
+ * trailing edge, so it never moves as what comes before it comes and goes.
  */
-function ArtifactLinkAndMore(props: {
+function ArtifactMenu(props: {
     readonly artifactId: HappyAgentArtifactId;
-    /** What the artifact is called, for the Share sheet. */
-    readonly shareTitle: string;
+    /** What the artifact is called, for the header and the Share sheet. */
+    readonly title: string;
+    /** Its owner's, a task's: no link or sharing of its own is offered. */
+    readonly owned: boolean;
+    /** Edits its owner's name and picture. */
+    readonly ownerEdit?: { readonly disabled: boolean; readonly onOpen: () => void };
+    /** Stands in the strip's band, with no header; see `PaneHeader`. */
+    readonly band: boolean;
+    /** A Markdown version, read as what changed since the one before it. */
+    readonly diff?: {
+        readonly shown: boolean;
+        readonly label: string;
+        readonly onToggle: () => void;
+    };
     /** Absent for an artifact edited live, which keeps no versions to read. */
     readonly history?: { readonly shown: boolean; readonly onToggle: () => void };
-    /** A document, todo list, or calendar, renamed in a dialog. */
+    /** A document, todo list, or calendar, renamed. */
     readonly rename?: { readonly busy: boolean; readonly onOpen: () => void };
     /** A live page, opened as a browser tab bound to the artifact. */
     readonly onLiveOpen?: () => void;
@@ -825,128 +815,148 @@ function ArtifactLinkAndMore(props: {
     readonly deleting: boolean;
     /** Absent, deleting is not offered. */
     readonly onDelete?: () => void;
-    /**
-     * Draws the controls as the pane's one header row instead, `…` first and
-     * holding the pane's rows too, after the artifact's mark and name.
-     */
+    /** What is done with the version on screen. */
+    readonly versionRows: readonly MenuItem[];
+    readonly onVersionRow: (id: string) => void;
+    /** How the last copy or save went, shown on `…` for a moment. */
+    readonly outcome?: "check" | "alert";
+    /** What stays in sight beside `…`: who else is here, and stopping a recording. */
+    readonly tools: ReactNode;
+    /** Draws the control in the pane's header, which has the pane's rows too. */
     readonly pane?: {
         readonly chrome: PaneHeaderChrome;
-        readonly mark: ReactNode;
-        readonly title: string;
-        /** The artifact's other controls, before the link. */
-        readonly before: ReactNode;
         /** Renames it where its name stands, rather than in a dialog. */
         readonly rename?: PaneHeaderRename;
     };
 }) {
     const words = t().content.artifactViewer;
-    const link = useArtifactLinkCopy(props.artifactId);
-    const shareOpen = useContext(ShareOpenContext);
+    const linkCopy = useArtifactLinkCopy(props.artifactId);
+    const shareSheet = useContext(ShareOpenContext);
+    const link = props.owned ? undefined : linkCopy;
+    const shareOpen = props.owned ? undefined : shareSheet;
     const history = props.history;
     const rename = props.icon?.onEdit ? undefined : props.rename;
     const onLiveOpen = props.onLiveOpen;
     const memory = props.memory;
     const icon = props.icon;
-    const items: MenuItem[] = [
-        // Share holds the link where it is offered; elsewhere the link is copied alone.
-        ...(shareOpen
-            ? [shareMenuItem(MORE_SHARE)]
-            : link
-              ? [
-                    {
-                        kind: "item" as const,
-                        id: MORE_LINK,
-                        label: t().common.action.copyLink,
-                        icon: "link" as const,
-                    },
-                ]
-              : []),
-        ...(history
-            ? [
-                  {
-                      kind: "item" as const,
-                      id: MORE_HISTORY,
-                      label: words.history,
-                      icon: "history" as const,
-                      checked: history.shown,
-                  },
-              ]
-            : []),
-        ...(rename
-            ? [
-                  {
-                      kind: "item" as const,
-                      id: MORE_RENAME,
-                      // In a pane the name turns into a field; elsewhere a dialog asks.
-                      label: props.pane?.rename ? t().common.action.rename : words.renameEllipsis,
-                      icon: "edit" as const,
-                      ...(rename.busy ? { disabled: true } : {}),
-                  },
-              ]
-            : []),
-        ...(icon?.onEdit
-            ? [
-                  {
-                      kind: "item" as const,
-                      id: MORE_ICON_EDIT,
-                      label: t().app.menu.edit,
-                      icon: "edit" as const,
-                      ...(icon.editable === false ? { disabled: true } : {}),
-                  },
-              ]
-            : icon
-              ? [
-                    {
-                        kind: "item" as const,
-                        id: MORE_ICON_CHANGE,
-                        label: t().app.menu.changeIcon,
-                        icon: "image" as const,
-                    },
-                    ...(icon.set
-                        ? [
-                              {
-                                  kind: "item" as const,
-                                  id: MORE_ICON_REMOVE,
-                                  label: t().app.menu.removeIcon,
-                                  icon: "close" as const,
-                              },
-                          ]
-                        : []),
-                ]
-              : []),
-        ...(onLiveOpen
-            ? [
-                  {
-                      kind: "item" as const,
-                      id: MORE_LIVE_OPEN,
-                      label: words.openInTab,
-                      icon: "open-external" as const,
-                  },
-              ]
-            : []),
-        ...(memory ? [memoryMenuItem(memory)] : []),
-        ...(props.onDelete &&
-        (link || shareOpen || history || rename || icon || onLiveOpen || memory)
-            ? [{ kind: "separator" as const }]
-            : []),
-        ...(props.onDelete
-            ? [
-                  {
-                      kind: "item" as const,
-                      id: MORE_DELETE,
-                      label: words.deleteEllipsis,
-                      icon: "trash" as const,
-                      danger: true,
-                      ...(props.deleting ? { disabled: true } : {}),
-                  },
-              ]
-            : []),
-    ];
+    const { diff } = props;
+    const items = menuGroups([
+        [
+            ...(props.ownerEdit ? [entityEditMenuItem(props.ownerEdit.disabled)] : []),
+            // Share holds the link where it is offered; elsewhere the link is copied alone.
+            ...(shareOpen
+                ? [shareMenuItem(MORE_SHARE)]
+                : link
+                  ? [
+                        {
+                            kind: "item" as const,
+                            id: MORE_LINK,
+                            label: t().common.action.copyLink,
+                            icon: "link" as const,
+                        },
+                    ]
+                  : []),
+            ...(rename
+                ? [
+                      {
+                          kind: "item" as const,
+                          id: MORE_RENAME,
+                          // In a pane the name turns into a field; elsewhere a dialog asks.
+                          label: props.pane?.rename
+                              ? t().common.action.rename
+                              : words.renameEllipsis,
+                          icon: "edit" as const,
+                          ...(rename.busy ? { disabled: true } : {}),
+                      },
+                  ]
+                : []),
+            ...(icon?.onEdit
+                ? [
+                      {
+                          kind: "item" as const,
+                          id: MORE_ICON_EDIT,
+                          label: t().app.menu.edit,
+                          icon: "edit" as const,
+                          ...(icon.editable === false ? { disabled: true } : {}),
+                      },
+                  ]
+                : icon
+                  ? [
+                        {
+                            kind: "item" as const,
+                            id: MORE_ICON_CHANGE,
+                            label: t().app.menu.changeIcon,
+                            icon: "image" as const,
+                        },
+                        ...(icon.set
+                            ? [
+                                  {
+                                      kind: "item" as const,
+                                      id: MORE_ICON_REMOVE,
+                                      label: t().app.menu.removeIcon,
+                                      icon: "close" as const,
+                                  },
+                              ]
+                            : []),
+                    ]
+                  : []),
+            ...(onLiveOpen
+                ? [
+                      {
+                          kind: "item" as const,
+                          id: MORE_LIVE_OPEN,
+                          label: words.openInTab,
+                          icon: "open-external" as const,
+                      },
+                  ]
+                : []),
+        ],
+        props.versionRows,
+        [
+            ...(diff
+                ? [
+                      {
+                          kind: "item" as const,
+                          id: MORE_DIFF,
+                          label: diff.label,
+                          icon: "file-diff" as const,
+                          checked: diff.shown,
+                      },
+                  ]
+                : []),
+            ...(history
+                ? [
+                      {
+                          kind: "item" as const,
+                          id: MORE_HISTORY,
+                          label: words.history,
+                          icon: "history" as const,
+                          checked: history.shown,
+                      },
+                  ]
+                : []),
+        ],
+        memory ? [memoryMenuItem(memory)] : [],
+        [
+            ...(props.onDelete
+                ? [
+                      {
+                          kind: "item" as const,
+                          id: MORE_DELETE,
+                          label: words.deleteEllipsis,
+                          icon: "trash" as const,
+                          danger: true,
+                          ...(props.deleting ? { disabled: true } : {}),
+                      },
+                  ]
+                : []),
+        ],
+    ]);
     const select = (id: string) => {
         if (id === MORE_SHARE)
             shareOpen?.({
                 kind: "artifact",
-                title: props.shareTitle,
+                title: props.title,
                 url: `happy://artifacts/${props.artifactId}`,
             });
         else if (id === MORE_LINK) link?.copy();
@@ -957,56 +967,39 @@ function ArtifactLinkAndMore(props: {
         else if (id === MORE_ICON_EDIT) icon?.onEdit?.();
         else if (id === MORE_LIVE_OPEN) onLiveOpen?.();
         else if (id === MORE_MEMORY) memory?.onToggle();
+        else if (id === ENTITY_EDIT_MENU_ID) props.ownerEdit?.onOpen();
+        else if (id === MORE_DIFF) diff?.onToggle();
         else if (id === MORE_DELETE) props.onDelete?.();
+        else props.onVersionRow(id);
     };
-    const linkButton = link ? (
-        <Tooltip
-            label={link.copied ? t().common.state.copied : t().common.action.copyLink}
-            placement="bottom"
-        >
-            <Button
-                aria-label={t().common.action.copyLink}
-                data-testid="happy-agent-artifact-link-copy"
-                iconOnly
-                onClick={link.copy}
-                size="small"
-                variant="ghost"
-            >
-                <Icon name={link.copied ? "check" : "link"} size={14} />
-            </Button>
-        </Tooltip>
-    ) : null;
+    const selected = history?.shown === true || diff?.shown === true;
+    const glyph = link?.copied ? "check" : props.outcome;
     if (props.pane)
         return (
             <PaneHeader
+                band={props.band}
                 chrome={props.pane.chrome}
-                className="happy-agent-artifact-viewer__pane-header"
-                label={props.pane.title}
-                mark={props.pane.mark}
+                label={props.title}
                 menu={items}
-                menuSelected={history?.shown === true}
+                {...(glyph ? { menuIcon: glyph } : {})}
+                menuSelected={selected}
                 onMenuSelect={select}
                 {...(props.pane.rename ? { rename: props.pane.rename } : {})}
-                title={props.pane.title}
-                tools={
-                    <>
-                        {props.pane.before}
-                        {linkButton}
-                    </>
-                }
+                title={props.title}
+                tools={props.tools}
             />
         );
     return (
         <>
-            {linkButton}
+            {props.tools}
             <MenuButton
                 align="end"
                 className="happy-agent-artifact-header__more"
                 data-testid="happy-agent-artifact-more"
-                icon="more"
+                icon={glyph ?? "more"}
                 items={items}
                 label={words.moreActions}
-                selected={history?.shown === true}
+                selected={selected}
                 onSelect={select}
                 // In the window's overlay lane: a pane's container query
                 // contains a fixed backdrop drawn in place, so a press
@@ -1130,44 +1123,6 @@ function deletedSentence(artifact: HappyAgentArtifact, labels: HappyAgentArtifac
     return artifact.deletedAt === null
         ? words.deletedBy({ who })
         : words.deletedByOn({ who, time: labels.time(artifact.deletedAt) });
-}
-
-/**
- * Said only when the reader is looking back at an older version, with the way
- * back to the newest, since everything below then describes a version that is
- * no longer current.
- */
-function ArtifactOlder(props: {
-    labels: HappyAgentArtifactLabels;
-    version?: HappyAgentArtifactVersion;
-    versionSelected: number;
-    onLatestShow: () => void;
-}) {
-    const words = t().content.artifactViewer;
-    const labels = props.labels;
-    const shown = props.versionSelected;
-    return (
-        <div
-            className="happy-agent-artifact-viewer__older"
-            data-happy-desktop-ui="happy-agent-artifact-viewer-older"
-        >
-            <Banner
-                action={{ label: words.showLatest, onClick: props.onLatestShow }}
-                tone="info"
-                title={words.showingVersion({ number: String(shown) })}
-            >
-                {props.version && props.version.number === shown
-                    ? words.olderMadeBy({
-                          who: artifactMadeBy(
-                              labels.author(props.version.createdBy),
-                              labels.source(props.version.source),
-                          ),
-                          time: labels.time(props.version.createdAt),
-                      })
-                    : words.olderVersion}
-            </Banner>
-        </div>
-    );
 }
 
 /** The version on screen, shown the way its type reads best. */

@@ -84,7 +84,7 @@ export function TabsPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Horizontal tab bar on a bottom hairline — leading icons, trailing count badges, and a 2px accent underline on the active tab. Three contract heights."
+            summary="Horizontal tab bar on a bottom hairline — leading icons, trailing count badges, the active tab in full ink, and a bubble behind the one under the pointer. Three contract heights."
             title="Tabs"
         >
             <div className="specimen-grid specimen-grid--sizes">
@@ -158,7 +158,7 @@ export function TabsPage() {
 
             <div className="specimen-grid">
                 <Specimen
-                    detail="active underline sweeps · 2px accent overlapping the hairline"
+                    detail="active is ink alone · a bubble on hover"
                     label="Active states"
                     number="T-05"
                     stage="app"
@@ -174,7 +174,7 @@ export function TabsPage() {
                         <Bar active="all" tabs={inboxTabs} />
                         <Bar active="mentions" tabs={inboxTabs} />
                         <Bar active="reactions" tabs={inboxTabs} />
-                        <DimensionRule label="underline 2px · accent #8b7cf7 · bottom -1" />
+                        <DimensionRule label="bubble · 28px high · radius 8" />
                     </div>
                 </Specimen>
             </div>
