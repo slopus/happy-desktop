@@ -138,6 +138,20 @@
     }
 }
 
+/* A ScrollArea scrolls along its axes without its caller having to say so.
+   Weightless, so a viewport's own class can still choose otherwise. */
+:where([data-scrollbar-viewport][data-scrollbar-axes="vertical"]) {
+    overflow-y: auto;
+}
+
+:where([data-scrollbar-viewport][data-scrollbar-axes="horizontal"]) {
+    overflow-x: auto;
+}
+
+:where([data-scrollbar-viewport][data-scrollbar-axes="both"]) {
+    overflow: auto;
+}
+
 /* A vertical scrollport keeps its gutter before it overflows, so content never
    rewraps when the bar arrives or leaves. Weightless, so a scrollport that is
    clipped in some state, rather than scrolled, can give the lane back. */
