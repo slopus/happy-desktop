@@ -15,6 +15,10 @@ import { happyAgentBotSubtasks } from "./happyAgentBotSubtasks.js";
 import type { HappyAgentSidebarItemKey } from "./happyAgentSidebarLayout.js";
 import type { HappyAgentSidebarLayoutSnapshot } from "./happyAgentSidebarLayoutStore.js";
 import type { HappyAgentBot, HappyAgentTask } from "./happyAgentTypes.js";
+import {
+    happyAgentTeamProjectIs,
+    happyAgentTeamProjectOpens,
+} from "../teamProjects/teamProject.js";
 import { UserError } from "../types.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
 
@@ -57,6 +61,8 @@ export interface HappyAgentShareChatsSource {
     readonly bots: readonly HappyAgentBot[];
     readonly tasks: readonly HappyAgentTask[];
     readonly automata: readonly HappyAgentAutomaton[];
+    /** The reader, whose own agent a project is written to through. */
+    readonly viewerId?: string;
 }
 
 /**
@@ -67,13 +73,29 @@ export interface HappyAgentShareChatsSource {
 export function happyAgentShareChats(
     source: HappyAgentShareChatsSource,
 ): HappyMessagingChatsOrdered {
-    const roots = [...source.bots, ...source.tasks.filter((task) => task.draft !== true)];
+    const tasks = source.tasks.filter((task) => task.draft !== true);
+    const taskAgentId = (task: HappyAgentTask): string =>
+        (happyAgentTeamProjectIs(task)
+            ? happyAgentTeamProjectOpens(task, source.viewerId)
+            : undefined) ?? task.conversation.id;
     const automata = source.automata.filter((automaton) => automaton.archivedAt === null);
     const agents = [
-        ...[...roots, ...happyAgentBotSubtasks(roots)].map((group) => ({
-            agentId: group.conversation.id as string,
-            at: group.conversation.lastActivityAt ?? 0,
+        ...source.bots.map((bot) => ({
+            agentId: bot.conversation.id as string,
+            at: bot.conversation.lastActivityAt ?? 0,
         })),
+        ...tasks.map((task) => ({
+            agentId: taskAgentId(task),
+            at: task.conversation.lastActivityAt ?? 0,
+        })),
+        // The people of a project are written to as themselves, and the
+        // reader's own agent there is the project.
+        ...happyAgentBotSubtasks([...source.bots, ...tasks])
+            .filter((entry) => entry.member !== true)
+            .map((entry) => ({
+                agentId: entry.conversation.id as string,
+                at: entry.conversation.lastActivityAt ?? 0,
+            })),
         ...automata.map((automaton) => ({ agentId: automaton.agentId, at: automaton.updatedAt })),
     ];
     const space = source.layout?.space;
@@ -89,7 +111,10 @@ export function happyAgentShareChats(
             case "bot":
                 return agent(source.bots.find((bot) => bot.id === id)?.conversation.id);
             case "task":
-                return agent(source.tasks.find((task) => task.id === id)?.conversation.id);
+                return source.tasks
+                    .filter((task) => task.id === id)
+                    .map(taskAgentId)
+                    .flatMap(agent);
             case "automaton":
                 return agent(automata.find((automaton) => automaton.id === id)?.agentId);
             case "split":

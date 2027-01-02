@@ -1,9 +1,9 @@
 /*
  * C-415 NewTabPicker — what a New Tab starts, above its composer.
  *
- * Two groups in one column as wide as the home cards (640px at most): a row of
- * three 56px cards choosing Thread, Channel or DM, over the cards that make
- * something at once, as many as the server offers in the same three columns,
+ * Two groups in one column as wide as the home cards (640px at most): 56px
+ * cards in three columns, those choosing Thread, Channel or DM and, among them,
+ * those that make something at once, as many as the server offers,
  * then a slot of one fixed
  * height (328px: three rows of places and the home cards) under it holding either the places to go or a finder. The slot's
  * height never follows its content, so switching kinds moves nothing on the
@@ -31,18 +31,22 @@
     font-synthesis: none;
 }
 
-/* What can be started: the kinds, and 8px under them, as between any two
-   cards, what is made with one press. */
+/* What can be started: the kinds, then what is made with one press, in one
+   run of cards that wraps after every third, so a fourth leaves no hole in its
+   row. Each group stays a group of its own for who reads by role. */
 .happy-new-tab__start {
     display: flex;
     flex: none;
-    flex-direction: column;
+    flex-wrap: wrap;
     gap: 8px;
     width: 100%;
 }
 
 .happy-new-tab__kinds,
-.happy-new-tab__creates,
+.happy-new-tab__creates {
+    display: contents;
+}
+
 .happy-new-tab__go-cards {
     display: flex;
     flex: none;
@@ -162,11 +166,11 @@
 /* The places, nine in three rows, and what can be made, however many there
    are: a row wraps after every third card, each a third of the row less its
    share of the two 8px gaps, so all three groups stand in the same columns. */
-.happy-new-tab__creates,
 .happy-new-tab__go-cards {
     flex-wrap: wrap;
 }
 
+.happy-new-tab__kinds > .happy-new-tab__card,
 .happy-new-tab__creates > .happy-new-tab__card,
 .happy-new-tab__go-cards > .happy-new-tab__card {
     flex: 0 0 calc((100% - 16px) / 3);

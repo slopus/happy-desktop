@@ -282,6 +282,8 @@ export default translation<"ja", typeof en>()({
         taskTitle: "新しいスレッドを作成",
         taskLede:
             "タスクとは、大小を問わない1つの作業です。複数のプロジェクトにまたがることも、一部をサブタスクに任せることもできます。",
+        taskLedeRepositories:
+            "タスクとは、大小を問わない1つの作業です。複数のリポジトリにまたがることも、一部をサブタスクに任せることもできます。",
         bugReplay: "カラスをもう一度再生",
         bugTitle: "バグレポートを作成",
         bugLede:
@@ -975,6 +977,32 @@ export default translation<"ja", typeof en>()({
             "チームが読む場所に投稿します。自分のチャンネルを選ぶか、新しい名前を入力すると送信時に作成されます。",
         dmTitle: "ダイレクトメッセージを送る",
         dmLede: "1人にも、数人にまとめても書けます。送信するとすぐに会話が開きます。",
+    },
+    teamProject: {
+        label: "プロジェクト",
+        detail: "チームで作業する",
+        untitled: "新しいプロジェクト",
+        tabYou: "{name}（自分）",
+        coordinator: "コーディネーター",
+        stop: "「{name}」を停止",
+        actsFor: "{name}の代理で動作",
+        otherPeople: "ほかの人",
+        agentOf: "{name}のエージェント",
+        messageOwn: "自分のエージェントにメッセージ",
+        messageOther: "{name}のエージェントにメッセージ",
+        messageCoordinator: "コーディネーターにメッセージ",
+        ownEmpty:
+            "このプロジェクトでのあなたのエージェントです。簡単な調べものをし、本格的な作業はスレッドを作って進めます。",
+        otherEmpty:
+            "このプロジェクトでの{name}のエージェントです。まだ誰もメッセージを送っていません。",
+        coordinatorEmpty:
+            "コーディネーターは全員の共同作業を助けます。誰が何をしているかを聞いたり、合意した作業のスレッドを作るよう頼んだりできます。",
+        leave: "プロジェクトから退出",
+        leaveTitle: "「{name}」から退出しますか？",
+        leaveBody:
+            "あなたのエージェントと、あなたの代理で動くスレッドは停止してアーカイブされます。戻ると、新しいエージェントが用意されます。",
+        leaveConfirm: "退出",
+        agentFailed: "このエージェントを開けませんでした",
     },
     widgetCard: {
         open: "{name}を開く",

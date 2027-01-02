@@ -424,6 +424,23 @@ export {
     type HappyAgentTaskContentMadeKind,
 } from "./taskContent/taskContentRead.js";
 export {
+    happyAgentBotSubtaskName,
+    happyAgentTeamProjectActivity,
+    happyAgentTeamProjectAgentOf,
+    happyAgentTeamProjectAgents,
+    happyAgentTeamProjectConversations,
+    happyAgentTeamProjectIs,
+    happyAgentTeamProjectOpens,
+    happyAgentTeamProjectThreads,
+    type HappyAgentTeamProject,
+    type HappyAgentTeamProjectMember,
+} from "./teamProjects/teamProject.js";
+export type {
+    HappyAgentTeamProjects,
+    HappyAgentTeamProjectSnapshot,
+    HappyAgentTeamProjectStore,
+} from "./teamProjects/teamProjectStore.js";
+export {
     happyAgentTaskContentShown,
     type HappyAgentTaskContents,
     type HappyAgentTaskContentsSnapshot,

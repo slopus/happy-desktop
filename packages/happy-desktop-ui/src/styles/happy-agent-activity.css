@@ -176,6 +176,14 @@
     display: none;
 }
 
+/* A project's coordinator stands by itself after every other thread, under a
+   line of its own. */
+.happy-agent-threads .happy-sidebar__section[data-section-id="coordinator"] {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--divider);
+}
+
 /* A live activity says enough by itself: nothing adds that there are no threads. */
 .happy-agent-threads
     .happy-sidebar__body-accessory:not(:empty)

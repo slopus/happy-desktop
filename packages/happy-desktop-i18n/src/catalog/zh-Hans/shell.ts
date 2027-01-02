@@ -276,6 +276,8 @@ export default translation<"zh-Hans", typeof en>()({
         taskReplay: "播放魔杖动画",
         taskTitle: "新建任务",
         taskLede: "任务就是一项工作，无论大小。它可以横跨多个项目，并把部分工作交给子任务。",
+        taskLedeRepositories:
+            "任务就是一项工作，无论大小。它可以横跨多个仓库，并把部分工作交给子任务。",
         bugReplay: "再次播放乌鸦动画",
         bugTitle: "新建错误报告",
         bugLede:
@@ -951,6 +953,30 @@ export default translation<"zh-Hans", typeof en>()({
         channelLede: "发布到团队阅读的地方。选择你的一个频道，或输入新频道的名称，发送时就会创建。",
         dmTitle: "发送私信",
         dmLede: "写给一个人，或同时写给几个人。发送后对话立即打开。",
+    },
+    teamProject: {
+        label: "项目",
+        detail: "团队协作",
+        untitled: "新项目",
+        tabYou: "{name}（你）",
+        coordinator: "协调者",
+        stop: "停止“{name}”",
+        actsFor: "代表 {name} 执行操作",
+        otherPeople: "其他人",
+        agentOf: "{name} 的智能体",
+        messageOwn: "给你的智能体发消息",
+        messageOther: "给 {name} 的智能体发消息",
+        messageCoordinator: "给协调者发消息",
+        ownEmpty: "这是你在此项目中的智能体。它会快速查找信息，并为实际工作开启话题。",
+        otherEmpty: "这是 {name} 在此项目中的智能体。还没有人给它发过消息。",
+        coordinatorEmpty:
+            "协调者帮助大家协同工作。你可以问它谁在做什么，或请它为你们商定的事开启话题。",
+        leave: "退出项目",
+        leaveTitle: "要退出“{name}”吗？",
+        leaveBody:
+            "你的智能体和代表你执行操作的话题会停止并归档。如果你回来，会得到一个新的智能体。",
+        leaveConfirm: "退出",
+        agentFailed: "无法打开此智能体",
     },
     widgetCard: {
         open: "打开 {name}",

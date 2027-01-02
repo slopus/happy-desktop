@@ -6,6 +6,10 @@ import {
     type HappyAgentTaskContentMadeKind,
 } from "../taskContent/taskContentRead.js";
 import { happyAgentTaskContentShown } from "../taskContent/taskContents.js";
+import {
+    happyAgentTeamProjectAgentOf,
+    happyAgentTeamProjectOpens,
+} from "../teamProjects/teamProject.js";
 import type {
     HappyMessagingForwarding,
     HappyMessagingReplying,
@@ -921,6 +925,11 @@ export interface HappyAgentWorkspaceSnapshot {
      */
     readonly layoutOwner?: HappyAgentLayoutOwner;
     /**
+     * The project the address is in, on whichever of its conversations, or on
+     * none yet; absent anywhere else and where the server shows no projects.
+     */
+    readonly teamProject?: HappyAgentTask;
+    /**
      * What the open task holds besides its conversation, where its server shows
      * content: main shows it, and the conversation stands in the side pane.
      * Absent for a plain task, one of a kind or format this app does not know,
@@ -1006,6 +1015,8 @@ export interface HappyAgentWorkspaceSnapshot {
     readonly groupArchive?: HappyAgentGroupArchiveSnapshot;
     /** The conversation a tab close has asked to archive, if any. It goes when the address changes. */
     readonly conversationArchiveConfirm?: HappyAgentConversationArchiveConfirmSnapshot;
+    /** The project the reader asked to leave, while they are asked whether they mean it. */
+    readonly teamProjectLeave?: HappyAgentTeamProjectLeaveSnapshot;
     /** The file being closed with an unsaved edit, while the reader is asked. */
     readonly fileDiscardConfirm?: HappyAgentFileDiscardConfirmSnapshot;
     /**
@@ -1583,6 +1594,12 @@ export type HappyAgentConversationArchiveConfirmSnapshot =
     | { readonly kind: "session"; readonly conversationId: HappyAgentSessionId }
     | { readonly kind: "subtask"; readonly conversationId: HappyAgentSessionId };
 
+/** A Happy Cloud project the reader asked to leave, waiting on their yes. */
+export interface HappyAgentTeamProjectLeaveSnapshot {
+    readonly taskId: HappyAgentTaskId;
+    readonly name: string;
+}
+
 /** Which of the three things a project can say about where its sessions run. */
 export type HappyAgentProjectComputeMode = "default" | "local" | "docker";
 
@@ -1648,10 +1665,18 @@ export interface HappyAgentProjectSettingsSnapshot {
  * through the compose action is the one to address next, and the
  * router turns that into a URL.
  */
+/** Where content just made opens; without a conversation while there is none to open yet. */
+export interface HappyAgentTaskContentLocation {
+    readonly groupId: HappyAgentGroupId;
+    readonly sessionId?: HappyAgentSessionId;
+}
+
 export type HappyAgentWorkspaceOutput =
     | {
           readonly type: "conversationOpenRequested";
           readonly location: HappyAgentSessionLocation;
+          /** It takes the place of the address the reader is on, which led only here. */
+          readonly replace?: true;
           /**
            * The text just added to that conversation's draft from outside it,
            * when that is why it opens: the owner puts the caret at the end of
@@ -2007,6 +2032,8 @@ export interface HappyAgentWorkspaceStore {
     taskBrowseClose(): void;
     /** Archives one bot subtask by its conversation, keeping its history and workspace. */
     subtaskArchive(sessionId: HappyAgentSessionId): Promise<boolean>;
+    /** Stops one subtask's agent without opening it. */
+    subtaskStop(sessionId: HappyAgentSessionId): Promise<void>;
     /** Moves one bot subtask among its siblings, after `afterId` or first when null. */
     subtaskReorder(
         sessionId: HappyAgentSessionId,
@@ -2546,12 +2573,14 @@ export interface HappyAgentWorkspaceStore {
      * being made; undefined when none was made, which `taskContents` says why.
      * One the server is slow to answer for is opened before it is made, and
      * keeps what is written in it until then.
-     * It has no name: its server names it from what is written in it.
+     * It has no name: its server names it from what is written in it. A
+     * project opens on the reader's own agent in it, or without a conversation
+     * while that one is not made yet.
      */
     taskContentMake(
         kind: HappyAgentTaskContentMadeKind,
         options: { readonly private: boolean; readonly scope: string },
-    ): Promise<HappyAgentSessionLocation | undefined>;
+    ): Promise<HappyAgentTaskContentLocation | undefined>;
     /**
      * Starts a chat from one of the server's home cards: a task named with the
      * card's title, on the reader's default model, whose conversation is
@@ -2646,6 +2675,20 @@ export interface HappyAgentWorkspaceStore {
     conversationArchiveConfirmOpen(target: HappyAgentConversationArchiveConfirmSnapshot): void;
     /** Puts the question away, whether it was answered or dismissed. */
     conversationArchiveConfirmClose(): void;
+    /**
+     * Opens one person's agent in the open project, made when they have none
+     * yet. Why one could not be made is said by the project's own store.
+     */
+    teamProjectAgentOpen(userId: string): void;
+    /**
+     * Asks whether to leave a project, which ends the reader's agent there and
+     * every thread that acts for them. Nothing is asked about one they are not
+     * in, or own.
+     */
+    teamProjectLeaveOpen(taskId: HappyAgentTaskId): void;
+    teamProjectLeaveCancel(): void;
+    /** Leaves it, as a task is left: its row goes at once, and comes back if the host refuses. */
+    teamProjectLeaveSubmit(): void;
     /**
      * Asks to archive a project, which puts the confirmation in front of the
      * reader rather than archiving anything. A project the list no longer holds
@@ -3153,6 +3196,7 @@ export function happyAgentWorkspaceStoreCreate(
     /** Which submission owns the empty-group confirmation. */
     let groupArchiveSubmission = 0;
     let conversationArchiveConfirm: HappyAgentConversationArchiveConfirmSnapshot | undefined;
+    let teamProjectLeave: HappyAgentTeamProjectLeaveSnapshot | undefined;
     /** Files asked to close with an unsaved edit, the first being asked about. */
     let fileDiscardAsked: readonly HappyAgentFileDiscardConfirmSnapshot[] = [];
     /**
@@ -3419,6 +3463,8 @@ export function happyAgentWorkspaceStoreCreate(
     let workspaceFilesLoading = false;
     let workspaceFilesGroupId: HappyAgentGroupId | undefined;
     let workspaceContextAgent: HappyAgentSessionId | undefined;
+    /** The agent whose computer's files are listed, where the group has several. */
+    let workspaceFilesAgent: HappyAgentSessionId | undefined;
     let workspaceFilesGeneration = 0;
     /** Most-recent intent first; a repeated hover moves its pending read back to the front. */
     let workspaceFileTreeLoadQueue: HappyAgentWorkspaceFileTreeLoadRequest[] = [];
@@ -4303,12 +4349,14 @@ export function happyAgentWorkspaceStoreCreate(
             : groupAccess.writeRefusal;
         const layoutOwner = layoutOwnerPreserve(
             snapshotStore.getState().layoutOwner,
-            openId === undefined || addressedGroupId === undefined
+            addressedGroupId === undefined
                 ? undefined
-                : layoutOwnerFind(openId, addressedGroupId),
+                : layoutOwnerAddressed(openId, addressedGroupId),
         );
         panelScopeApply(openId, terminalRefusal, layoutOwner);
         const taskContent = taskContentOpenOf(layoutOwner);
+        const teamProject =
+            addressedGroupId === undefined ? undefined : teamProjectFind(addressedGroupId);
         const questGone = questLost !== undefined && questLost === addressedGroupId;
         // The panel's file is not a second thing to keep in step: it is the one
         // member of the strip placed there, found rather than mirrored.
@@ -4350,6 +4398,8 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.projectArchive === projectArchive &&
                 snapshot.groupArchive === groupArchive &&
                 snapshot.conversationArchiveConfirm === conversationArchiveConfirm &&
+                snapshot.teamProject === teamProject &&
+                snapshot.teamProjectLeave === teamProjectLeave &&
                 snapshot.fileDiscardConfirm === fileDiscardAsked[0] &&
                 snapshot.projectSettings === projectSettings &&
                 snapshot.fileViewMode === fileViewMode &&
@@ -4421,6 +4471,8 @@ export function happyAgentWorkspaceStoreCreate(
                           ...(projectArchive ? { projectArchive } : {}),
                           ...(groupArchive ? { groupArchive } : {}),
                           ...(conversationArchiveConfirm ? { conversationArchiveConfirm } : {}),
+                          ...(teamProject ? { teamProject } : {}),
+                          ...(teamProjectLeave ? { teamProjectLeave } : {}),
                           ...(fileDiscardAsked[0]
                               ? { fileDiscardConfirm: fileDiscardAsked[0] }
                               : {}),
@@ -6963,14 +7015,43 @@ export function happyAgentWorkspaceStoreCreate(
         return subtask === undefined ? undefined : { kind: "subtask", subtask };
     };
 
+    /**
+     * The layout of what is addressed: the conversation's own, and a project's
+     * while its reader's agent there is still being made, so the window stands
+     * the same once it is.
+     */
+    const layoutOwnerAddressed = (
+        conversationId: HappyAgentSessionId | undefined,
+        groupId: HappyAgentGroupId,
+    ): HappyAgentLayoutOwner | undefined => {
+        const chatId =
+            conversationId ??
+            (teamProjectFind(groupId)?.conversation.id as HappyAgentSessionId | undefined);
+        return chatId === undefined ? undefined : layoutOwnerFind(chatId, groupId);
+    };
+
     const contents = client.taskContents();
     /** What a task holds that is shown here. */
-    const taskContentOf = (task: HappyAgentTask): HappyAgentTaskContent | undefined =>
-        contents && happyAgentTaskContentShown(task.about, contents.get());
+    const taskContentOf = (task: HappyAgentTask): HappyAgentTaskContent | undefined => {
+        const content = contents && happyAgentTaskContentShown(task.about, contents.get());
+        // A project holds nothing beside its agents' conversations.
+        return content?.kind === "project" ? undefined : content;
+    };
     const taskContentOpenOf = (
         owner: HappyAgentLayoutOwner | undefined,
     ): HappyAgentTaskContent | undefined =>
         owner?.kind === "task" ? taskContentOf(owner.task) : undefined;
+    /** The project a group is, where the server shows projects. */
+    const teamProjectFind = (groupId: HappyAgentGroupId): HappyAgentTask | undefined => {
+        const { tasks, taskDirectory } = list.get();
+        const shown = contents?.get();
+        if (shown === undefined) return undefined;
+        return [...tasks, ...taskDirectory].find(
+            (task) =>
+                task.workspaceId === groupId &&
+                happyAgentTaskContentShown(task.about, shown)?.kind === "project",
+        );
+    };
 
     const panelScopeApply = (
         conversationId: HappyAgentSessionId | undefined,
@@ -6988,6 +7069,7 @@ export function happyAgentWorkspaceStoreCreate(
                   ? undefined
                   : null,
             taskContentOpenOf(owner) !== undefined,
+            addressedGroupId === undefined ? undefined : teamProjectFind(addressedGroupId)?.id,
         );
     };
 
@@ -7590,9 +7672,9 @@ export function happyAgentWorkspaceStoreCreate(
         panelScopeApply(
             conversationId,
             client.happyCloud ? happyCloudNoTerminals() : openGroupWorkRefusal(),
-            conversationId !== undefined && addressedGroupId !== undefined
-                ? layoutOwnerFind(conversationId, addressedGroupId)
-                : undefined,
+            addressedGroupId === undefined
+                ? undefined
+                : layoutOwnerAddressed(conversationId, addressedGroupId),
         );
         // The panel's viewer showed a file out of the conversation being left,
         // named by a path that only means anything in that session's checkout.
@@ -7664,6 +7746,11 @@ export function happyAgentWorkspaceStoreCreate(
                 output({ type: "groupCloseRequested", groupId: closedId });
         return answer;
     };
+
+    const taskLeaveRun = (taskId: HappyAgentTaskId): Promise<boolean> =>
+        groupCloseRun(list.get().tasks.find((task) => task.id === taskId)?.workspaceId, () =>
+            list.taskLeave(taskId),
+        );
 
     /** What starting a conversation in an addressed group takes, from the list. */
     /**
@@ -7907,6 +7994,39 @@ export function happyAgentWorkspaceStoreCreate(
     const worktreeGroupIdOf = (groupId: HappyAgentGroupId): HappyAgentWorktreeId | undefined =>
         groupStartFind(groupId)?.worktreeId;
 
+    /** Sends a first message written before the reader's own agent in the project was there. */
+    const teamProjectSubmit = async (
+        project: HappyAgentTask,
+        text: string,
+        attachments: readonly ComposerAttachment[],
+        selection: HappyAgentSelection | undefined,
+        skill: { readonly name: string; readonly arguments?: string } | undefined,
+    ): Promise<HappyAgentSessionLocation> => {
+        const images = await happyAgentImageInputsOf(attachments);
+        const sessionId = await teamProjectAgentEnsure(project);
+        if (sessionId === undefined)
+            throw (
+                client.teamProjects()?.project(project.conversation.id).get().agentFailure ??
+                new Error(t().desktop.workspace.startFailed)
+            );
+        if (selection) list.taskDraftSelectionUpdate(sessionId, selection);
+        const acquired = await client.chat(sessionId);
+        try {
+            const placed = await attachmentsPlace(
+                project.workspaceId,
+                sessionId,
+                text,
+                attachments,
+            );
+            if (skill === undefined)
+                await acquired.store.messageSend(placed.text, images, undefined, placed.files);
+            else await skillFirstRun(acquired.store, sessionId, skill, placed.text);
+        } finally {
+            acquired[Symbol.dispose]();
+        }
+        return { groupId: project.workspaceId, sessionId };
+    };
+
     /**
      * Starts the addressed group's first conversation and sends `text` into it.
      * A worktree the host has only just been asked for has no directory named
@@ -7948,6 +8068,9 @@ export function happyAgentWorkspaceStoreCreate(
             const writeRefusal = groupWorkRefusalFind(groupId);
             if (writeRefusal) return Promise.reject(new Error(writeRefusal));
         }
+        const project = teamProjectFind(groupId);
+        if (project !== undefined)
+            return teamProjectSubmit(project, text, attachments, selection, skill);
         const start = groupStartFind(groupId);
         if (!start) return Promise.reject(new Error(t().desktop.workspace.groupGone));
         const create = selection
@@ -8179,15 +8302,22 @@ export function happyAgentWorkspaceStoreCreate(
     ): HappyAgentTask | undefined => {
         const snapshot = list.get();
         return snapshot.tasks.find((task) => {
-            const conversationId = task.conversation.id as HappyAgentSessionId;
+            // A project is written in through its maker's own agent.
+            const own =
+                kind === "project"
+                    ? happyAgentTeamProjectAgentOf(task, client.teamProjects()?.viewerId())
+                    : undefined;
+            const conversation = own?.conversation ?? task.conversation;
+            const conversationId = conversation.id as HappyAgentSessionId;
             return (
                 task.draft === true &&
                 !task.archived &&
                 task.about?.kind === kind &&
                 task.name === HAPPY_AGENT_TASK_UNNAMED &&
                 // A draft's agent has done nothing until its first message.
-                (task.conversation.lastActivityAt ?? task.createdAt) <= task.createdAt &&
-                task.conversation.draftPreview === undefined &&
+                (own !== undefined ||
+                    (conversation.lastActivityAt ?? task.createdAt) <= task.createdAt) &&
+                conversation.draftPreview === undefined &&
                 (conversationDraftTexts.get(conversationId) ?? "").trim().length === 0 &&
                 (conversationAttachments.get(conversationId)?.length ?? 0) === 0 &&
                 client.memory.carriedDraftRead(conversationId) === undefined
@@ -8249,11 +8379,92 @@ export function happyAgentWorkspaceStoreCreate(
     };
 
     /** Content being made, by the draft it was asked for from and its kind: a second ask waits for it. */
-    const taskContentMakes = new Map<string, Promise<HappyAgentSessionLocation | undefined>>();
+    const taskContentMakes = new Map<string, Promise<HappyAgentTaskContentLocation | undefined>>();
+    /** The projects asked for here that the server has not made yet, by their groups. */
+    const teamProjectsCreating = new Set<HappyAgentGroupId>();
+    /** Where a project opens: its reader's own agent, once it is known. */
+    const teamProjectLocation = (
+        groupId: HappyAgentGroupId,
+    ): HappyAgentTaskContentLocation | undefined => {
+        const project = teamProjectFind(groupId);
+        if (project === undefined) return undefined;
+        const sessionId = happyAgentTeamProjectOpens(project, client.teamProjects()?.viewerId());
+        return { groupId, ...(sessionId === undefined ? {} : { sessionId }) };
+    };
+    /** Starts a main agent just made for the reader on their default model. */
+    const teamProjectAgentStart = (sessionId: HappyAgentSessionId): void => {
+        const models = client.models.get();
+        if (models.type === "ready" && models.defaultSelection !== undefined)
+            list.taskDraftSelectionUpdate(sessionId, models.defaultSelection);
+    };
+    /** The reader's own agent in a project, made when they have none yet. */
+    const teamProjectAgentEnsure = async (
+        project: HappyAgentTask,
+    ): Promise<HappyAgentSessionId | undefined> => {
+        const projects = client.teamProjects();
+        const viewerId = projects?.viewerId();
+        if (projects === undefined || viewerId === undefined) return undefined;
+        const held = happyAgentTeamProjectOpens(project, viewerId);
+        if (held !== undefined) return held;
+        const made = await projects.agentEnsure(project.conversation.id, viewerId);
+        if (made !== undefined && !disposed) teamProjectAgentStart(made);
+        return made;
+    };
+    /** The project whose own agent is being looked for, for the address the reader is on. */
+    let teamProjectOpening: HappyAgentGroupId | undefined;
+    /**
+     * Takes a reader who is on a project, and on no conversation of it, to
+     * their own agent there, made first when they have none. What they wrote
+     * meanwhile goes along. Someone with no agent there, such as one who left,
+     * reads the project's own conversation.
+     */
+    const teamProjectOpenApply = (): void => {
+        const { groupId } = address;
+        const here = (): boolean =>
+            !disposed && address.groupId === groupId && address.conversationId === undefined;
+        if (groupId === undefined || !here()) {
+            teamProjectOpening = undefined;
+            return;
+        }
+        if (teamProjectOpening === groupId || teamProjectsCreating.has(groupId)) return;
+        const project = teamProjectFind(groupId);
+        if (project === undefined || client.teamProjects()?.viewerId() === undefined) return;
+        // Who is not in it yet is being put in (`taskVisitApply`), which gives them an agent.
+        if (
+            project.membership === undefined &&
+            taskVisit?.visitingId === project.id &&
+            list.get().taskFailures.get(project.id)?.action !== "join"
+        )
+            return;
+        teamProjectOpening = groupId;
+        void teamProjectAgentEnsure(project).then((agentId) => {
+            if (teamProjectOpening === groupId) teamProjectOpening = undefined;
+            if (!here()) return;
+            const sessionId = agentId ?? (project.conversation.id as HappyAgentSessionId);
+            const draft = openGroupId === groupId ? groupComposer?.getState() : undefined;
+            if (
+                draft !== undefined &&
+                !composerSubmissions.has(groupId) &&
+                (draft.text.trim().length > 0 || draft.attachments.length > 0)
+            ) {
+                client.memory.groupDraftWrite(groupId, "");
+                groupAttachments.delete(groupId);
+                void conversationDraftCarry(sessionId, {
+                    text: draft.text,
+                    attachments: draft.attachments,
+                }).catch(() => undefined);
+            }
+            output({
+                type: "conversationOpenRequested",
+                location: { groupId, sessionId },
+                replace: true,
+            });
+        });
+    };
     const taskContentMake = (
         kind: HappyAgentTaskContentMadeKind,
         options: { readonly private: boolean; readonly scope: string },
-    ): Promise<HappyAgentSessionLocation | undefined> => {
+    ): Promise<HappyAgentTaskContentLocation | undefined> => {
         const writer = client.taskContentsWriter();
         if (disposed || contents === undefined || writer === undefined)
             return Promise.resolve(undefined);
@@ -8265,6 +8476,8 @@ export function happyAgentWorkspaceStoreCreate(
         if (existing !== undefined) {
             if ((existing.private === true) !== options.private)
                 list.taskPrivateUpdate(existing.id, options.private);
+            if (kind === "project")
+                return Promise.resolve(teamProjectLocation(existing.workspaceId));
             writer.contentFocus(existing.conversation.id);
             return Promise.resolve({
                 groupId: existing.workspaceId,
@@ -8279,18 +8492,28 @@ export function happyAgentWorkspaceStoreCreate(
             ...(selection === undefined ? {} : { selection }),
         });
         const { location } = creating;
-        writer.making(location.sessionId, creating.created);
+        if (kind === "project") teamProjectsCreating.add(location.groupId);
+        else writer.making(location.sessionId, creating.created);
         let slow: ReturnType<typeof setTimeout> | undefined;
         const answered = creating.created.then(
-            () => {
+            (): HappyAgentTaskContentLocation => {
                 activityRecord({
                     kind: "taskCreated",
                     source: "sidebar",
                     result: HAPPY_AGENT_ACTION_OK,
                 });
-                return location;
+                if (kind !== "project") return location;
+                teamProjectsCreating.delete(location.groupId);
+                const opens = teamProjectLocation(location.groupId) ?? {
+                    groupId: location.groupId,
+                };
+                if (opens.sessionId !== undefined) teamProjectAgentStart(opens.sessionId);
+                // It may have been opened before it was made.
+                teamProjectOpenApply();
+                return opens;
             },
             (error: unknown) => {
+                teamProjectsCreating.delete(location.groupId);
                 writer.makeFailed({ scope: options.scope, error: happyAgentUserError(error) });
                 activityRecord({
                     kind: "taskCreated",
@@ -8300,12 +8523,16 @@ export function happyAgentWorkspaceStoreCreate(
                 return undefined;
             },
         );
-        const waited = new Promise<HappyAgentSessionLocation>((resolve) => {
-            slow = setTimeout(() => resolve(location), TASK_CONTENT_OPEN_MS);
+        const waited = new Promise<HappyAgentTaskContentLocation>((resolve) => {
+            slow = setTimeout(
+                () => resolve(kind === "project" ? { groupId: location.groupId } : location),
+                TASK_CONTENT_OPEN_MS,
+            );
         });
         const made = Promise.race([answered, waited])
             .then((at) => {
-                if (at !== undefined) writer.contentFocus(at.sessionId);
+                if (at?.sessionId !== undefined && kind !== "project")
+                    writer.contentFocus(at.sessionId);
                 return at;
             })
             .finally(() => {
@@ -9197,8 +9424,16 @@ export function happyAgentWorkspaceStoreCreate(
      */
     function workspaceFilesReset(unavailable?: HappyAgentWorkspaceFilesUnavailable): void {
         const directories = new Map(
-            [...(workspaceFiles?.directories ?? [])].filter(
-                ([path, directory]) => contextDirectory(path) && !directory.loading,
+            [...(workspaceFiles?.directories ?? [])].flatMap(
+                ([path, directory]): [string, HappyAgentWorkspaceFileTreeDirectory][] => {
+                    if (!contextDirectory(path)) return [];
+                    if (!directory.loading) return [[path, directory]];
+                    // One being read again keeps what it listed.
+                    const { refreshing: _refreshing, ...listed } = directory;
+                    return directory.entries.length === 0
+                        ? []
+                        : [[path, { ...listed, loading: false }]];
+                },
             ),
         );
         workspaceFiles = unavailable === undefined ? { directories } : { directories, unavailable };
@@ -9223,20 +9458,33 @@ export function happyAgentWorkspaceStoreCreate(
             : undefined;
     };
 
-    /** Points the listings at the addressed group and, in a task, at its agent's own folder. */
+    /**
+     * Points the listings at the addressed group and, in a task, at its agent's
+     * own folder. A project has one context folder for everyone in it, so its
+     * listing stands while the reader moves between its agents, whose
+     * computers' files are each their own.
+     */
     const workspaceFilesOwnerSet = (groupId: HappyAgentGroupId): void => {
         const chatId = address.conversationId;
+        const project = teamProjectFind(groupId);
         const contextAgent =
-            client.happyCloud === true &&
-            chatId !== undefined &&
-            layoutOwnerFind(chatId, groupId) !== undefined
-                ? chatId
-                : undefined;
+            project !== undefined
+                ? (project.conversation.id as HappyAgentSessionId)
+                : client.happyCloud === true &&
+                    chatId !== undefined &&
+                    layoutOwnerFind(chatId, groupId) !== undefined
+                  ? chatId
+                  : undefined;
+        const filesAgent = project === undefined ? undefined : chatId;
         if (workspaceFilesGroupId !== groupId || contextAgent !== workspaceContextAgent) {
             workspaceFilesGroupId = groupId;
             workspaceContextAgent = contextAgent;
+            workspaceFilesAgent = filesAgent;
             // Another agent's files are none of this listing's.
             workspaceFiles = undefined;
+            workspaceFilesReset();
+        } else if (workspaceFilesAgent !== filesAgent) {
+            workspaceFilesAgent = filesAgent;
             workspaceFilesReset();
         }
     };
@@ -9627,6 +9875,7 @@ export function happyAgentWorkspaceStoreCreate(
             subtasksRemovedApply();
             retainedListApply();
             taskVisitApply();
+            teamProjectOpenApply();
             recompute();
         });
         // The tree already listed is where removals are counted from.
@@ -9660,7 +9909,10 @@ export function happyAgentWorkspaceStoreCreate(
         // drafts and a conversation still showing the machine's defaults list
         // exactly that. A catalog that moved while nobody watched lands now.
         // Whether the server shows what a task holds decides what main draws.
-        unsubscribeContents = contents?.subscribe(recompute);
+        unsubscribeContents = contents?.subscribe(() => {
+            teamProjectOpenApply();
+            recompute();
+        });
         unsubscribeTaskAccess = client.taskAccessSubscribe?.((lost) => {
             const { layoutOwner, taskContent } = snapshotStore.getState();
             if (
@@ -10302,6 +10554,7 @@ export function happyAgentWorkspaceStoreCreate(
             addressedGroupId = groupId;
             taskVisitApply();
             openConversation(undefined);
+            teamProjectOpenApply();
             groupRestore(groupId);
             // Applied even when this group already owns the empty-session composer.
             filesSectionEnsure(groupId);
@@ -10924,6 +11177,7 @@ export function happyAgentWorkspaceStoreCreate(
             ),
         botReorder: (botId, afterId) => list.botReorder(botId, afterId),
         subtaskArchive: (sessionId) => list.subtaskArchive(sessionId),
+        subtaskStop: (sessionId) => list.subtaskStop(sessionId),
         subtaskReorder: (sessionId, afterId) => list.subtaskReorder(sessionId, afterId),
         taskFailureDismiss: (taskId) => list.taskFailureDismiss(taskId),
         subtaskFailureDismiss: (sessionId) => list.subtaskFailureDismiss(sessionId),
@@ -10932,10 +11186,7 @@ export function happyAgentWorkspaceStoreCreate(
         actionFailureReport: (error) => list.actionFailureReport(error),
         actionFailureDismiss: () => list.actionFailureDismiss(),
         taskJoin: (taskId) => list.taskJoin(taskId),
-        taskLeave: (taskId) =>
-            groupCloseRun(list.get().tasks.find((task) => task.id === taskId)?.workspaceId, () =>
-                list.taskLeave(taskId),
-            ),
+        taskLeave: taskLeaveRun,
         taskReorder: (taskId, afterId) => list.taskReorder(taskId, afterId),
         taskArchive: (taskId) => {
             tasksArchivedHere.add(taskId);
@@ -12080,6 +12331,57 @@ export function happyAgentWorkspaceStoreCreate(
             if (!conversationArchiveConfirm) return;
             conversationArchiveConfirm = undefined;
             recompute();
+        },
+        teamProjectAgentOpen(userId) {
+            const { groupId } = address;
+            const project =
+                disposed || groupId === undefined ? undefined : teamProjectFind(groupId);
+            if (project === undefined || groupId === undefined) return;
+            const from = address.conversationId;
+            const open = (sessionId: HappyAgentSessionId): void =>
+                output({ type: "conversationOpenRequested", location: { groupId, sessionId } });
+            const held = happyAgentTeamProjectOpens(project, userId);
+            if (held !== undefined) {
+                open(held);
+                return;
+            }
+            void client
+                .teamProjects()
+                ?.agentEnsure(project.conversation.id, userId)
+                .then((made) => {
+                    // Someone who went elsewhere meanwhile stays there.
+                    if (
+                        made !== undefined &&
+                        !disposed &&
+                        address.groupId === groupId &&
+                        address.conversationId === from
+                    )
+                        open(made);
+                });
+        },
+        teamProjectLeaveOpen(taskId) {
+            if (disposed) return;
+            const project = list.get().tasks.find((task) => task.id === taskId);
+            if (
+                project === undefined ||
+                project.draft === true ||
+                project.owner?.userId === client.teamProjects()?.viewerId()
+            )
+                return;
+            teamProjectLeave = { taskId, name: project.name };
+            recompute();
+        },
+        teamProjectLeaveCancel() {
+            if (teamProjectLeave === undefined) return;
+            teamProjectLeave = undefined;
+            recompute();
+        },
+        teamProjectLeaveSubmit() {
+            const leaving = teamProjectLeave;
+            if (leaving === undefined) return;
+            teamProjectLeave = undefined;
+            recompute();
+            void taskLeaveRun(leaving.taskId).catch(() => undefined);
         },
         async groupArchiveSubmit() {
             const pending = groupArchive;

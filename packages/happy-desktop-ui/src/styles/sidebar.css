@@ -3608,6 +3608,28 @@
     line-height: 20px;
 }
 
+/* Whom the work acts for, before its line: a 16px face and the name, which
+   gives way before the line does. */
+.happy-sidebar__item-report-actor {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 4px;
+    min-width: 16px;
+    max-width: 45%;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.happy-sidebar__item-report-actor-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .happy-sidebar__item-report-text {
     flex: 1;
     min-width: 0;

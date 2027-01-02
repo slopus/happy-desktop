@@ -292,6 +292,8 @@ export default translation<"fr", typeof en>()({
         taskTitle: "Créer un fil",
         taskLede:
             "Une tâche est un travail, petit ou grand. Elle peut s’étendre à plusieurs projets et en confier des parties à des sous-tâches.",
+        taskLedeRepositories:
+            "Une tâche est un travail, petit ou grand. Elle peut s’étendre à plusieurs dépôts et en confier des parties à des sous-tâches.",
         bugReplay: "Rejouer le corbeau",
         bugTitle: "Créer un rapport de bug",
         bugLede:
@@ -1103,6 +1105,31 @@ export default translation<"fr", typeof en>()({
             "Publiez là où votre équipe lit. Choisissez l’un de vos canaux, ou saisissez le nom d’un nouveau canal, qui sera créé à l’envoi.",
         dmTitle: "Envoyer un message direct",
         dmLede: "Écrivez à une personne, ou à plusieurs à la fois. La conversation s’ouvre dès l’envoi.",
+    },
+    teamProject: {
+        label: "Projet",
+        detail: "Travailler en équipe",
+        untitled: "Nouveau projet",
+        tabYou: "{name} (vous)",
+        coordinator: "Coordination",
+        stop: "Arrêter «\u00a0{name}\u00a0»",
+        actsFor: "Agit au nom de {name}",
+        otherPeople: "Autres personnes",
+        agentOf: "Agent de {name}",
+        messageOwn: "Écrire à votre agent",
+        messageOther: "Écrire à l’agent de {name}",
+        messageCoordinator: "Écrire à la coordination",
+        ownEmpty:
+            "Voici votre agent dans le projet. Il fait des recherches rapides et lance des fils pour le vrai travail.",
+        otherEmpty: "Voici l’agent de {name} dans le projet. Personne ne lui a encore écrit.",
+        coordinatorEmpty:
+            "L’agent de coordination aide tout le monde à travailler ensemble. Demandez-lui qui fait quoi, ou de lancer un fil pour ce dont vous avez convenu.",
+        leave: "Quitter le projet",
+        leaveTitle: "Quitter «\u00a0{name}\u00a0»\u00a0?",
+        leaveBody:
+            "Votre agent et les fils qui agissent en votre nom s’arrêtent et sont archivés. Si vous revenez, vous aurez un nouvel agent.",
+        leaveConfirm: "Quitter",
+        agentFailed: "Impossible d’ouvrir cet agent",
     },
     widgetCard: {
         open: "Ouvrir {name}",

@@ -1,4 +1,5 @@
 import { agentArchived, agentArchivedAt } from "./agentArchived.js";
+import { agentMember, agentTreeFind } from "./agentSubtasks.js";
 import { commandStatusFinal, type CommandStatuses } from "./commandStatuses.js";
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
 import { happyAgentFormRefRead } from "../happyAgent/happyAgentFormRequest.js";
@@ -987,7 +988,7 @@ function projectGroup(
             : {}),
         ...(git === undefined ? {} : { git }),
         usage: { totalTokens: 0 },
-        unread: unreadOf(activeAgents),
+        unread: unreadCountOf(activeAgents),
         workspaces: children,
         sessions: sessions.sorted,
     };
@@ -1234,7 +1235,7 @@ export function projectBots(
                     drafts.get(bot.agent.id),
                     modes.get(bot.agent.id),
                 ),
-                unread: unreadOf([bot.agent]),
+                unread: unreadCountOf([bot.agent]),
                 subtasks: subtasksProject(bot.agent, bot),
             };
             rows?.set(bot, value);
@@ -1255,6 +1256,8 @@ function agentSubtasksProject(
     config: DaemonConfig,
     drafts: ReadonlyMap<string, AgentDraftSnapshot>,
     modes: ReadonlyMap<string, MessageMode | null>,
+    /** What the reader has not looked at in one of them, where not its own agent says it. */
+    unreadOf: (session: GroupSession) => GroupSession = (session) => session,
 ): readonly BotSubtaskGroup[] {
     return (agent.subtasks ?? [])
         .filter((child) => !agentArchived(child))
@@ -1264,17 +1267,21 @@ function agentSubtasksProject(
             return {
                 workspaceId: child.workspaceId,
                 ...(scope ? { scope } : {}),
+                ...(agentMember(child) ? { member: true as const } : {}),
+                ...(child.actsForUserId == null ? {} : { actsForUserId: child.actsForUserId }),
                 path:
                     child.workspaceId === owner.workspaceId
                         ? computePath(owner.compute)
                         : workspacePath(workspace),
-                session: projectAgent(
-                    child,
-                    workspace,
-                    endpoint,
-                    config,
-                    drafts.get(child.id),
-                    modes.get(child.id),
+                session: unreadOf(
+                    projectAgent(
+                        child,
+                        workspace,
+                        endpoint,
+                        config,
+                        drafts.get(child.id),
+                        modes.get(child.id),
+                    ),
                 ),
                 subtasks: agentSubtasksProject(
                     child,
@@ -1284,6 +1291,7 @@ function agentSubtasksProject(
                     config,
                     drafts,
                     modes,
+                    unreadOf,
                 ),
             };
         });
@@ -1335,6 +1343,12 @@ export function projectTasks(
             if (cached !== undefined) return cached;
             const membership = membershipByTask.get(task.id);
             const about = task.about ?? task.agent.about;
+            // Everyone works in a project through an agent of their own, so its
+            // one mark for the reader is on the agent it is about.
+            const unreadOf =
+                about?.kind === "project"
+                    ? projectSessionUnread(task.agent, membership)
+                    : undefined;
             const value: TaskGroup = {
                 id: task.id,
                 workspaceId: task.workspaceId,
@@ -1383,7 +1397,7 @@ export function projectTasks(
                               ...entityIconOf(task.avatar),
                           },
                       }),
-                session: taskSessionUnread(
+                session: (unreadOf ?? ((session) => taskSessionUnread(session, membership)))(
                     projectAgent(
                         task.agent,
                         workspaceOf(task.workspaceId),
@@ -1392,7 +1406,6 @@ export function projectTasks(
                         drafts.get(task.agent.id),
                         modes.get(task.agent.id),
                     ),
-                    membership,
                 ),
                 subtasks: agentSubtasksProject(
                     task.agent,
@@ -1402,8 +1415,9 @@ export function projectTasks(
                     config,
                     drafts,
                     modes,
+                    unreadOf,
                 ),
-                unread: unreadOf([task.agent]),
+                unread: unreadCountOf([task.agent]),
             };
             rows?.set(task, value);
             return value;
@@ -1422,6 +1436,23 @@ const taskSessionCache = new WeakMap<
 >();
 
 const taskSessionReadCache = new WeakMap<GroupSession, GroupSession>();
+
+/**
+ * The reader's mark in a project, on the agent it names: their own main agent
+ * when it finished, or the one that mentions them. An agent's own mark is
+ * shared by everyone who reads it, so it is never shown there. One about an
+ * agent the tree does not list is on the project's own.
+ */
+function projectSessionUnread(
+    root: Agent,
+    membership: TaskMembership | undefined,
+): (session: GroupSession) => GroupSession {
+    const agentId = membership?.unread?.agentId;
+    const marked =
+        agentId === undefined || agentTreeFind(root, agentId) === undefined ? root.id : agentId;
+    const read: TaskMembership | undefined = membership && { ...membership, unread: null };
+    return (session) => taskSessionUnread(session, session.id === marked ? membership : read);
+}
 
 /**
  * A task's chat as its reader sees it: what is unread is their own membership's
@@ -1530,7 +1561,7 @@ function projectWorkspace(
         ...(git === undefined ? {} : { git }),
         sessions,
         usage: { totalTokens: 0 },
-        unread: unreadOf(activeAgents),
+        unread: unreadCountOf(activeAgents),
     };
     rowsSources.set(value, rows);
     workspaceGroupCache.set(workspace, { projectId, endpoint, config, revision, value });
@@ -1644,7 +1675,13 @@ const groupSessionCache = new WeakMap<
 // rollup. Bots and workspaces share this projection without walking trees twice.
 const subtaskActivityCache = new WeakMap<Agent, HappyAgentSubtaskActivity>();
 
+/**
+ * What the interactive children of one agent are doing. Each agent of a project works and is
+ * stopped by itself, so what the ones below it do is never said of it; the project's row asks
+ * every agent of its tree (`happyAgentTeamProjectActivity`).
+ */
 function subtaskActivityOf(agent: Agent): HappyAgentSubtaskActivity | undefined {
+    if (agentMember(agent) || agent.threadType != null) return undefined;
     const children = (agent.subtasks ?? []).filter((child) => !agentArchived(child));
     if (children.length === 0) return undefined;
     const cached = subtaskActivityCache.get(agent);
@@ -2879,7 +2916,7 @@ function activityOf(agent: Agent): SessionState["activity"] {
     }
 }
 
-function unreadOf(agents: readonly Agent[]): ProjectGroup["unread"] {
+function unreadCountOf(agents: readonly Agent[]): ProjectGroup["unread"] {
     const unread = agents.flatMap((agent) => (agent.unread === null ? [] : [agent.unread]));
     if (unread.length === 0) return { count: 0, attentionCount: 0 };
     const since = Math.min(...unread.map((entry) => entry.since));

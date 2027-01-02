@@ -575,6 +575,8 @@ export interface HappyAgentSessionListStore {
      * `subtaskFailures`. Answers the way `botArchive` does.
      */
     subtaskArchive(sessionId: HappyAgentSessionId): Promise<boolean>;
+    /** Stops what one subtask is doing, and nothing else of its tree here; the host says what stopped. */
+    subtaskStop(sessionId: HappyAgentSessionId): Promise<void>;
     /**
      * Moves one bot subtask after `afterId`, or to the front of its siblings
      * when null. A subtask only moves among the children of its own parent;
@@ -826,6 +828,7 @@ export interface HappyAgentSessionListDeps {
         | "setPermissionMode"
         | "setServiceTier"
         | "setSessionArchived"
+        | "stopRun"
         | "switchModel"
         | "sessionModeSaveWait"
         | "unarchiveTask"
@@ -4078,6 +4081,10 @@ export function happyAgentSessionListStoreCreate(
                 subtaskMutations.set(mutationId, { sessionId, action: "archive" });
                 subtaskArchives.set(sessionId, mutationId);
                 return mutationId;
+            }),
+        subtaskStop: (sessionId) =>
+            mutate(async () => {
+                connectMutationTrack(deps.connectActions.stopRun(sessionId));
             }),
         subtaskReorder: (sessionId, afterId) =>
             mutate(async () => {

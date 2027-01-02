@@ -574,6 +574,9 @@ export default translation<"pl", typeof en>()({
             "Dodane osoby zobaczą ten folder na swoim pasku bocznym i będą mogły go zmieniać. Prywatne rzeczy w nim pozostaną prywatne.",
         documentNote:
             "Dodane osoby mogą czytać i edytować ten dokument i całą jego rozmowę oraz prosić jego agenta o działanie w Twoim imieniu.",
+        shareProject: "Udostępnij projekt",
+        projectNote:
+            "Dodane osoby mogą czytać ten projekt i pisać do wszystkich jego agentów. Każda z nich ma w nim własnego agenta.",
         removePerson: "Usuń: {name}",
         hasAccess: "Ma dostęp",
         owner: "Właściciel",

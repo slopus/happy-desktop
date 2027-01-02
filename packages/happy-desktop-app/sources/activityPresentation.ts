@@ -1,5 +1,6 @@
 import { t } from "happy-desktop-i18n";
 import {
+    happyAgentBotSubtaskName,
     happyAgentBotSubtasks,
     type HappyAgentBot,
     type HappyAgentLiveActivity,
@@ -69,9 +70,10 @@ export function activityAgentOf(
     }
     const root = rootOf(world, activity.rootAgentId);
     const roots = root ? [root.kind === "bot" ? root.bot : root.task] : [];
-    const title = happyAgentBotSubtasks(roots).find(
+    const entry = happyAgentBotSubtasks(roots).find(
         (subtask) => subtask.conversation.id === activity.agentId,
-    )?.conversation.title;
+    );
+    const title = entry && happyAgentBotSubtaskName(entry);
     const name = title && title.length > 0 ? title : t().app.activity.subagent;
     return {
         name,

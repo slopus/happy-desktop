@@ -10,6 +10,7 @@ import { happyAgentBotSubtasks } from "./happyAgentBotSubtasks.js";
 import type { HappyAgentSessionListSnapshot } from "./happyAgentSessionListStore.js";
 import type { HappyAgentTask } from "./happyAgentTypes.js";
 import type { HappyAgentAutomataSnapshot } from "../automata/automatonTypes.js";
+import { happyAgentBotSubtaskName, happyAgentTeamProjectIs } from "../teamProjects/teamProject.js";
 import { t } from "happy-desktop-i18n";
 
 /**
@@ -79,9 +80,13 @@ export function happyAgentAgentIdentitiesIndex(
             for (const worktree of project.worktrees) worktree.conversations.forEach(titled);
         }
     for (const subtask of happyAgentBotSubtasks([...list.bots, ...list.taskDirectory]))
-        titled(subtask.conversation);
+        titled({ id: subtask.conversation.id, title: happyAgentBotSubtaskName(subtask) });
     for (const task of list.taskDirectory)
-        index.set(task.conversation.id, { name: task.name, face: taskFace(task) });
+        index.set(task.conversation.id, {
+            // A project's own agent is its coordinator; the others there are its people's.
+            name: happyAgentTeamProjectIs(task) ? t().shell.teamProject.coordinator : task.name,
+            face: taskFace(task),
+        });
     for (const bot of list.bots)
         index.set(bot.conversation.id, {
             name: bot.name,

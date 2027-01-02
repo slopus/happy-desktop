@@ -94,6 +94,11 @@ export type TabItem = {
      * sidebar row draws it with, so a tab and its row wear one shape.
      */
     imageUrl?: string;
+    /**
+     * The person the tab is for, drawn round as a person is everywhere else:
+     * their picture, or the placeholder their ID picks without one.
+     */
+    person?: { readonly initials: string; readonly seed: string; readonly imageUrl?: string };
     /** Says `imageUrl` is an entity icon, drawn on its tinted (icon) or neutral (art, emoji) tile. */
     imageTile?: EntityIconTile;
     /**
@@ -122,6 +127,13 @@ function tabLeadingMark(tab: TabItem, iconSize: 14 | 16 | 18) {
             className="happy-tabs__image-mark"
             src={tab.imageMark.src}
             srcSet={tab.imageMark.srcSet}
+        />
+    ) : tab.person !== undefined ? (
+        <Avatar
+            initials={tab.person.initials}
+            placeholderSeed={tab.person.seed}
+            size="xs"
+            {...(tab.person.imageUrl ? { imageUrl: tab.person.imageUrl } : {})}
         />
     ) : tab.imageUrl !== undefined ? (
         <Avatar

@@ -3168,11 +3168,12 @@ if (cloudWebJoinOpened) {
                         ? { chatWindowOpen: (path) => clientToolsChatWindowOpen(path) }
                         : {}),
                 }),
-            conversationOpen: (happyAgentId, location) =>
+            conversationOpen: (happyAgentId, location, replace) =>
                 happyAgentRouterConversationOpen(
                     connectionUis.get(happyAgentId)?.router ?? happyAgentRouter,
                     happyAgentId,
                     location,
+                    replace,
                 ),
             groupOpen: (happyAgentId, groupId) =>
                 happyAgentRouterGroupOpen(

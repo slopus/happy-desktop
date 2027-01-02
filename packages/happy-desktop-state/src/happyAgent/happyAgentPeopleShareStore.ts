@@ -9,6 +9,7 @@ import {
 import type { HappyAgentSidebarFolderKey } from "./happyAgentSidebarLayout.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
 import type { HappyAgentTask } from "./happyAgentTypes.js";
+import { happyAgentTeamProjectIs } from "../teamProjects/teamProject.js";
 
 /** How many people one share names at most, and one private document is shared with. */
 export const HAPPY_AGENT_PEOPLE_SHARE_LIMIT = 64;
@@ -17,11 +18,11 @@ export const HAPPY_AGENT_PEOPLE_SHARE_LIMIT = 64;
 export interface HappyAgentPeopleShareTarget {
     readonly item: HappyAgentSidebarFolderKey | `task:${string}`;
     /** What it is, for the sheet's words. */
-    readonly kind: "folder" | "document";
+    readonly kind: "folder" | "document" | "project";
     readonly title: string;
 }
 
-/** Share folder or Share document while it is open. */
+/** Share folder, Share document or Share project while it is open. */
 export interface HappyAgentPeopleShareDialogSnapshot {
     readonly target: HappyAgentPeopleShareTarget;
     /**
@@ -72,11 +73,12 @@ export interface HappyAgentPeopleShareStore {
     /** Takes it back from one person at once. */
     personRemove(userId: string): void;
     /**
-     * What the sheet opens for a private document (`happyAgentTaskPrivateDocument`)
-     * the reader may share: their own, published and not archived, where the
-     * server shares them. Undefined otherwise.
+     * What the sheet opens for a private document or project
+     * (`happyAgentTaskSharedPrivately`) the reader may share: their own,
+     * published and not archived, where the server shares them. Undefined
+     * otherwise.
      */
-    documentTarget(task: HappyAgentTask): HappyAgentPeopleShareTarget | undefined;
+    taskTarget(task: HappyAgentTask): HappyAgentPeopleShareTarget | undefined;
     [Symbol.dispose](): void;
 }
 
@@ -132,9 +134,9 @@ export function happyAgentPeopleShareStoreCreate(deps: {
         const { full: _full, ...rest } = next(dialog);
         publish({
             ...rest,
-            // A document is with so many people at most; a folder goes to so many at once.
+            // A document or project is with so many people at most; a folder goes to so many at once.
             full:
-                rest.selected.length + (rest.target.kind === "document" ? rest.people.length : 0) >=
+                rest.selected.length + (rest.target.kind === "folder" ? 0 : rest.people.length) >=
                 HAPPY_AGENT_PEOPLE_SHARE_LIMIT,
         });
     };
@@ -397,18 +399,20 @@ export function happyAgentPeopleShareStoreCreate(deps: {
                 (caught: unknown) => change(sheet, (open) => failed(settled(open), caught)),
             );
         },
-        documentTarget(task) {
+        taskTarget(task) {
             const viewerId = deps.viewerId();
+            // A server with projects shares a private one; documents say so themselves.
+            const kind = happyAgentTeamProjectIs(task) ? "project" : "document";
             if (
-                !deps.documentsOffered() ||
-                !happyAgentTaskPrivateDocument(task) ||
+                (kind === "document" && !deps.documentsOffered()) ||
+                !happyAgentTaskSharedPrivately(task) ||
                 task.draft === true ||
                 task.archived ||
                 viewerId === undefined ||
                 task.owner?.userId !== viewerId
             )
                 return undefined;
-            return { item: `task:${task.id}`, kind: "document", title: task.name };
+            return { item: `task:${task.id}`, kind, title: task.name };
         },
         [Symbol.dispose]() {
             if (disposed) return;
@@ -429,11 +433,13 @@ export function happyAgentPeopleShareFolderTarget(
 }
 
 /**
- * Whether a task is a private document, which is shared with people one by
- * one: no link to it opens for anyone else.
+ * Whether a task is a private document or project, which is shared with people
+ * one by one: no link to it opens for anyone else.
  */
-export function happyAgentTaskPrivateDocument(
+export function happyAgentTaskSharedPrivately(
     task: Pick<HappyAgentTask, "private" | "about">,
 ): boolean {
-    return task.private === true && task.about?.kind === "document";
+    return (
+        task.private === true && (task.about?.kind === "document" || happyAgentTeamProjectIs(task))
+    );
 }

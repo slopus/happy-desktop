@@ -291,6 +291,8 @@ export default translation<"ca", typeof en>()({
         taskTitle: "Crea un fil nou",
         taskLede:
             "Una tasca és una feina, gran o petita. Pot abastar diversos projectes i delegar parts a subtasques.",
+        taskLedeRepositories:
+            "Una tasca és una feina, gran o petita. Pot abastar diversos repositoris i delegar parts a subtasques.",
         bugReplay: "Torna a reproduir el corb",
         bugTitle: "Crea un informe d'error",
         bugLede:
@@ -1098,6 +1100,31 @@ export default translation<"ca", typeof en>()({
             "Publica on llegeix el teu equip. Tria un dels teus canals o escriu el nom d'un de nou i es crearà quan enviïs.",
         dmTitle: "Envia un missatge directe",
         dmLede: "Escriu a una persona o a unes quantes alhora. La conversa s'obre tan bon punt envies.",
+    },
+    teamProject: {
+        label: "Projecte",
+        detail: "Treballa en equip",
+        untitled: "Projecte nou",
+        tabYou: "{name} (tu)",
+        coordinator: "Coordinació",
+        stop: "Atura «{name}»",
+        actsFor: "Actua en nom de {name}",
+        otherPeople: "Altres persones",
+        agentOf: "Agent de {name}",
+        messageOwn: "Escriu al teu agent",
+        messageOther: "Escriu a l'agent de {name}",
+        messageCoordinator: "Escriu a la coordinació",
+        ownEmpty:
+            "Aquest és el teu agent al projecte. Fa consultes ràpides i obre fils per a la feina de debò.",
+        otherEmpty: "Aquest és l'agent de {name} al projecte. Encara no li ha escrit ningú.",
+        coordinatorEmpty:
+            "L'agent de coordinació ajuda tothom a treballar plegats. Pregunta-li qui fa què o demana-li que obri un fil per a allò que heu acordat.",
+        leave: "Surt del projecte",
+        leaveTitle: "Vols sortir de «{name}»?",
+        leaveBody:
+            "El teu agent i els fils que actuen en nom teu s'aturen i s'arxiven. Si hi tornes, tindràs un agent nou.",
+        leaveConfirm: "Surt",
+        agentFailed: "No s'ha pogut obrir aquest agent",
     },
     widgetCard: {
         open: "Obre {name}",

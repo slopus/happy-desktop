@@ -284,6 +284,8 @@ export default source({
         taskTitle: "Create a new thread",
         taskLede:
             "A task is one piece of work, big or small. It can reach across several projects and hand parts off to subtasks.",
+        taskLedeRepositories:
+            "A task is one piece of work, big or small. It can reach across several repositories and hand parts off to subtasks.",
         bugReplay: "Play the crow again",
         bugTitle: "Create a bug report",
         bugLede:
@@ -1001,6 +1003,31 @@ export default source({
             "Post where your team reads. Pick one of your channels, or name a new one and it is made when you send.",
         dmTitle: "Send a direct message",
         dmLede: "Write to one person, or to a few at once. The conversation opens as soon as you send.",
+    },
+    teamProject: {
+        label: "Project",
+        detail: "Work as a team",
+        untitled: "New project",
+        tabYou: "{name} (you)",
+        coordinator: "Coordinator",
+        stop: "Stop {name}",
+        actsFor: "Acts for {name}",
+        otherPeople: "Other people",
+        agentOf: "{name}’s agent",
+        messageOwn: "Message your agent",
+        messageOther: "Message {name}’s agent",
+        messageCoordinator: "Message the coordinator",
+        ownEmpty:
+            "This is your agent in the project. It looks things up and starts threads for the real work.",
+        otherEmpty: "This is {name}’s agent in the project. Nobody has written to it yet.",
+        coordinatorEmpty:
+            "The coordinator helps everyone work together. Ask who is doing what, or ask it to start a thread for something you agreed on.",
+        leave: "Leave project",
+        leaveTitle: "Leave “{name}”?",
+        leaveBody:
+            "Your agent and the threads that act for you stop and are archived. If you come back, you get a new agent.",
+        leaveConfirm: "Leave",
+        agentFailed: "Couldn’t open this agent",
     },
     widgetCard: {
         open: "Open {name}",

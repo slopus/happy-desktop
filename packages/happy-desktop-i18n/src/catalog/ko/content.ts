@@ -522,6 +522,9 @@ export default translation<"ko", typeof en>()({
             "추가한 사람의 사이드바에 이 폴더가 나타나고, 폴더를 바꿀 수 있어요. 안에 있는 비공개 항목은 계속 비공개예요.",
         documentNote:
             "추가한 사람은 이 문서와 전체 대화를 읽고 편집할 수 있으며, 문서의 에이전트에게 나를 대신해 작업하도록 요청할 수 있어요.",
+        shareProject: "프로젝트 공유",
+        projectNote:
+            "추가한 사람은 이 프로젝트를 읽고 안에 있는 모든 에이전트에게 메시지를 보낼 수 있어요. 각자 자신의 에이전트를 갖게 돼요.",
         removePerson: "{name} 제거",
         hasAccess: "접근 가능",
         owner: "소유자",

@@ -241,9 +241,9 @@ export function desktopChatWindowCreate(
                 : () => undefined,
         // Whoever asks waits for the answer, which a step this window refuses
         // never gives: another conversation goes to the main window outright.
-        conversationOpen(id, location) {
+        conversationOpen(id, location, replace) {
             if (id !== happyAgentId) return;
-            const opened = happyAgentRouterConversationOpen(router, id, location);
+            const opened = happyAgentRouterConversationOpen(router, id, location, replace);
             return subject.sessionHere(location.sessionId) ? opened : undefined;
         },
         groupOpen: (id, groupId) =>

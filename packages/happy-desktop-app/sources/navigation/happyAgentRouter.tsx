@@ -2874,8 +2874,10 @@ export function happyAgentRouterConversationOpen(
     router: HappyAgentRouter,
     happyAgentId: string,
     location: HappyAgentSessionLocation,
+    replace = false,
 ): Promise<void> {
     return router.navigate({
+        ...(replace ? { replace: true } : {}),
         params: { chatId: location.sessionId, groupId: location.groupId, happyAgentId },
         to: "/chats/$happyAgentId/$groupId/$chatId",
     });

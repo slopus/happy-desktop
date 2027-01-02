@@ -30,7 +30,7 @@ export interface HappyAgentAgentSettingsDialogProps {
     readonly icon: {
         readonly face: Pick<
             AvatarProps,
-            "grayscale" | "imageTile" | "imageUrl" | "placeholderSeed"
+            "grayscale" | "icon" | "imageTile" | "imageUrl" | "placeholderSeed" | "tint"
         >;
         /** Greyed out, never hidden, for whoever may not change it. */
         readonly edit?: {

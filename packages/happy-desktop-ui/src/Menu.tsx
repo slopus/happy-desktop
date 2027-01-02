@@ -19,6 +19,12 @@ export type MenuItem =
            * it, for a row that stands for that entity, such as a folder.
            */
           avatar?: Pick<AvatarProps, "imageUrl" | "imageTile">;
+          /** The person a row stands for, drawn round as a person is everywhere else. */
+          person?: {
+              readonly initials: string;
+              readonly seed: string;
+              readonly imageUrl?: string;
+          };
           danger?: boolean;
           disabled?: boolean;
           checked?: boolean;
@@ -69,6 +75,7 @@ export function Menu(props: MenuProps) {
             (item.icon !== undefined ||
                 item.iconUrl !== undefined ||
                 item.avatar !== undefined ||
+                item.person !== undefined ||
                 (item.checked !== undefined && item.toggle !== true)),
     );
     return (
@@ -136,6 +143,15 @@ export function Menu(props: MenuProps) {
                                     >
                                         {item.checked && item.toggle !== true ? (
                                             <Icon name="check" size={16} />
+                                        ) : item.person ? (
+                                            <Avatar
+                                                initials={item.person.initials}
+                                                placeholderSeed={item.person.seed}
+                                                size="xxs"
+                                                {...(item.person.imageUrl
+                                                    ? { imageUrl: item.person.imageUrl }
+                                                    : {})}
+                                            />
                                         ) : item.avatar ? (
                                             <Avatar
                                                 imageTile={item.avatar.imageTile}

@@ -535,6 +535,9 @@ export default translation<"de", typeof en>()({
             "Wen du hinzufügst, hat diesen Ordner in der Seitenleiste und kann ihn ändern. Privates darin bleibt privat.",
         documentNote:
             "Wen du hinzufügst, kann dieses Dokument und die gesamte Unterhaltung dazu lesen und bearbeiten und den Agenten bitten, Dinge in deinem Namen zu tun.",
+        shareProject: "Projekt teilen",
+        projectNote:
+            "Wen du hinzufügst, kann dieses Projekt lesen und jedem Agenten darin schreiben. Alle bekommen dort einen eigenen Agenten.",
         removePerson: "{name} entfernen",
         hasAccess: "Hat Zugriff",
         owner: "Eigentümer",

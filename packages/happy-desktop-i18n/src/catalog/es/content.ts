@@ -564,6 +564,9 @@ export default translation<"es", typeof en>()({
             "Las personas que añadas tendrán esta carpeta en su barra lateral y podrán cambiarla. Lo privado que contiene seguirá siendo privado.",
         documentNote:
             "Las personas que añadas pueden leer y editar este documento y toda su conversación, y pedir a su agente que haga cosas en tu nombre.",
+        shareProject: "Compartir proyecto",
+        projectNote:
+            "Las personas que añadas pueden leer este proyecto y escribir a todos sus agentes. Cada una tiene allí un agente propio.",
         removePerson: "Quitar a {name}",
         hasAccess: "Tiene acceso",
         owner: "Propietario",

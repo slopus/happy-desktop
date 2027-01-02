@@ -10,11 +10,12 @@ import { HAPPY_AGENT_QUESTS_FEATURE_FLAG } from "../quests/questRead.js";
  * Only what every kind shares is here: which this app can show, and which the
  * server offers. What is in one, and how it is read and changed, is that
  * kind's own (`taskDocument.ts`, `taskTodoList.ts`, `taskArtifact.ts`). A quest has nothing in it
- * to read: it is its task, opened as a quest.
+ * to read: it is its task, opened as a quest. Nor has a project, which is its people's agents
+ * (`teamProjects/teamProject.ts`) and never a tab of the side pane.
  */
 
 /** Every kind this app can show, with the content format it reads and writes. */
-const FORMATS = { document: 1, todo_list: 1, quest: 1, artifact: 1 } as const;
+const FORMATS = { project: 1, document: 1, todo_list: 1, quest: 1, artifact: 1 } as const;
 export type HappyAgentTaskContentKind = keyof typeof FORMATS;
 
 /** The kinds only agents make, whatever the server lists. */
@@ -65,6 +66,7 @@ export const HAPPY_AGENT_TASK_UNNAMED = "New Task";
  * `featureFlags`. They are independent: a server may show quests alone.
  */
 const FLAGS: Readonly<Record<HappyAgentTaskContentKind, string>> = {
+    project: "projects",
     document: "documents",
     todo_list: "documents",
     quest: HAPPY_AGENT_QUESTS_FEATURE_FLAG,

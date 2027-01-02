@@ -26,6 +26,10 @@ import type {
     TerminalDriverCreate,
 } from "../modules/terminal/terminalState.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
+import {
+    teamProjectsCreate,
+    type HappyAgentTeamProjects,
+} from "../teamProjects/teamProjectStore.js";
 import { happyExternalLinkFormat } from "../happyLinks/happyInstanceLink.js";
 import { happyCloudWebLinkFormat, happyCloudWebOrigin } from "../happyLinks/happyCloudWebLink.js";
 import { happyShareLinkFormat } from "../happyLinks/happyShareLink.js";
@@ -682,6 +686,11 @@ export interface HappyAgentWorkspaceClient {
      * and whether it shows them; undefined anywhere else.
      */
     taskContents(): HappyAgentTaskContents | undefined;
+    /**
+     * A Happy Cloud server's projects, each several people's work through a
+     * main agent of their own; undefined anywhere else.
+     */
+    teamProjects(): HappyAgentTeamProjects | undefined;
     /** What the workspace store tells it as it makes tasks. */
     taskContentsWriter(): HappyAgentTaskContentsWriter | undefined;
     /**
@@ -1744,6 +1753,7 @@ export function happyAgentWorkspaceClientCreate(
             },
         }));
     };
+    let teamProjects: HappyAgentTeamProjects | undefined;
     let cloudDevicesStore: HappyCloudDevicesStore | undefined;
     const computerMonitors = new Map<string, HappyAgentSystemMonitorStore>();
     let featureAvailability:
@@ -2879,6 +2889,17 @@ export function happyAgentWorkspaceClientCreate(
         },
         taskContents: () => taskContentsHost()?.store,
         taskContentsWriter: () => taskContentsHost()?.writer,
+        teamProjects() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            return (teamProjects ??= teamProjectsCreate({
+                request,
+                sync: deps.connection.sync,
+                idCreate: () => globalThis.crypto.randomUUID(),
+                viewerId: () => deps.connection.team().viewerId,
+            }));
+        },
         cloudDevices() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -3390,12 +3411,14 @@ export function happyAgentWorkspaceClientCreate(
                     const list = sessionListStore?.get();
                     const channels = request && messagingOf(request);
                     channels?.writer.previewsRead?.();
+                    const { viewerId } = deps.connection.team();
                     return happyAgentShareChats({
                         ...(channels ? { messaging: channels.store.get() } : {}),
                         ...(sidebarLayoutStore ? { layout: sidebarLayoutStore.get() } : {}),
                         bots: list?.bots ?? [],
                         tasks: list?.tasks ?? [],
                         automata: automataOf()?.list().get().automata ?? [],
+                        ...(viewerId === undefined ? {} : { viewerId }),
                     });
                 },
                 agentsForward: () =>
@@ -3785,6 +3808,8 @@ export function happyAgentWorkspaceClientCreate(
             questRequests?.[Symbol.dispose]();
             linksStore?.[Symbol.dispose]();
             linksStore = undefined;
+            teamProjects?.[Symbol.dispose]();
+            teamProjects = undefined;
             taskContents?.store[Symbol.dispose]();
             taskContents = undefined;
             cloudDevicesStore?.[Symbol.dispose]();

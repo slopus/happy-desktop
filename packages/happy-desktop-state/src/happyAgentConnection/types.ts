@@ -974,6 +974,10 @@ export interface BotSubtaskGroup {
     path: string;
     /** The repository checkout a Happy Cloud agent is scoped to; absent for one free to work in any. */
     scope?: HappyAgentAgentScope;
+    /** Present on a project member's main agent, which is in the tree and no subtask. */
+    member?: true;
+    /** The person it acts for; absent where the server does not say or it acts for nobody. */
+    actsForUserId?: string;
     session: GroupSession;
     subtasks: readonly BotSubtaskGroup[];
 }

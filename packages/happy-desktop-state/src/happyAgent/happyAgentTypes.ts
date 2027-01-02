@@ -324,6 +324,13 @@ export interface HappyAgentBotSubtask {
     readonly path: string;
     /** The repository checkout it is scoped to on Happy Cloud; absent for one free to work in any. */
     readonly scope?: HappyAgentAgentScope;
+    /**
+     * Present on a project member's main agent: it stands in the project's tree beside the
+     * threads, and is no subtask and never listed as one.
+     */
+    readonly member?: true;
+    /** The person it acts for, whoever writes to it; absent where nobody is named. */
+    readonly actsForUserId?: string;
     readonly conversation: ConversationSummary;
     readonly subtasks: readonly HappyAgentBotSubtask[];
     /**

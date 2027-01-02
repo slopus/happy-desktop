@@ -276,6 +276,8 @@ export default translation<"zh-Hant", typeof en>()({
         taskReplay: "播放魔杖動畫",
         taskTitle: "建立新任務",
         taskLede: "任務就是一項工作，不論大小。它可以橫跨多個專案，並把部分工作交給子任務。",
+        taskLedeRepositories:
+            "任務就是一項工作，不論大小。它可以橫跨多個儲存庫，並把部分工作交給子任務。",
         bugReplay: "重新播放烏鴉動畫",
         bugTitle: "建立錯誤回報",
         bugLede:
@@ -951,6 +953,30 @@ export default translation<"zh-Hant", typeof en>()({
         channelLede: "發佈到團隊閱讀的地方。選擇你的一個頻道，或輸入新頻道的名稱，傳送時就會建立。",
         dmTitle: "傳送私人訊息",
         dmLede: "寫給一個人，或同時寫給幾個人。傳送後對話立即開啟。",
+    },
+    teamProject: {
+        label: "專案",
+        detail: "團隊協作",
+        untitled: "新專案",
+        tabYou: "{name}（你）",
+        coordinator: "協調者",
+        stop: "停止「{name}」",
+        actsFor: "代表 {name} 執行操作",
+        otherPeople: "其他人",
+        agentOf: "{name} 的代理程式",
+        messageOwn: "傳訊息給你的代理程式",
+        messageOther: "傳訊息給 {name} 的代理程式",
+        messageCoordinator: "傳訊息給協調者",
+        ownEmpty: "這是你在此專案中的代理程式。它會快速查詢資訊，並為實際工作開啟討論串。",
+        otherEmpty: "這是 {name} 在此專案中的代理程式。還沒有人傳訊息給它。",
+        coordinatorEmpty:
+            "協調者協助大家一起工作。你可以問它誰在做什麼，或請它為你們談定的事開啟討論串。",
+        leave: "離開專案",
+        leaveTitle: "要離開「{name}」嗎？",
+        leaveBody:
+            "你的代理程式和代表你執行操作的討論串會停止並封存。如果你回來，會得到一個新的代理程式。",
+        leaveConfirm: "離開",
+        agentFailed: "無法開啟此代理程式",
     },
     widgetCard: {
         open: "開啟 {name}",

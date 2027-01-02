@@ -83,7 +83,7 @@ export type HappyAgentCreateTaskPageProps = {
  * Props only, and every state is directly renderable: fresh, one the machine
  * refused, one whose Happy Agent is away, a bug report, and a private thread.
  */
-function purposes() {
+function purposes(projects = false) {
     const words = t().shell.createTask;
     return {
         task: {
@@ -91,7 +91,7 @@ function purposes() {
             motion: { play: "on-hover", rest: "start", still: magicWandStill },
             replayLabel: words.taskReplay,
             title: words.taskTitle,
-            lede: words.taskLede,
+            lede: projects ? words.taskLedeRepositories : words.taskLede,
         },
         bugReport: {
             scene: "crow-eating-worm",
@@ -245,7 +245,10 @@ function NewTabPage(
     const kind = props.newTab.kind;
     const heading =
         kind === "thread"
-            ? purposes()[privacy?.private === true ? "private" : "task"]
+            ? // Where projects are offered, the word means those alone.
+              purposes(props.newTab.project !== undefined)[
+                  privacy?.private === true ? "private" : "task"
+              ]
             : newTabHeadings()[kind];
     const timer = privacy ? (
         // Held while the thread is shared, unseen and out of reach, so the

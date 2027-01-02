@@ -7,6 +7,15 @@ export type HappyAgentThreadsPanelProps = {
     activity?: ReactNode;
     /** The open conversation's active subtasks as sidebar rows, its own at depth 0. */
     threads: readonly SidebarItem[];
+    /**
+     * A project's coordinator, a thread that stands by itself after all the
+     * others, there or not.
+     */
+    coordinator?: SidebarItem;
+    /** The thread whose conversation is open beside the list, which is marked. */
+    openThreadId?: string;
+    /** Stops one running thread, by its row's `id`, and no other; its row carries the control. */
+    onThreadStop?: (threadId: string) => void;
     /** Opens one thread's conversation, by its row's `id`. */
     onThreadSelect: (threadId: string) => void;
     /** A thread was dragged to another place among its siblings; absent, they stay put. */
@@ -26,13 +35,16 @@ export function HappyAgentThreadsPanel(props: HappyAgentThreadsPanelProps) {
     const words = t().conversation.activityPanel;
     return (
         <Sidebar
-            activeItemId=""
+            activeItemId={props.openThreadId ?? ""}
             aria-label={words.threads}
             bodyAccessory={props.activity}
             className={["happy-agent-threads", props.className].filter(Boolean).join(" ")}
             data-testid={props["data-testid"]}
             {...(props.onThreadReorder
                 ? { onItemReorder: (_sectionId, move) => props.onThreadReorder?.(move) }
+                : {})}
+            {...(props.onThreadStop
+                ? { onItemAction: (id: string) => props.onThreadStop?.(id) }
                 : {})}
             onItemSelect={props.onThreadSelect}
             sections={[
@@ -41,6 +53,14 @@ export function HappyAgentThreadsPanel(props: HappyAgentThreadsPanelProps) {
                     items: [...props.threads],
                     empty: { description: words.threadsEmpty },
                 },
+                ...(props.coordinator
+                    ? [
+                          {
+                              id: "coordinator",
+                              items: [{ ...props.coordinator, reorderable: false }],
+                          },
+                      ]
+                    : []),
             ]}
             style={props.style}
         />

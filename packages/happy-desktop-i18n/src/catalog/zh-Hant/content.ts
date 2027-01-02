@@ -501,6 +501,9 @@ export default translation<"zh-Hant", typeof en>()({
             "你加入的人會在側邊欄看到此資料夾，並且可以變更它。其中的私人內容仍然保持私人。",
         documentNote:
             "你加入的人可以閱讀和編輯此文件及其完整對話，並可請其代理程式代表你執行操作。",
+        shareProject: "分享專案",
+        projectNote:
+            "你加入的人可以閱讀此專案，並傳訊息給其中的每個代理程式。每個人在其中都有自己的代理程式。",
         removePerson: "移除 {name}",
         hasAccess: "可存取",
         owner: "擁有者",

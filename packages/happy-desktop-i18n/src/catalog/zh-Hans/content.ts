@@ -499,6 +499,9 @@ export default translation<"zh-Hans", typeof en>()({
         folderNote:
             "你添加的人会在侧边栏中看到此文件夹，并且可以更改它。其中的私密内容仍然保持私密。",
         documentNote: "你添加的人可以阅读和编辑此文档及其完整对话，并可让其智能体代表你执行操作。",
+        shareProject: "共享项目",
+        projectNote:
+            "你添加的人可以阅读此项目，并给其中的每个智能体发消息。每个人在其中都有自己的智能体。",
         removePerson: "移除 {name}",
         hasAccess: "可访问",
         owner: "所有者",

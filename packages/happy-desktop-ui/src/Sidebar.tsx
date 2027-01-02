@@ -144,8 +144,21 @@ export type SidebarItem = {
      * for how each thing stands: its status as a mark, one for a row at rest
      * too, its name over `text`, and when that was at the far edge. `status`
      * is the row's status in a word, told in place of a `text` it lacks.
+     * The row's `action`, if any, takes the place of `time`.
+     * `actor` is whom the work acts for, in a place where several people's
+     * stands together: their face and name lead the second line.
      */
-    report?: { readonly status: string; readonly text?: string; readonly time?: string };
+    report?: {
+        readonly status: string;
+        readonly text?: string;
+        readonly time?: string;
+        readonly actor?: {
+            readonly name: string;
+            readonly initials: string;
+            readonly seed: string;
+            readonly imageUrl?: string;
+        };
+    };
     /** The row's glyph. A `person`/`agent`/`project` row paints it inside the avatar tile. */
     icon?: IconName;
     /**
@@ -3347,7 +3360,11 @@ function SidebarRow({
                         >
                             {item().label}
                         </span>
-                        {item().report!.time === undefined ? null : (
+                        {/* What can be done to it, such as stopping it, stands in the
+                            time's place: a row at work was heard from just now. */}
+                        {item().action && props.onAction ? (
+                            <SidebarRowAction action={item().action!} onAction={props.onAction} />
+                        ) : item().report!.time === undefined ? null : (
                             <span
                                 className="happy-sidebar__item-report-time"
                                 data-happy-desktop-ui="sidebar-item-report-time"
@@ -3357,6 +3374,31 @@ function SidebarRow({
                         )}
                     </span>
                     <span className="happy-sidebar__item-report-line">
+                        {item().report!.actor === undefined ? null : (
+                            <span
+                                aria-label={t().shell.teamProject.actsFor({
+                                    name: item().report!.actor!.name,
+                                })}
+                                className="happy-sidebar__item-report-actor"
+                                data-happy-desktop-ui="sidebar-item-report-actor"
+                                role="img"
+                                title={t().shell.teamProject.actsFor({
+                                    name: item().report!.actor!.name,
+                                })}
+                            >
+                                <Avatar
+                                    initials={item().report!.actor!.initials}
+                                    placeholderSeed={item().report!.actor!.seed}
+                                    size="xxs"
+                                    {...(item().report!.actor!.imageUrl
+                                        ? { imageUrl: item().report!.actor!.imageUrl }
+                                        : {})}
+                                />
+                                <span className="happy-sidebar__item-report-actor-name">
+                                    {item().report!.actor!.name}
+                                </span>
+                            </span>
+                        )}
                         <span
                             className="happy-sidebar__item-report-text"
                             data-happy-desktop-ui="sidebar-item-report-text"

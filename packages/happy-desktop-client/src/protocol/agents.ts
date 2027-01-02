@@ -178,6 +178,11 @@ export const agentSchema = Type.Recursive((agent) =>
          * `null` otherwise. Clients treat it as archived. Sent only by Happy Cloud.
          */
         archivingAt: Type.Optional(Nullable(timestampSchema)),
+        /**
+         * The person this agent acts for, whoever writes to it; null for one that acts for
+         * nobody in particular. Sent only by Happy Cloud.
+         */
+        actsForUserId: Type.Optional(Nullable(Type.String())),
         /** Whether the user-facing send route accepts messages for this agent. */
         canSendMessages: Type.Optional(Type.Boolean()),
         /** Where a Happy Cloud agent runs; Happy Agent never sends it. */
@@ -197,6 +202,11 @@ export const agentSchema = Type.Recursive((agent) =>
         managedByAnotherAgent: Type.Optional(Type.Boolean()),
         /** Owner-local order for a user-visible root; `null` on an ordinary hidden subagent. */
         orderKey: Nullable(Type.String()),
+        /**
+         * What the agent is of: `task`, `subtask`, `subagent` and others, and `member` for a
+         * project member's main agent. An open set, sent only by Happy Cloud.
+         */
+        ownerKind: Type.Optional(Type.String()),
         /** `null` when no agent manages this one; otherwise the managing parent. */
         parentAgentId: Nullable(cuid2Schema),
         /** The open question when the run is waiting on the person. */
@@ -213,10 +223,19 @@ export const agentSchema = Type.Recursive((agent) =>
         subagents: Type.Object({ running: Type.Integer(), total: Type.Integer() }),
         /** A user-interactive, parent-managed subtask. Absent means false on older daemons. */
         subtask: Type.Optional(Type.Boolean()),
-        /** Direct non-archived subtasks, recursively. Absent on older compatible daemons. */
+        /**
+         * Direct non-archived subtasks, recursively, and in a project's own agent its members'
+         * main agents beside them (`ownerKind: "member"`, which are no subtasks). Absent on
+         * older compatible daemons.
+         */
         subtasks: Type.Optional(Type.Array(agent)),
         /** Order among the subtask's siblings; `null` until ordered, absent on older daemons. */
         subtaskOrderKey: Type.Optional(Nullable(Type.String())),
+        /**
+         * A thread's type, `thread` or a project's `coordinator`; null for any other agent. An
+         * open set: one unknown here is an ordinary thread. Sent only by Happy Cloud.
+         */
+        threadType: Type.Optional(Nullable(Type.String())),
         title: Nullable(Type.String()),
         /** `"idle"` while no title has been generated yet. */
         titleStatus: Type.Union([Type.Literal("idle"), Type.Literal("ready")]),

@@ -77,6 +77,14 @@ const GO_TO: readonly NewTabGoTo[] = [
     },
 ];
 
+const PROJECT: NewTabCreate = {
+    id: "project",
+    animation: "seedling",
+    label: "Project",
+    detail: "Work as a team",
+    onCreate: noop,
+};
+
 const CREATE: readonly NewTabCreate[] = [
     {
         id: "document",
@@ -267,6 +275,11 @@ function newTabScreen(
     );
 }
 
+/** The New Tab of a server with projects, on Thread. */
+export function newTabWithProjectScreen() {
+    return newTabScreen({ ...picker("thread"), project: PROJECT, create: CREATE }, {});
+}
+
 /** The window's content region in the 1280×800 design reference, sidebar deducted. */
 function region(children: ReactNode, mode: ThemeMode, size = { width: 1000, height: 640 }) {
     return (
@@ -392,6 +405,14 @@ export function NewTabPickerPage() {
                     })}
                 </Specimen>
             ))}
+            <Specimen
+                detail="light · a server with projects · Project second, right after Thread, made with one press"
+                label="With projects · light"
+                number={next()}
+                stage="app"
+            >
+                {region(newTabWithProjectScreen(), "light", { width: 1000, height: 760 })}
+            </Specimen>
             {([3, 8] as const).flatMap((count) =>
                 (["light", "dark"] as const).map((mode) => (
                     <Specimen

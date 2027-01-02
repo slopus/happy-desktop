@@ -525,6 +525,8 @@ export interface HappyAgentDirectoryDeps {
     readonly conversationOpen: (
         happyAgentId: string,
         location: HappyAgentSessionLocation,
+        /** It takes the place of the address the window is on. */
+        replace?: boolean,
     ) => Promise<void> | void;
     readonly groupOpen: (happyAgentId: string, groupId: string) => void;
     /**
@@ -1715,8 +1717,10 @@ export function happyAgentDirectoryStoreCreate(
             terminalColorScheme: deps.terminalColorScheme,
             ...(deps.viewersActivity ? { viewersActivity: deps.viewersActivity } : {}),
             deps: {
-                conversationOpen: (location) =>
-                    deps.conversationOpen(happyAgent.entry.id, location),
+                conversationOpen: (location, replace) =>
+                    replace
+                        ? deps.conversationOpen(happyAgent.entry.id, location, true)
+                        : deps.conversationOpen(happyAgent.entry.id, location),
                 groupOpen: (groupId) => deps.groupOpen(happyAgent.entry.id, groupId),
                 groupForget: (groupId) => deps.groupForget(happyAgent.entry.id, groupId),
                 subtasksForget: (removed, open) =>

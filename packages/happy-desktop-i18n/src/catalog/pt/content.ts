@@ -563,6 +563,9 @@ export default translation<"pt", typeof en>()({
             "As pessoas que você adicionar terão esta pasta na barra lateral e poderão alterá-la. O que há de privado nela continua privado.",
         documentNote:
             "As pessoas que você adicionar podem ler e editar este documento e toda a conversa dele, e pedir ao agente dele que faça coisas em seu nome.",
+        shareProject: "Compartilhar projeto",
+        projectNote:
+            "As pessoas que você adicionar podem ler este projeto e escrever para todos os agentes dele. Cada uma tem ali um agente próprio.",
         removePerson: "Remover {name}",
         hasAccess: "Tem acesso",
         owner: "Proprietário",

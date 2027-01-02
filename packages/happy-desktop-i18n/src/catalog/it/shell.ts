@@ -289,6 +289,8 @@ export default translation<"it", typeof en>()({
         taskTitle: "Crea un nuovo thread",
         taskLede:
             "Un’attività è un lavoro, grande o piccolo. Può coinvolgere più progetti e affidare parti a sottoattività.",
+        taskLedeRepositories:
+            "Un’attività è un lavoro, grande o piccolo. Può coinvolgere più repository e affidare parti a sottoattività.",
         bugReplay: "Riproduci di nuovo il corvo",
         bugTitle: "Crea una segnalazione di bug",
         bugLede:
@@ -1086,6 +1088,31 @@ export default translation<"it", typeof en>()({
             "Pubblica dove legge il tuo team. Scegli uno dei tuoi canali, oppure scrivi il nome di uno nuovo: verrà creato quando invii.",
         dmTitle: "Invia un messaggio diretto",
         dmLede: "Scrivi a una persona o a più persone insieme. La conversazione si apre appena invii.",
+    },
+    teamProject: {
+        label: "Progetto",
+        detail: "Lavora in gruppo",
+        untitled: "Nuovo progetto",
+        tabYou: "{name} (tu)",
+        coordinator: "Coordinamento",
+        stop: "Interrompi “{name}”",
+        actsFor: "Agisce per conto di {name}",
+        otherPeople: "Altre persone",
+        agentOf: "Agente di {name}",
+        messageOwn: "Scrivi al tuo agente",
+        messageOther: "Scrivi all’agente di {name}",
+        messageCoordinator: "Scrivi al coordinamento",
+        ownEmpty:
+            "Questo è il tuo agente nel progetto. Fa ricerche veloci e avvia thread per il lavoro vero e proprio.",
+        otherEmpty: "Questo è l’agente di {name} nel progetto. Nessuno gli ha ancora scritto.",
+        coordinatorEmpty:
+            "L’agente di coordinamento aiuta tutti a lavorare insieme. Chiedigli chi sta facendo cosa o di avviare un thread per qualcosa che avete concordato.",
+        leave: "Esci dal progetto",
+        leaveTitle: "Uscire da “{name}”?",
+        leaveBody:
+            "Il tuo agente e i thread che agiscono per tuo conto si interrompono e vengono archiviati. Se torni, avrai un nuovo agente.",
+        leaveConfirm: "Esci",
+        agentFailed: "Impossibile aprire questo agente",
     },
     widgetCard: {
         open: "Apri {name}",

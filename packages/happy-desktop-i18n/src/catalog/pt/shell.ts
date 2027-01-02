@@ -289,6 +289,8 @@ export default translation<"pt", typeof en>()({
         taskTitle: "Criar uma nova conversa",
         taskLede:
             "Uma tarefa é um trabalho, grande ou pequeno. Ela pode abranger vários projetos e delegar partes a subtarefas.",
+        taskLedeRepositories:
+            "Uma tarefa é um trabalho, grande ou pequeno. Ela pode abranger vários repositórios e delegar partes a subtarefas.",
         bugReplay: "Reproduzir o corvo de novo",
         bugTitle: "Criar um relatório de bug",
         bugLede:
@@ -1084,6 +1086,31 @@ export default translation<"pt", typeof en>()({
             "Publique onde sua equipe lê. Escolha um dos seus canais ou digite o nome de um novo, e ele será criado quando você enviar.",
         dmTitle: "Envie uma mensagem direta",
         dmLede: "Escreva para uma pessoa ou para várias de uma vez. A conversa abre assim que você envia.",
+    },
+    teamProject: {
+        label: "Projeto",
+        detail: "Trabalhe em equipe",
+        untitled: "Novo projeto",
+        tabYou: "{name} (você)",
+        coordinator: "Coordenação",
+        stop: "Parar “{name}”",
+        actsFor: "Age em nome de {name}",
+        otherPeople: "Outras pessoas",
+        agentOf: "Agente de {name}",
+        messageOwn: "Escreva para o seu agente",
+        messageOther: "Escreva para o agente de {name}",
+        messageCoordinator: "Escreva para a coordenação",
+        ownEmpty:
+            "Este é o seu agente no projeto. Ele faz consultas rápidas e inicia conversas para o trabalho de verdade.",
+        otherEmpty: "Este é o agente de {name} no projeto. Ninguém escreveu para ele ainda.",
+        coordinatorEmpty:
+            "O agente de coordenação ajuda todo mundo a trabalhar em conjunto. Pergunte quem está fazendo o quê ou peça que ele inicie uma conversa para algo que vocês combinaram.",
+        leave: "Sair do projeto",
+        leaveTitle: "Sair de “{name}”?",
+        leaveBody:
+            "O seu agente e as conversas que agem em seu nome param e são arquivados. Se você voltar, terá um novo agente.",
+        leaveConfirm: "Sair",
+        agentFailed: "Não foi possível abrir este agente",
     },
     widgetCard: {
         open: "Abrir {name}",

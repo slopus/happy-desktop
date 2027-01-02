@@ -57,10 +57,12 @@ export function TaskWindow(props: {
     readonly sidebarCollapsed?: boolean;
     /** The chat in main; a stand-in for one where absent. */
     readonly main?: ReactNode;
-    /** The chat's header controls; its link alone where absent. */
+    /** The chat's header controls; its link alone where absent, and none for `null`, whose main holds its own. */
     readonly mainControls?: ReactNode;
     /** The tab in front stands its own `⋯` in the strip, as an artifact does. */
     readonly viewLane?: boolean;
+    /** The sidebar's own sections and the row open among them; an ordinary task's where absent. */
+    readonly sidebar?: { readonly sections: SidebarSection[]; readonly activeId: string };
     readonly children: ReactNode;
 }) {
     return (
@@ -68,14 +70,14 @@ export function TaskWindow(props: {
             navigationChrome="integrated"
             sidebar={
                 <Sidebar
-                    activeItemId="task-launch"
+                    activeItemId={props.sidebar?.activeId ?? "task-launch"}
                     brand={false}
                     composeLabel="New task"
                     onCompose={noop}
                     onItemReorder={noop}
                     onItemSelect={noop}
                     searchRow={{ label: "Search", onOpen: noop }}
-                    sections={sections}
+                    sections={props.sidebar?.sections ?? sections}
                 />
             }
             sidebarCollapsedLayout="overlay"
@@ -98,21 +100,25 @@ export function TaskWindow(props: {
                         />
                     )
                 }
-                mainControls={{
-                    label: "People and sharing",
-                    content: props.mainControls ?? (
-                        <Tooltip label="Copy link" placement="bottom">
-                            <Button
-                                aria-label="Copy link"
-                                icon="link"
-                                iconOnly
-                                onClick={noop}
-                                size="small"
-                                variant="ghost"
-                            />
-                        </Tooltip>
-                    ),
-                }}
+                {...(props.mainControls === null
+                    ? {}
+                    : {
+                          mainControls: {
+                              label: "People and sharing",
+                              content: props.mainControls ?? (
+                                  <Tooltip label="Copy link" placement="bottom">
+                                      <Button
+                                          aria-label="Copy link"
+                                          icon="link"
+                                          iconOnly
+                                          onClick={noop}
+                                          size="small"
+                                          variant="ghost"
+                                      />
+                                  </Tooltip>
+                              ),
+                          },
+                      })}
                 mainReadableWidth={420}
                 onSideCollapsedChange={noop}
                 side={

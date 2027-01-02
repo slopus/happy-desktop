@@ -341,6 +341,7 @@ export interface HappyAgentSession {
     readonly questMissions: () => import("happy-desktop-state").HappyAgentQuestMissions | undefined;
     readonly links: () => import("happy-desktop-state").HappyAgentLinksStore | undefined;
     readonly taskContents: () => import("happy-desktop-state").HappyAgentTaskContents | undefined;
+    readonly teamProjects: () => import("happy-desktop-state").HappyAgentTeamProjects | undefined;
     /** The reader's feed on this Happy Agent, materialized as its surfaces open. */
     readonly feed: import("happy-desktop-state").HappyAgentFeed;
     /** Agents' live activities, on Happy Cloud; undefined elsewhere. */
@@ -415,7 +416,11 @@ export interface HappyAgentSession {
 }
 
 export interface HappyAgentSessionDeps {
-    readonly conversationOpen: (location: HappyAgentSessionLocation) => Promise<void> | void;
+    readonly conversationOpen: (
+        location: HappyAgentSessionLocation,
+        /** It takes the place of the address the window is on. */
+        replace?: boolean,
+    ) => Promise<void> | void;
     readonly groupOpen: (groupId: string) => void;
     /**
      * Takes a group gone from the host's catalog, or closed by the reader here,
@@ -1225,7 +1230,9 @@ export function happyAgentConnectionOpen(input: {
                 output: (event) => {
                     switch (event.type) {
                         case "conversationOpenRequested": {
-                            const opened = input.deps.conversationOpen(event.location);
+                            const opened = event.replace
+                                ? input.deps.conversationOpen(event.location, true)
+                                : input.deps.conversationOpen(event.location);
                             const appended = event.draftAppended;
                             // Text added from outside the conversation is
                             // written on from where it ends.
@@ -1404,6 +1411,7 @@ export function happyAgentConnectionOpen(input: {
                     questMissions: () => client.questMissions(),
                     links: () => client.links(),
                     taskContents: () => client.taskContents(),
+                    teamProjects: () => client.teamProjects(),
                     feed: client.feed(),
                     activities: () => client.activities(),
                     previews: () => client.previews(),

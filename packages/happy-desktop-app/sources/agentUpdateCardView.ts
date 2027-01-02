@@ -1,4 +1,5 @@
 import {
+    happyAgentBotSubtaskName,
     happyAgentBotSubtasks,
     type HappyAgentBot,
     type HappyAgentProjectGroup,
@@ -115,7 +116,7 @@ function conversationFind(
             return { groupId: task.workspaceId, name: task.name };
     for (const subtask of happyAgentBotSubtasks([...catalog.bots, ...tasks]))
         if (subtask.conversation.id === sessionId)
-            return { groupId: subtask.workspaceId, name: subtask.conversation.title };
+            return { groupId: subtask.workspaceId, name: happyAgentBotSubtaskName(subtask) };
     for (const project of catalog.projects) {
         const own = project.conversations.find((one) => one.id === sessionId);
         if (own) return { groupId: project.id, name: own.title };

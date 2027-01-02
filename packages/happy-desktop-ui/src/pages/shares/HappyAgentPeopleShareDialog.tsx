@@ -26,7 +26,7 @@ export interface HappyAgentPeopleShareDialogProps {
 }
 
 /**
- * Share folder and Share document: one list of the people on the server,
+ * Share folder, Share document and Share project: one list of the people on the server,
  * those who have it already first and checked, the rest to pick, and Share.
  * It gives no link and writes to no chat. A refusal is said beside Share,
  * where it moves nothing.
@@ -35,7 +35,12 @@ export function HappyAgentPeopleShareDialog(props: HappyAgentPeopleShareDialogPr
     const { dialog } = props;
     const { target } = dialog;
     const words = t().content.shares;
-    const document = target.kind === "document";
+    const said = {
+        folder: { icon: "folder", title: words.shareFolder, note: words.folderNote },
+        document: { icon: "doc", title: words.shareDocument, note: words.documentNote },
+        project: { icon: "users", title: words.shareProject, note: words.projectNote },
+    } as const;
+    const { icon, title, note } = said[target.kind];
     const standing = new Map<string, HappyMessagingPersonStanding>();
     for (const userId of dialog.people)
         standing.set(userId, {
@@ -78,15 +83,13 @@ export function HappyAgentPeopleShareDialog(props: HappyAgentPeopleShareDialogPr
                     </>
                 }
                 frame="anchored"
-                icon={document ? "doc" : "folder"}
+                icon={icon}
                 onClose={props.onClose}
                 size="medium"
-                title={document ? words.shareDocument : words.shareFolder}
+                title={title}
             >
                 <div className="happy-people-share" data-happy-desktop-ui="people-share">
-                    <p className="happy-people-share__note">
-                        {document ? words.documentNote : words.folderNote}
-                    </p>
+                    <p className="happy-people-share__note">{note}</p>
                     {dialog.status === "loading" ? null : (
                         <HappyMessagingPeoplePicker
                             disabled={dialog.saving || !dialog.canShare}

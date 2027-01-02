@@ -88,6 +88,11 @@ export type NewTabPickerProps = {
      * keeps its shape.
      */
     readonly messagingUnavailable?: string;
+    /**
+     * A project, made with one press as `create`'s things are, but standing
+     * second, right after Thread. Absent, none is offered.
+     */
+    readonly project?: NewTabCreate;
     /** What else can be started here, made with one press; none, and no row for it. */
     readonly create?: readonly NewTabCreate[];
     /** Why the last of `create` was not made; the page says it in place of its lede. */
@@ -142,6 +147,37 @@ function CardScene(props: { readonly name: LottieSceneName; readonly chosen?: bo
             {...(props.chosen === undefined ? {} : { replayWhen: props.chosen })}
             size={32}
         />
+    );
+}
+
+/** A thing made with one press: a button among the kinds, never chosen. */
+function CreateCard({ entry }: { readonly entry: NewTabCreate }) {
+    return (
+        <button
+            className="happy-new-tab__card"
+            data-create={entry.id}
+            data-happy-desktop-ui="new-tab-create"
+            disabled={entry.unavailable !== undefined}
+            onClick={(event) => {
+                const card = event.currentTarget;
+                entry.onCreate(() => card.isConnected);
+            }}
+            title={entry.unavailable}
+            type="button"
+        >
+            <span className="happy-new-tab__card-mark" aria-hidden="true">
+                <CardScene name={entry.animation} />
+            </span>
+            <span className="happy-new-tab__card-lines">
+                <span className="happy-new-tab__card-label">{entry.label}</span>
+                <span className="happy-new-tab__card-detail">
+                    {entry.unavailable ?? entry.detail}
+                </span>
+            </span>
+            <span className="happy-new-tab__card-arrow" aria-hidden="true">
+                <Icon name="plus" size={14} />
+            </span>
+        </button>
     );
 }
 
@@ -266,9 +302,9 @@ function NewTabFinder(props: NewTabFinderProps & { readonly kind: NewTabKind }) 
  * composer.
  *
  * Two groups. The first chooses what the composer below writes: a Thread with
- * an agent, a message in a Channel, or a DM; under those three, on every kind,
- * stand the things made with one press, a document or a todo list, where the
- * server keeps them. The second is one slot of fixed
+ * an agent, a message in a Channel, or a DM; among them, on every kind, stand
+ * the things made with one press, where the server keeps them: a project right
+ * after Thread, a document and a todo list after the three. The second is one slot of fixed
  * size under it: on Thread, the places a tab can turn into instead (Spaces,
  * Plugins, Automations); on Channel and DM, a finder whose pick is where the
  * message goes. Neither group changes size or position with the choice, so
@@ -295,7 +331,7 @@ export function NewTabPicker(props: NewTabPickerProps) {
                     {kinds().map((entry) => {
                         const unavailable =
                             entry.kind !== "thread" ? props.messagingUnavailable : undefined;
-                        return (
+                        const card = (
                             <button
                                 aria-checked={props.kind === entry.kind}
                                 className="happy-new-tab__card"
@@ -323,37 +359,15 @@ export function NewTabPicker(props: NewTabPickerProps) {
                                 </span>
                             </button>
                         );
+                        return entry.kind === "thread" && props.project
+                            ? [card, <CreateCard entry={props.project} key="project" />]
+                            : card;
                     })}
                 </div>
                 {props.create && props.create.length > 0 ? (
                     <div className="happy-new-tab__creates" data-happy-desktop-ui="new-tab-creates">
                         {props.create.map((entry) => (
-                            <button
-                                className="happy-new-tab__card"
-                                data-create={entry.id}
-                                data-happy-desktop-ui="new-tab-create"
-                                disabled={entry.unavailable !== undefined}
-                                key={entry.id}
-                                onClick={(event) => {
-                                    const card = event.currentTarget;
-                                    entry.onCreate(() => card.isConnected);
-                                }}
-                                title={entry.unavailable}
-                                type="button"
-                            >
-                                <span className="happy-new-tab__card-mark" aria-hidden="true">
-                                    <CardScene name={entry.animation} />
-                                </span>
-                                <span className="happy-new-tab__card-lines">
-                                    <span className="happy-new-tab__card-label">{entry.label}</span>
-                                    <span className="happy-new-tab__card-detail">
-                                        {entry.unavailable ?? entry.detail}
-                                    </span>
-                                </span>
-                                <span className="happy-new-tab__card-arrow" aria-hidden="true">
-                                    <Icon name="plus" size={14} />
-                                </span>
-                            </button>
+                            <CreateCard entry={entry} key={entry.id} />
                         ))}
                     </div>
                 ) : null}

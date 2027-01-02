@@ -289,6 +289,8 @@ export default translation<"de", typeof en>()({
         taskTitle: "Neuen Thread erstellen",
         taskLede:
             "Eine Aufgabe ist ein Stück Arbeit, groß oder klein. Sie kann mehrere Projekte umfassen und Teile an Unteraufgaben abgeben.",
+        taskLedeRepositories:
+            "Eine Aufgabe ist ein Stück Arbeit, groß oder klein. Sie kann mehrere Repositorys umfassen und Teile an Unteraufgaben abgeben.",
         bugReplay: "Krähen-Animation erneut abspielen",
         bugTitle: "Fehlerbericht erstellen",
         bugLede:
@@ -1018,6 +1020,31 @@ export default translation<"de", typeof en>()({
             "Poste dort, wo dein Team liest. Wähle einen deiner Kanäle oder gib einen neuen Namen ein – der Kanal wird beim Senden erstellt.",
         dmTitle: "Direktnachricht senden",
         dmLede: "Schreib einer Person oder mehreren auf einmal. Die Unterhaltung öffnet sich, sobald du sendest.",
+    },
+    teamProject: {
+        label: "Projekt",
+        detail: "Im Team arbeiten",
+        untitled: "Neues Projekt",
+        tabYou: "{name} (du)",
+        coordinator: "Koordination",
+        stop: "„{name}“ stoppen",
+        actsFor: "Handelt für {name}",
+        otherPeople: "Andere Personen",
+        agentOf: "Agent von {name}",
+        messageOwn: "Nachricht an deinen Agenten",
+        messageOther: "Nachricht an den Agenten von {name}",
+        messageCoordinator: "Nachricht an die Koordination",
+        ownEmpty:
+            "Das ist dein Agent im Projekt. Er schlägt Dinge nach und startet Threads für die eigentliche Arbeit.",
+        otherEmpty: "Das ist der Agent von {name} im Projekt. Bisher hat ihm niemand geschrieben.",
+        coordinatorEmpty:
+            "Der Koordinationsagent hilft allen, zusammenzuarbeiten. Frag ihn, wer woran arbeitet, oder lass ihn einen Thread für etwas starten, das ihr vereinbart habt.",
+        leave: "Projekt verlassen",
+        leaveTitle: "„{name}“ verlassen?",
+        leaveBody:
+            "Dein Agent und die Threads, die für dich handeln, werden gestoppt und archiviert. Wenn du zurückkommst, erhältst du einen neuen Agenten.",
+        leaveConfirm: "Verlassen",
+        agentFailed: "Dieser Agent konnte nicht geöffnet werden",
     },
     widgetCard: {
         open: "{name} öffnen",

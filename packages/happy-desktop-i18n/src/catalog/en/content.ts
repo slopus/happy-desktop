@@ -527,6 +527,9 @@ export default source({
             "People you add get this folder in their sidebar and can change it. Private things in it stay private.",
         documentNote:
             "People you add can read and edit this document and its whole conversation, and ask its agent to do things on your behalf.",
+        shareProject: "Share project",
+        projectNote:
+            "People you add can read this project and write to every agent in it. Each of them gets an agent of their own there.",
         removePerson: "Remove {name}",
         hasAccess: "Has access",
         owner: "Owner",

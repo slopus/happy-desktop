@@ -281,6 +281,8 @@ export default translation<"ko", typeof en>()({
         taskTitle: "새 스레드 만들기",
         taskLede:
             "작업은 크든 작든 하나의 일이에요. 여러 프로젝트에 걸쳐 진행할 수 있고, 일부를 하위 작업에 맡길 수도 있어요.",
+        taskLedeRepositories:
+            "작업은 크든 작든 하나의 일이에요. 여러 저장소에 걸쳐 진행할 수 있고, 일부를 하위 작업에 맡길 수도 있어요.",
         bugReplay: "까마귀 애니메이션 다시 재생",
         bugTitle: "버그 신고 만들기",
         bugLede:
@@ -969,6 +971,31 @@ export default translation<"ko", typeof en>()({
             "팀이 읽는 곳에 게시하세요. 내 채널 중 하나를 고르거나 새 이름을 입력하면 보낼 때 채널이 만들어져요.",
         dmTitle: "다이렉트 메시지 보내기",
         dmLede: "한 사람에게, 또는 여러 사람에게 한 번에 쓸 수 있어요. 보내는 즉시 대화가 열려요.",
+    },
+    teamProject: {
+        label: "프로젝트",
+        detail: "팀으로 함께 작업",
+        untitled: "새 프로젝트",
+        tabYou: "{name}(나)",
+        coordinator: "코디네이터",
+        stop: "‘{name}’ 중지",
+        actsFor: "{name} 대신 작업",
+        otherPeople: "다른 사람",
+        agentOf: "{name}의 에이전트",
+        messageOwn: "내 에이전트에게 메시지 보내기",
+        messageOther: "{name}의 에이전트에게 메시지 보내기",
+        messageCoordinator: "코디네이터에게 메시지 보내기",
+        ownEmpty:
+            "이 프로젝트에서 내가 쓰는 에이전트예요. 간단한 내용은 바로 찾아보고, 본격적인 작업은 스레드를 시작해 진행해요.",
+        otherEmpty: "이 프로젝트에서 {name}의 에이전트예요. 아직 아무도 메시지를 보내지 않았어요.",
+        coordinatorEmpty:
+            "코디네이터는 모두가 함께 일하도록 도와요. 누가 무엇을 하는지 묻거나, 합의한 일의 스레드를 시작해 달라고 요청하세요.",
+        leave: "프로젝트 나가기",
+        leaveTitle: "‘{name}’에서 나갈까요?",
+        leaveBody:
+            "내 에이전트와 나를 대신해 작업하는 스레드가 중지되고 보관돼요. 다시 들어오면 새 에이전트가 생겨요.",
+        leaveConfirm: "나가기",
+        agentFailed: "이 에이전트를 열지 못했어요",
     },
     widgetCard: {
         open: "{name} 열기",

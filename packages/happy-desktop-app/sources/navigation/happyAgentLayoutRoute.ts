@@ -5,6 +5,7 @@ import {
     type HappyAgentSidebarVisitKey,
 } from "happy-desktop-state";
 import type { AppHappyAgentEntry } from "../AppHappyAgentView";
+import { taskOpens } from "../teamProjects";
 import type { HappyAgentRoute } from "./happyAgentRoute";
 
 /** The bot or task whose row an address inside its workspace, or a subtask's, belongs to. */
@@ -89,7 +90,7 @@ export function happyAgentRouteItem(
 /** Where opening an entry of the new sidebar goes; undefined for one this window does not hold. */
 export function happyAgentItemRoute(
     item: HappyAgentSidebarItemKey,
-    happyAgent: Pick<AppHappyAgentEntry, "id" | "bots" | "tasks">,
+    happyAgent: Pick<AppHappyAgentEntry, "id" | "bots" | "tasks" | "session">,
 ): HappyAgentRoute | undefined {
     const happyAgentId = happyAgent.id;
     const at = item.indexOf(":");
@@ -100,14 +101,14 @@ export function happyAgentItemRoute(
             const root = [
                 ...(item.startsWith("bot:") ? happyAgent.bots : (happyAgent.tasks ?? [])),
             ].find((entry) => entry.id === id);
-            return root
-                ? {
-                      kind: "chat",
-                      happyAgentId,
-                      groupId: root.workspaceId,
-                      chatId: root.conversation.id,
-                  }
-                : undefined;
+            if (!root) return undefined;
+            // A project opens on its reader's own agent, which it is taken to
+            // once it is made.
+            const chatId = "about" in root ? taskOpens(happyAgent, root) : root.conversation.id;
+            const groupId = root.workspaceId;
+            return chatId === undefined
+                ? { kind: "group", happyAgentId, groupId }
+                : { kind: "chat", happyAgentId, groupId, chatId };
         }
         case "channel":
             return { kind: "messagingChannel", happyAgentId, channelId: id };
@@ -188,7 +189,14 @@ export function happyAgentRouteVisit(
                     ...(happyAgent.tasks ?? []),
                     ...(happyAgent.taskVisiting ? [happyAgent.taskVisiting] : []),
                 ].map((task) => ({ key: `task:${task.id}` as const, bot: task })),
-            ].find(({ bot }) => bot.conversation.id === route.chatId);
+            ].find(
+                ({ bot }) =>
+                    bot.conversation.id === route.chatId ||
+                    // A project's main agents are the project.
+                    bot.subtasks.some(
+                        (entry) => entry.member === true && entry.conversation.id === route.chatId,
+                    ),
+            );
             return root?.key ?? `agent:${route.chatId}`;
         }
         default:

@@ -368,6 +368,8 @@ function subtasksProject(tasks: BotGroup["subtasks"]): readonly HappyAgentBotSub
             workspaceId: task.workspaceId as HappyAgentWorktreeId,
             path: task.path,
             ...(task.scope === undefined ? {} : { scope: task.scope }),
+            ...(task.member === undefined ? {} : { member: task.member }),
+            ...(task.actsForUserId === undefined ? {} : { actsForUserId: task.actsForUserId }),
             conversation: happyAgentConversationSummaryProject(conversation),
             subtasks: subtasksProject(task.subtasks),
         };

@@ -26,6 +26,7 @@ import {
     type HappyMessagingSnapshot,
     type HappyReference,
     type SubagentSummary,
+    happyAgentBotSubtaskName,
 } from "happy-desktop-state";
 import type {
     MessageArtifactPreview,
@@ -157,7 +158,7 @@ export function messageReferenceEntities(
     }
     for (const subtask of happyAgentBotSubtasks(openable)) {
         if (agents.has(subtask.conversation.id)) continue;
-        agentAdd(subtask.conversation, subtask.workspaceId);
+        agentAdd(subtask.conversation, subtask.workspaceId, happyAgentBotSubtaskName(subtask));
         if (!workspaces.has(subtask.workspaceId))
             workspaces.set(subtask.workspaceId, {
                 label: subtask.conversation.title,
@@ -198,7 +199,10 @@ export function messageReferenceAgentIsChat(
     if (entity === undefined && (read?.type === "private" || read?.type === "missing"))
         return false;
     const about = entity?.about ?? (read?.type === "ready" ? read.about : undefined);
-    return contents === undefined || happyAgentTaskContentShown(about, contents) === undefined;
+    if (contents === undefined) return true;
+    const held = happyAgentTaskContentShown(about, contents);
+    // A project's own agent is its coordinator, which is talked to as any is.
+    return held === undefined || held.kind === "project";
 }
 
 /** The Surfaces a reference can name, by ID, and where opening one goes. */

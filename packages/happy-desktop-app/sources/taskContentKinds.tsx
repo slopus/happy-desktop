@@ -27,6 +27,7 @@ import {
     HappyAgentDocumentSurface,
     HappyAgentTodoSurface,
 } from "./views/HappyAgentCollaborativeEditors";
+import { TEAM_PROJECT_FACE } from "./teamProjects";
 import { HappyAgentQuestTab, QuestWindowContext } from "./views/HappyAgentQuestMissionsSurface";
 
 /**
@@ -88,6 +89,18 @@ export const TASK_CONTENT_KINDS: Readonly<
             TaskContentKindEntry
         >
 > = {
+    // What it holds is its people's agents, over main: it has no page of its own.
+    project: {
+        icon: TEAM_PROJECT_FACE.icon,
+        animation: "seedling",
+        words: () => {
+            const words = t().shell.teamProject;
+            return { label: words.label, untitled: words.untitled };
+        },
+        detail: () => t().shell.teamProject.detail,
+        chat: () => ({ text: t().shell.teamProject.ownEmpty, suggestions: [] }),
+        view: () => null,
+    },
     document: {
         icon: "doc",
         animation: "memo",

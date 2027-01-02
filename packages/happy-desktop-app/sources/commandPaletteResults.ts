@@ -1,3 +1,4 @@
+import { happyAgentTeamProjectIs, happyAgentTeamProjectOpens } from "happy-desktop-state";
 import type { EntityIconTile } from "happy-desktop-ui";
 import { formatDate, t } from "happy-desktop-i18n";
 import type {
@@ -108,7 +109,8 @@ export type CommandPaletteCommand =
           readonly kind: "chatOpen";
           readonly happyAgentId: string;
           readonly groupId: string;
-          readonly chatId: string;
+          /** Absent for a project its reader has no agent in yet, which making one goes to. */
+          readonly chatId?: string;
           /** A closed session has to be restored before it can be addressed. */
           readonly archived: boolean;
       }
@@ -334,6 +336,8 @@ export interface CommandPaletteContext {
         readonly botsHidden: ReadonlySet<string>;
         readonly projectsHidden: boolean;
     };
+    /** The reader's user ID on a server with projects, which open on their own agent. */
+    readonly projectViewerId?: string;
     /**
      * The chats, files and artifacts this window has opened, most recently
      * first, as the workspace remembers them across launches. It is the one record of the
@@ -889,11 +893,11 @@ function workOffers(context: CommandPaletteContext): WorkOffer[] {
         offered.add(offer.row.id);
         offers.push(offer);
     };
-    const chatOpen = (groupId: string, chatId: string, archived = false) => ({
+    const chatOpen = (groupId: string, chatId: string | undefined, archived = false) => ({
         kind: "chatOpen" as const,
         happyAgentId,
         groupId,
-        chatId,
+        ...(chatId === undefined ? {} : { chatId }),
         archived,
     });
     // The checkouts a subtask works in are that subtask's, not rows of their own.
@@ -929,7 +933,12 @@ function workOffers(context: CommandPaletteContext): WorkOffer[] {
                       : // Whose task it is shows in its picture, not in words.
                         taskKindText(taskContentKindOf(task)),
                 glyph: taskGlyph(task),
-                command: chatOpen(task.workspaceId, task.conversation.id),
+                command: chatOpen(
+                    task.workspaceId,
+                    happyAgentTeamProjectIs(task)
+                        ? happyAgentTeamProjectOpens(task, context.projectViewerId)
+                        : task.conversation.id,
+                ),
             },
         });
     }

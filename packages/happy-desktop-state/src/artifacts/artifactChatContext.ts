@@ -1,6 +1,7 @@
 import { happyAgentBotSubtasks } from "../happyAgent/happyAgentBotSubtasks.js";
 import type { HappyAgentProjectGroup } from "../happyAgent/happyAgentProjectGroupProject.js";
 import type { HappyAgentBot, HappyAgentTask } from "../happyAgent/happyAgentTypes.js";
+import { happyAgentBotSubtaskName } from "../teamProjects/teamProject.js";
 import type { HappyAgentArtifactChatContext } from "./artifactCatalogStore.js";
 import type { HappyAgentArtifactNames } from "./artifactLabels.js";
 
@@ -83,7 +84,7 @@ export function happyAgentArtifactNames(
     }
     for (const root of [...places.bots, ...places.tasks]) titled(root.conversation);
     for (const subtask of happyAgentBotSubtasks([...places.bots, ...places.tasks]))
-        titled(subtask.conversation);
+        titled({ id: subtask.conversation.id, title: happyAgentBotSubtaskName(subtask) });
     return {
         bot: (botId) => places.bots.find((bot) => bot.id === botId)?.name,
         task: (taskId) => places.tasks.find((task) => task.id === taskId)?.name,

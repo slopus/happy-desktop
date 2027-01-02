@@ -1,6 +1,7 @@
 import {
     happyAgentBotAttention,
     happyAgentBotSubtasks,
+    happyAgentTeamProjectIs,
     projectsVisibilityConnection,
     type HappyAgentAttentionSnapshot,
     type ConversationSummary,
@@ -74,6 +75,8 @@ export function happyAgentListedConversations(
  * the tasks they have joined, and their projects' sessions always speak for
  * the window. A subtask, at any depth, speaks only while the reader has asked
  * for subtask dots, so the count never includes a row that wears no dot.
+ * A project's one row wears the dot of whichever of its agents has it, so all
+ * of them speak.
  */
 export function happyAgentNotifyingConversations(
     entry: HappyAgentDirectoryEntry,
@@ -87,7 +90,9 @@ export function happyAgentNotifyingConversations(
     const quiet = new Set([
         ...quietBots.map((bot) => bot.conversation.id),
         ...happyAgentBotSubtasks(
-            subtaskUnreadShown ? quietBots : [...entry.bots, ...entry.tasks],
+            subtaskUnreadShown
+                ? quietBots
+                : [...entry.bots, ...entry.tasks.filter((task) => !happyAgentTeamProjectIs(task))],
         ).map((task) => task.conversation.id),
     ]);
     return happyAgentListedConversations(entry, visibility, attention).filter(

@@ -526,6 +526,12 @@ export interface HappyAgentPanelStore {
         taskSide?: SharedTaskSide | null,
         /** Whether main shows what the task holds, its conversation standing in the pane. */
         taskContent?: boolean,
+        /**
+         * The project the conversation is one of. Its conversations each have
+         * a pane of their own in one window, so moving between them leaves the
+         * pane as wide and as open as it stood.
+         */
+        taskProject?: string,
     ): void;
 
     /**
@@ -717,6 +723,23 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     let terminalRefusal: string | undefined;
     let open = false;
     let taskSide: HappyAgentTaskSideSnapshot | undefined;
+    /** The project the pane's conversation is one of (`scopeApply`). */
+    let taskSideProject: string | undefined;
+    /**
+     * The widths taken over from the conversation beside, each with what the
+     * layout had stored then: one it stores later is the reader's own.
+     */
+    const taskSideWidths = new Map<
+        HappyAgentSessionId,
+        {
+            readonly stored: HappyAgentTaskLayoutSize | null | undefined;
+            readonly size: HappyAgentTaskLayoutSize | undefined;
+        }
+    >();
+    const sizeSame = (
+        left: HappyAgentTaskLayoutSize | null | undefined,
+        right: HappyAgentTaskLayoutSize | null | undefined,
+    ): boolean => happyAgentTaskLayoutSizeSame(left ?? undefined, right ?? undefined);
     const taskSideSet = (next: HappyAgentTaskSideSnapshot): void => {
         if (
             taskSide?.owner === next.owner &&
@@ -735,9 +758,36 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         owner: HappyAgentSessionId | undefined,
         shared: SharedTaskSide | null | undefined,
         content: boolean,
+        project: string | undefined,
     ): void => {
+        const beside =
+            project !== undefined && project === taskSideProject && taskSide?.owner !== owner
+                ? taskSide
+                : undefined;
+        taskSideProject = project;
         if (owner === undefined || shared === undefined) {
             taskSide = undefined;
+            return;
+        }
+        if (beside !== undefined) {
+            if (shared === null) sharedTaskSides.delete(owner);
+            else sharedTaskSides.set(owner, shared);
+            taskSideWidths.set(owner, { stored: shared?.size, size: beside.size });
+            const { size: _size, ...left } = taskSides.get(owner) ?? {
+                owner,
+                content,
+                front: "activity" as const,
+                startOpen: false,
+                startPlace: "local" as const,
+            };
+            taskSideSet({
+                ...left,
+                content,
+                shown: beside.shown,
+                // Activity lists the whole project, so it stays where it was.
+                front: beside.front === "activity" ? "activity" : left.front,
+                ...(beside.size === undefined ? {} : { size: beside.size }),
+            });
             return;
         }
         const before = sharedTaskSides.get(owner);
@@ -746,7 +796,10 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         else sharedTaskSides.set(owner, shared);
         // A new layout selection takes precedence over this window's own views,
         // but a fold, resize, or the same selection again does not.
-        const size = shared?.size ?? left?.size;
+        const width = taskSideWidths.get(owner);
+        const kept = width !== undefined && sizeSame(width.stored, shared?.size);
+        if (!kept) taskSideWidths.delete(owner);
+        const size = kept ? left?.size : (shared?.size ?? left?.size);
         // What the task holds comes to the front of the pane, which opens for
         // it: when the task is first shown, and when it turns into one on
         // screen. From then on the pane is the reader's to fold.
@@ -1791,10 +1844,11 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             nextTerminalRefusal,
             sharedTaskSide,
             taskContent = false,
+            taskProject,
         ) {
             if (disposed) return;
             terminalRefusal = nextTerminalRefusal;
-            taskSideApply(nextConversationId, sharedTaskSide, taskContent);
+            taskSideApply(nextConversationId, sharedTaskSide, taskContent, taskProject);
             const conversationChanged = conversationId !== nextConversationId;
             conversationId = nextConversationId;
             if (conversationChanged) {

@@ -1,6 +1,16 @@
 import { agentArchived } from "./agentArchived.js";
 import type { Agent } from "happy-desktop-client";
 
+/** Whether this is a project member's main agent, told apart by its owner kind alone. */
+export function agentMember(agent: Pick<Agent, "ownerKind">): boolean {
+    return agent.ownerKind === "member";
+}
+
+/** Whether its parent's tree lists this agent: a subtask, or a project member's main agent. */
+function agentListed(agent: Agent): boolean {
+    return agent.subtask === true || agentMember(agent);
+}
+
 /** The protocol carries this tree explicitly; hidden subagents never enter it. */
 export function agentTreeFind(root: Agent, id: string): Agent | undefined {
     if (root.id === id) return root;
@@ -21,7 +31,7 @@ export function agentTreeUpdate(root: Agent, agent: Agent): Agent {
     for (const child of previous) {
         if (child.id === agent.id) {
             present = true;
-            if (agentArchived(agent) || !agent.subtask || agent.parentAgentId !== root.id) {
+            if (agentArchived(agent) || !agentListed(agent) || agent.parentAgentId !== root.id) {
                 changed = true;
                 continue;
             }
@@ -30,7 +40,12 @@ export function agentTreeUpdate(root: Agent, agent: Agent): Agent {
         changed ||= next !== child;
         children.push(next);
     }
-    if (!present && agent.subtask && !agentArchived(agent) && agent.parentAgentId === root.id) {
+    if (
+        !present &&
+        agentListed(agent) &&
+        !agentArchived(agent) &&
+        agent.parentAgentId === root.id
+    ) {
         children.push(agent);
         changed = true;
     }
@@ -74,7 +89,7 @@ export function agentSubtasksNewest(agent: Agent, held: (id: string) => Agent | 
                 child.subtasks === undefined || known.subtasks === child.subtasks
                     ? known
                     : { ...known, subtasks: child.subtasks };
-            if (agentArchived(base) || !base.subtask || base.parentAgentId !== agent.id) {
+            if (agentArchived(base) || !agentListed(base) || base.parentAgentId !== agent.id) {
                 changed = true;
                 continue;
             }
