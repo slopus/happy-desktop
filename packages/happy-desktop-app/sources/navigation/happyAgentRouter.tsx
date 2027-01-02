@@ -2642,6 +2642,22 @@ export function happyAgentRouterHappyLinkOpen(
                 return linkRefused("notFound");
             happyAgentRouterSurfaceOpen(router, context, happyAgentId, reference.id);
             return LINK_OPENED;
+        // Each goes to it in Settings, as its row there opens it. Going there
+        // is all a link does: it joins, attaches and changes nothing.
+        case "computer":
+            if (session.computerMonitor?.(reference.id) === undefined)
+                return linkRefused("unsupported");
+            void router.navigate(settingsComputerMonitorTo(reference.id));
+            return LINK_OPENED;
+        case "repository": {
+            const repositories = session.repositories?.();
+            if (repositories === undefined) return linkRefused("unsupported");
+            // After the page is there, which is what shows the repository's dialog.
+            void router
+                .navigate({ params: { section: "repositories" }, to: "/settings/$section" })
+                .then(() => repositories.repositoryOpen(reference.id));
+            return LINK_OPENED;
+        }
         case "channel":
             if ((session.messaging?.()?.get().status ?? "unavailable") === "unavailable")
                 return linkRefused("unsupported");

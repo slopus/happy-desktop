@@ -67,7 +67,7 @@ import {
     type MessageReferenceSurfaces,
 } from "../messageReferences";
 import type { HappyAgentQuestPlace } from "../navigation/happyAgentRoute";
-import { AppChannelNamesContext } from "../sharesContext";
+import { AppChannelNamesContext, AppResourcesContext } from "../sharesContext";
 import { documentPersonTone } from "../documentPersonTone";
 import { HappyAgentDocumentSurface } from "./HappyAgentCollaborativeEditors";
 
@@ -203,6 +203,7 @@ function useQuestHost(window: QuestWindow, questId: string | null = null): Quest
         () => peopleStore?.get(),
     );
     const channelNames = use(AppChannelNamesContext);
+    const resources = use(AppResourcesContext);
     const entities = messageReferenceEntities(list);
     const people = peopleOf(window, messaging.people);
     const open = (url: string): void => questLinkOpen(window, url);
@@ -231,6 +232,7 @@ function useQuestHost(window: QuestWindow, questId: string | null = null): Quest
         agentName: (agentId) => entities.agents.get(agentId)?.label,
         onAgentOpen: (agentId) => window.onPageOpen(agentUrl(agentId)),
         references: messageReferencesCreate({
+            resources,
             instanceId: window.instanceId,
             webOrigin: window.webOrigin,
             titles,

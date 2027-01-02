@@ -1,5 +1,6 @@
 import { formatDate, t } from "happy-desktop-i18n";
 import {
+    happyAgentComputeOsName,
     type HappyAgentComputeApproval,
     type HappyAgentComputeMachine,
     type HappyAgentComputeMachineAdd,
@@ -170,19 +171,11 @@ function addStage(add: HappyAgentComputeMachineAdd): HappyAgentComputeMachineAdd
     }
 }
 
-const OS_NAMES: Readonly<Record<string, string>> = {
-    macos: "macOS",
-    linux: "Linux",
-    windows: "Windows",
-};
-
 function machineRow(
     machine: HappyAgentComputeMachine,
     policies: HappyAgentPoliciesSnapshot,
 ): HappyAgentComputeMachineRow {
-    const platform = [machine.os ? (OS_NAMES[machine.os] ?? machine.os) : undefined, machine.arch]
-        .filter(Boolean)
-        .join(" ");
+    const platform = [happyAgentComputeOsName(machine.os), machine.arch].filter(Boolean).join(" ");
     const detail = [
         machine.hostname !== machine.name ? machine.hostname : undefined,
         platform || undefined,

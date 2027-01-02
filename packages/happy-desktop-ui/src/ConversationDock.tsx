@@ -257,6 +257,10 @@ function mentionSubjectOf(subject: ComposerMentionSubject): {
             };
         case "space":
             return { icon: "space", description: t().conversation.dock.space };
+        case "computer":
+            return { icon: "computer", description: t().conversation.dock.computer };
+        case "repository":
+            return { icon: "repository", description: t().conversation.dock.repository };
         case "person":
             // A person wears their photo, or their initials, as everywhere else.
             return { description: t().conversation.dock.teammate };

@@ -38,6 +38,17 @@ export type HappyAgentComputeAccess = "manage" | "use" | "none";
 /** Where a machine stands; a revoked machine is no longer listed. */
 export type HappyAgentComputeMachineStatus = "online" | "offline" | "draining" | "enrolling";
 
+const OS_NAMES: Readonly<Record<string, string>> = {
+    macos: "macOS",
+    linux: "Linux",
+    windows: "Windows",
+};
+
+/** What a machine's system is called, as people write it; nothing until it reported one. */
+export function happyAgentComputeOsName(os: string | null): string | undefined {
+    return os === null ? undefined : (OS_NAMES[os] ?? os);
+}
+
 /** An agent placed on a computer; its title is null when the reader may not see it. */
 export interface HappyAgentComputeAgent {
     readonly agentId: string;

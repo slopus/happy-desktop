@@ -47,7 +47,11 @@ export type ComposerMentionSubject =
     /** Everyone in a channel at once, as `@channel` notifies them. */
     | { readonly kind: "everyone" }
     /** A channel among people, offered by `#`. */
-    | { readonly kind: "channel" };
+    | { readonly kind: "channel" }
+    /** A computer of a Happy Cloud server that agents join. */
+    | { readonly kind: "computer" }
+    /** A repository of a Happy Cloud server that agents check out. */
+    | { readonly kind: "repository" };
 
 /** One candidate offered for the active `@` or `#` mention token. */
 export interface ComposerMention {
