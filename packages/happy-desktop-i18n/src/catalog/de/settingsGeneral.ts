@@ -639,6 +639,9 @@ export default translation<"de", typeof en>()({
             "Der gespeicherte Schlüssel dieses Anbieters wird gelöscht. Ein Tunnel-Endpunkt verwendet seinen eigenen Schlüssel, falls er einen hat.",
         keysDeleted:
             "Diese gespeicherten Schlüssel des Anbieters werden gelöscht: {keys}. Ein Tunnel-Endpunkt verwendet seinen eigenen Schlüssel, falls er einen hat.",
+        keysReading: "Gespeicherte Schlüssel dieses Anbieters werden gelesen…",
+        keysUnread:
+            "Die gespeicherten Schlüssel dieses Anbieters konnten nicht gelesen werden. Die Umstellung auf einen Tunnel löscht sie, daher kann hier noch nicht gespeichert werden.",
         keyNotCopied:
             "Gib einen API-Schlüssel ein, falls dieser Server einen benötigt. Der Schlüssel des Tunnel-Endpunkts wird nicht übernommen.",
         endpoint: "Endpunkt",

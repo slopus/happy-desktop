@@ -50,10 +50,10 @@ export interface HappyAgentCustomProviderEditor {
     /** What the server stores for the provider being edited, once read. */
     readonly definition?: HappyAgentCustomProviderDefinition;
     /**
-     * The keys saved for the team's provider being edited, read with it: a move
-     * to a tunnel deletes them. Absent where a save deletes none.
+     * The keys saved for the team's provider being edited: a move to a tunnel
+     * deletes them, and waits for them. Absent where a save deletes none.
      */
-    readonly keys?: readonly HappyAgentCustomProviderKey[];
+    readonly keys?: HappyAgentCustomProviderKeys;
     readonly loading: boolean;
     readonly saving: boolean;
     readonly removing: boolean;
@@ -80,6 +80,11 @@ export interface HappyAgentCustomProviderEditor {
      */
     readonly test?: HappyAgentCustomProviderTest;
 }
+
+/** The saved keys a move to a tunnel deletes: being read, read, or not readable just now. */
+export type HappyAgentCustomProviderKeys =
+    | { readonly status: "loading" | "failed" }
+    | { readonly status: "loaded"; readonly list: readonly HappyAgentCustomProviderKey[] };
 
 /** One request through the open dialog's saved provider. */
 export type HappyAgentCustomProviderTest =
@@ -192,6 +197,8 @@ export interface HappyAgentProvidersStore {
     customProviderTunnelModelsLoad(route: HappyAgentCustomProviderTunnelRouteInput): void;
     /** Forgets the model list read for an endpoint the form no longer names. */
     customProviderModelsClear(): void;
+    /** Reads the keys a move to a tunnel deletes again, after that failed. */
+    customProviderKeysLoad(): void;
     /** Sends one request through the provider being edited, as it is saved. */
     customProviderTest(): void;
     /** Goes back from the test to the form; an answer still out is not shown. */
@@ -632,22 +639,34 @@ export function happyAgentProvidersStoreCreate(
         return { ...rest, ...change };
     };
 
-    /** The provider as stored, and the keys a move to a tunnel would delete. */
-    const editorRead = async (
+    /**
+     * Reads the keys a move of the open dialog's provider to a tunnel deletes.
+     * Only that move needs them, so nothing else waits for them or fails with them.
+     */
+    let keysAttempt = 0;
+    const editorKeysLoad = (
         api: HappyAgentProviderCredentialsApi,
-        scope: HappyAgentCloudScope,
         providerId: string,
-    ): Promise<
-        Pick<HappyAgentCustomProviderEditor, "definition" | "keys"> & {
-            readonly definition: HappyAgentCustomProviderDefinition;
-        }
-    > => {
-        const definition = await api.customProviderRead(scope, providerId);
-        return scope === "team" &&
-            definition.tunnelRoute === null &&
-            store.getState().tunnelProviders
-            ? { definition, keys: await api.customProviderKeysRead(providerId) }
-            : { definition };
+        editorUpdate = editorHere(),
+    ): void => {
+        const editor = store.getState().customProviderEditor;
+        if (
+            editor?.providerId !== providerId ||
+            editor.scope !== "team" ||
+            editor.definition?.tunnelRoute !== null ||
+            !store.getState().tunnelProviders
+        )
+            return;
+        const attempt = ++keysAttempt;
+        const settled = (keys: HappyAgentCustomProviderKeys): void => {
+            if (attempt === keysAttempt)
+                editorUpdate(providerId, (current) => ({ ...current, keys }));
+        };
+        settled({ status: "loading" });
+        void api.customProviderKeysRead(providerId).then(
+            (list) => settled({ status: "loaded", list }),
+            () => settled({ status: "failed" }),
+        );
     };
 
     /**
@@ -662,22 +681,24 @@ export function happyAgentProvidersStoreCreate(
         conflict: UserError,
         editorUpdate = editorHere(),
     ): void => {
-        void editorRead(api, scope, providerId).then(
-            (read) =>
+        void api.customProviderRead(scope, providerId).then(
+            (definition) => {
                 editorUpdate(providerId, ({ conflict: _read, keys: _shown, ...current }) => ({
                     ...current,
-                    ...read,
+                    definition,
                     saving: false,
                     // The server's own words ask to load what is loaded by now.
                     error: new UserError(
                         conflict.code === "credentials_changed" &&
-                            read.definition.version === current.definition?.version
+                            definition.version === current.definition?.version
                             ? t().desktop.providerCredentials.providerKeysChanged
-                            : providerChangeText(current.definition, read.definition),
+                            : providerChangeText(current.definition, definition),
                         conflict.code,
                         conflict,
                     ),
-                })),
+                }));
+                editorKeysLoad(api, providerId, editorUpdate);
+            },
             (error: unknown) =>
                 editorUpdate(providerId, (current) => ({
                     ...current,
@@ -1012,12 +1033,12 @@ export function happyAgentProvidersStoreCreate(
                 },
                 false,
             );
-            void editorRead(api, scope, providerId).then(
-                (read) => {
-                    const { definition } = read;
+            void api.customProviderRead(scope, providerId).then(
+                (definition) => {
                     editorUpdate(providerId, (editor) =>
-                        editorTested(editorClean(editor, { ...read, loading: false })),
+                        editorTested(editorClean(editor, { definition, loading: false })),
                     );
+                    editorKeysLoad(api, providerId, editorUpdate);
                     // Its stored endpoint and key say what it serves, to pick more from; a
                     // tunnel endpoint that can't be used now has nothing to say.
                     if (
@@ -1065,6 +1086,9 @@ export function happyAgentProvidersStoreCreate(
                 (editor.providerId && (!editor.definition || editor.providerId !== providerId))
             )
                 return;
+            // Nobody has seen yet what this move deletes.
+            const removes = "baseUrl" in input ? undefined : editor.keys;
+            if (removes && removes.status !== "loaded") return;
             if (
                 editor.scope === "private" &&
                 (input.protocol === "anthropic_messages" ||
@@ -1088,7 +1112,7 @@ export function happyAgentProvidersStoreCreate(
                     input,
                     {
                         version: editor.definition?.version,
-                        ...(editor.keys === undefined ? {} : { removes: editor.keys }),
+                        ...(removes === undefined ? {} : { removes: removes.list }),
                     },
                     editorUpdate,
                 );
@@ -1131,6 +1155,12 @@ export function happyAgentProvidersStoreCreate(
             if (disposed || !editor?.modelList) return;
             modelsAttempt += 1;
             editorUpdate(editor.providerId, ({ modelList: _cleared, ...rest }) => rest);
+        },
+        customProviderKeysLoad() {
+            const api = deps.credentials;
+            const editor = store.getState().customProviderEditor;
+            if (disposed || !api || !editor?.providerId || editor.keys?.status !== "failed") return;
+            editorKeysLoad(api, editor.providerId);
         },
         customProviderTest() {
             const api = deps.credentials;
@@ -1187,6 +1217,7 @@ export const happyAgentProvidersStoreNoop: HappyAgentProvidersStore = {
     customProviderModelsLoad: () => undefined,
     customProviderTunnelModelsLoad: () => undefined,
     customProviderModelsClear: () => undefined,
+    customProviderKeysLoad: () => undefined,
     customProviderTest: () => undefined,
     customProviderTestClose: () => undefined,
     [Symbol.dispose]: () => undefined,

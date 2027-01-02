@@ -644,6 +644,9 @@ export default translation<"es", typeof en>()({
             "Se eliminará la clave guardada de este proveedor. Un endpoint de túnel usa su propia clave, si la tiene.",
         keysDeleted:
             "Se eliminarán estas claves guardadas del proveedor: {keys}. Un endpoint de túnel usa su propia clave, si la tiene.",
+        keysReading: "Leyendo las claves guardadas de este proveedor…",
+        keysUnread:
+            "No se pudieron leer las claves guardadas de este proveedor. Pasarlo a un túnel las elimina, así que aún no se puede guardar aquí.",
         keyNotCopied:
             "Introduce una clave de API si este servidor la necesita. La clave del endpoint del túnel no se copia.",
         endpoint: "Endpoint",

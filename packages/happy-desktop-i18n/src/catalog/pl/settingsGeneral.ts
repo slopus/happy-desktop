@@ -651,6 +651,9 @@ export default translation<"pl", typeof en>()({
             "Zapisany klucz tego dostawcy zostanie usunięty. Punkt końcowy tunelu używa własnego klucza, jeśli go ma.",
         keysDeleted:
             "Te zapisane klucze dostawcy zostaną usunięte: {keys}. Punkt końcowy tunelu używa własnego klucza, jeśli go ma.",
+        keysReading: "Odczytywanie zapisanych kluczy tego dostawcy…",
+        keysUnread:
+            "Nie udało się odczytać zapisanych kluczy tego dostawcy. Przeniesienie go na tunel je usuwa, więc nie można tu jeszcze zapisać.",
         keyNotCopied:
             "Wpisz klucz API, jeśli ten serwer go wymaga. Klucz punktu końcowego tunelu nie jest kopiowany.",
         endpoint: "Punkt końcowy",

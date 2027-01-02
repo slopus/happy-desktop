@@ -118,6 +118,11 @@ function scopedTitle(scope: "private" | "team" | undefined, title: string): stri
     return `${scope === "private" ? words.personal : words.team} · ${title}`;
 }
 
+/** The saved keys of the provider being edited, by name. */
+export type HappyAgentCustomProviderSavedKeys =
+    | { readonly status: "loading" | "failed" }
+    | { readonly status: "loaded"; readonly names: readonly string[] };
+
 export interface HappyAgentCustomProviderDialogProps {
     readonly scope?: "private" | "team";
     /** The provider being edited; absent while a new one is added. */
@@ -126,8 +131,10 @@ export interface HappyAgentCustomProviderDialogProps {
     readonly values?: HappyAgentCustomProviderValues;
     /** Whether the provider being edited has a key; another server asks for it again, and a tunnel endpoint has its own. */
     readonly keySaved?: boolean;
-    /** The names of the keys a move to a tunnel deletes, where the server keeps several. */
-    readonly savedKeys?: readonly string[];
+    /** The keys a move to a tunnel deletes, where the server keeps several: that move waits for them. */
+    readonly savedKeys?: HappyAgentCustomProviderSavedKeys;
+    /** Reads them again. */
+    onSavedKeysLoad?: () => void;
     /** Whether this server lets an OpenAI-compatible endpoint be said to make images. */
     readonly endpointImages?: boolean;
     readonly loading: boolean;
@@ -453,11 +460,20 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
             !happyAgentEndpointServerSame(props.values.baseUrl ?? "", draft.baseUrl));
     /** A tunnel endpoint has its own key, so only another public address asks for it here. */
     const keyAgain = moved && !tunnelled && storedRoute === undefined && props.keySaved === true;
-    /** What a move to a tunnel deletes, as the form stands. */
-    const keysDeleted =
-        !tunnelled || storedRoute !== undefined
-            ? 0
-            : (props.savedKeys?.length ?? (props.keySaved === true ? 1 : 0));
+    const toTunnel = editing && tunnelled && storedRoute === undefined;
+    /** The move can't be saved before the keys it deletes are shown. */
+    const keysUnknown =
+        toTunnel && props.savedKeys !== undefined && props.savedKeys.status !== "loaded";
+    /** The keys a move to a tunnel deletes, as the form stands; one that has no name here is "". */
+    const keysDeleted: readonly string[] = !toTunnel
+        ? []
+        : props.savedKeys === undefined
+          ? props.keySaved === true
+              ? [""]
+              : []
+          : props.savedKeys.status === "loaded"
+            ? props.savedKeys.names
+            : [];
     /** The key stored stays with the provider as the form stands. */
     const keyKept = editing && !moved;
     /* A custom Anthropic provider: a name, a URL and a key, and no models to list. */
@@ -474,7 +490,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
             ),
         });
     const submit = (): void => {
-        if (busy) return;
+        if (busy || keysUnknown) return;
         if (anthropic) {
             const baseUrl = draft.baseUrl.trim();
             const name = draft.name.trim();
@@ -661,6 +677,7 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
             <Button
                 disabled={
                     props.removing ||
+                    keysUnknown ||
                     (anthropic && !happyAgentProviderHeadersComplete(draft.headers))
                 }
                 loading={props.saving}
@@ -758,12 +775,28 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                                 {tunnelWords.throughHint}
                             </span>
                         ) : null}
-                        {keysDeleted > 0 ? (
+                        {keysUnknown ? (
+                            <Banner
+                                tone="warning"
+                                {...(props.savedKeys?.status === "failed" && props.onSavedKeysLoad
+                                    ? {
+                                          action: {
+                                              label: t().common.action.tryAgain,
+                                              onClick: props.onSavedKeysLoad,
+                                          },
+                                      }
+                                    : {})}
+                            >
+                                {props.savedKeys?.status === "failed"
+                                    ? tunnelWords.keysUnread
+                                    : tunnelWords.keysReading}
+                            </Banner>
+                        ) : keysDeleted.length > 0 ? (
                             <Banner tone="warning">
-                                {keysDeleted === 1
+                                {keysDeleted.length === 1
                                     ? tunnelWords.keyDeleted
                                     : tunnelWords.keysDeleted({
-                                          keys: props.savedKeys!.join(", "),
+                                          keys: keysDeleted.join(", "),
                                       })}
                             </Banner>
                         ) : null}

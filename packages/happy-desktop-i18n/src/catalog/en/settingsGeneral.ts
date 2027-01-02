@@ -618,6 +618,9 @@ export default source({
             "This provider's saved key will be deleted. A tunnel endpoint uses its own key, if it has one.",
         keysDeleted:
             "These saved keys of this provider will be deleted: {keys}. A tunnel endpoint uses its own key, if it has one.",
+        keysReading: "Reading this provider's saved keys…",
+        keysUnread:
+            "This provider's saved keys could not be read. Moving it to a tunnel deletes them, so it can't be saved here yet.",
         keyNotCopied:
             "Enter an API key if this server needs one. The tunnel endpoint's key is not copied.",
         endpoint: "Endpoint",

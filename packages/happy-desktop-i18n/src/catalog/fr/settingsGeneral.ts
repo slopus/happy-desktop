@@ -650,6 +650,9 @@ export default translation<"fr", typeof en>()({
             "La clé enregistrée de ce fournisseur sera supprimée. Un point de terminaison de tunnel utilise sa propre clé, s’il en a une.",
         keysDeleted:
             "Ces clés enregistrées du fournisseur seront supprimées : {keys}. Un point de terminaison de tunnel utilise sa propre clé, s’il en a une.",
+        keysReading: "Lecture des clés enregistrées de ce fournisseur…",
+        keysUnread:
+            "Impossible de lire les clés enregistrées de ce fournisseur. Le passer à un tunnel les supprime, il ne peut donc pas encore être enregistré ici.",
         keyNotCopied:
             "Saisissez une clé d’API si ce serveur en demande une. La clé du point de terminaison du tunnel n’est pas copiée.",
         endpoint: "Point de terminaison",

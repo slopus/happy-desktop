@@ -321,8 +321,10 @@ function conversation(w) {
             const end = Date.now() + REPLY;
             while (Date.now() < end && lengths.size < pieces) {
                 const now = await last();
-                if (now.text !== "" && now.id !== before.id) lengths.add(now.text.length);
-                else if (
+                if (now.text !== "" && now.id !== before.id) {
+                    lengths.add(now.text.length);
+                    if (!(await stop.isVisible())) break;
+                } else if (
                     lengths.size === 0 &&
                     !(await stop.isVisible()) &&
                     Date.now() > end - REPLY + 15_000
@@ -821,7 +823,28 @@ async function move() {
     const before = await keys();
     const named = before.map(({ label }) => label).join(", ");
     await until(async () => w.page.getByText("Team to move").first().isVisible());
-    await moveOpen(w, "Team to move");
+    // Only the move needs the keys: while they can't be read, anything else is still saved.
+    const unread = (url) => url.pathname === `${team}/credentials`;
+    await w.page.route(unread, (route) =>
+        route.fulfill({ status: 503, json: { error: { code: "unavailable", message: "Later." } } }),
+    );
+    await providerEdit(w, "Team to move");
+    await w.fill("Name", "Team to move on");
+    await w.press("Save", w.dialog());
+    const renamed = await until(
+        async () => (await w.api("GET", team)).body.name === "Team to move on",
+    );
+    check("with its keys unreadable, a provider is still renamed", renamed);
+    await until(async () => (await w.page.getByRole("dialog").count()) === 0);
+    await moveOpen(w, "Team to move on");
+    check(
+        "but not moved",
+        (await w.waitText("This provider's saved keys could not be read.")) &&
+            (await w.dialog().getByRole("button", { name: "Save", exact: true }).isDisabled()),
+    );
+    await w.picture("move-keys-unread");
+    await w.page.unroute(unread);
+    await w.press("Try again", w.dialog());
     check("with several keys, the form names them", await w.waitText(named), named);
     await endpointAdd(w, { name: "Check team server", address: gym.GYM_MODEL_URL, secret: key });
     await w.press("Add endpoint", w.dialog());

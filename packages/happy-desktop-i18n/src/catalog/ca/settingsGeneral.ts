@@ -653,6 +653,9 @@ export default translation<"ca", typeof en>()({
             "La clau desada d'aquest proveïdor s'eliminarà. Un punt d'accés de túnel fa servir la seva pròpia clau, si en té.",
         keysDeleted:
             "S'eliminaran aquestes claus desades del proveïdor: {keys}. Un punt d'accés de túnel fa servir la seva pròpia clau, si en té.",
+        keysReading: "S'estan llegint les claus desades d'aquest proveïdor…",
+        keysUnread:
+            "No s'han pogut llegir les claus desades d'aquest proveïdor. Passar-lo a un túnel les elimina, així que encara no es pot desar aquí.",
         keyNotCopied:
             "Introdueix una clau d'API si aquest servidor en necessita. La clau del punt d'accés del túnel no es copia.",
         endpoint: "Punt d'accés",

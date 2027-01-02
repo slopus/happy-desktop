@@ -636,6 +636,9 @@ export default translation<"pt", typeof en>()({
             "A chave salva deste provedor será excluída. Um endpoint de túnel usa a própria chave, se tiver uma.",
         keysDeleted:
             "Estas chaves salvas do provedor serão excluídas: {keys}. Um endpoint de túnel usa a própria chave, se tiver uma.",
+        keysReading: "Lendo as chaves salvas deste provedor…",
+        keysUnread:
+            "Não foi possível ler as chaves salvas deste provedor. Passá-lo para um túnel as exclui, então ainda não dá para salvar aqui.",
         keyNotCopied:
             "Insira uma chave de API se este servidor precisar de uma. A chave do endpoint do túnel não é copiada.",
         endpoint: "Endpoint",

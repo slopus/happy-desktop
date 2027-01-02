@@ -4398,6 +4398,7 @@ export function AppCustomProviderDialog(props: {
                 : {})}
             onTunnelModelsLoad={(route) => providersStore.customProviderTunnelModelsLoad(route)}
             onModelsClear={() => providersStore.customProviderModelsClear()}
+            onSavedKeysLoad={() => providersStore.customProviderKeysLoad()}
             onTest={() => providersStore.customProviderTest()}
             onTestClose={() => providersStore.customProviderTestClose()}
             onClose={() => providersStore.customProviderEditorClose()}
@@ -4461,7 +4462,17 @@ function customProviderDialogValues(
         ...(definition
             ? {
                   keySaved: definition.keySaved,
-                  ...(editor.keys ? { savedKeys: editor.keys.map(({ label }) => label) } : {}),
+                  ...(editor.keys
+                      ? {
+                            savedKeys:
+                                editor.keys.status === "loaded"
+                                    ? {
+                                          status: "loaded",
+                                          names: editor.keys.list.map(({ label }) => label),
+                                      }
+                                    : { status: editor.keys.status },
+                        }
+                      : {}),
                   values: {
                       providerId: definition.providerId,
                       name: definition.name,

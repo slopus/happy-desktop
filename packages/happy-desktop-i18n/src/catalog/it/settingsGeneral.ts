@@ -645,6 +645,9 @@ export default translation<"it", typeof en>()({
             "La chiave salvata di questo provider verrà eliminata. Un endpoint del tunnel usa la propria chiave, se ne ha una.",
         keysDeleted:
             "Queste chiavi salvate del provider verranno eliminate: {keys}. Un endpoint del tunnel usa la propria chiave, se ne ha una.",
+        keysReading: "Lettura delle chiavi salvate di questo provider…",
+        keysUnread:
+            "Impossibile leggere le chiavi salvate di questo provider. Il passaggio a un tunnel le elimina, quindi qui non si può ancora salvare.",
         keyNotCopied:
             "Inserisci una chiave API se questo server la richiede. La chiave dell’endpoint del tunnel non viene copiata.",
         endpoint: "Endpoint",
