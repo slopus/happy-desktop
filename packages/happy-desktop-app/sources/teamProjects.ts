@@ -107,7 +107,7 @@ export interface TeamProjectView {
     /** What the reader opened as tabs after the people's (`teamProjectThreadTabs`). */
     readonly threadTabs: readonly HappyAgentTeamProjectTab[];
     /** What an app's tab is called and wears; an app the reader may not open gives neither. */
-    readonly appFace: (app: HappyAgentProjectOverviewApp) => TeamProjectAppFace | undefined;
+    readonly appFace?: (app: HappyAgentProjectOverviewApp) => TeamProjectAppFace | undefined;
     /** The open conversation and what it is called once read, for a thread its tree no longer lists. */
     readonly open?: { readonly id: string; readonly title: string | undefined };
 }
@@ -185,7 +185,7 @@ function teamProjectThreadTabs(
     );
     return threadTabs.flatMap((id): TabItem[] => {
         if (typeof id !== "string") {
-            const face = appFace(id);
+            const face = appFace?.(id);
             return [
                 {
                     id: projectOverviewAppTabId(id),
