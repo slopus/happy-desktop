@@ -706,6 +706,7 @@ export default translation<"pl", typeof en>()({
         access: "Dostęp",
         configuration: "Konfiguracja",
         agents: "Agenci",
+        monitoring: "Monitorowanie",
         routes: "Trasy",
     },
     repositories: {
@@ -943,8 +944,6 @@ export default translation<"pl", typeof en>()({
         noSandboxNote: "Polecenia agentów działają tu z pełnym dostępem.",
         fullAccessOnly: "Działają tu tylko polecenia z pełnym dostępem.",
         fullAccessOnlyReason: "Działają tu tylko polecenia z pełnym dostępem. {reason}",
-        monitor: "Monitoruj",
-        manage: "Zarządzaj",
         unavailable: "Zasoby obliczeniowe niedostępne",
         reading: "Odczytywanie zasobów obliczeniowych…",
         addComputer: "Dodaj komputer",

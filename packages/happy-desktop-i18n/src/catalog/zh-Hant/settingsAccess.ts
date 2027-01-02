@@ -595,6 +595,7 @@ export default translation<"zh-Hant", typeof en>()({
         access: "存取",
         configuration: "設定",
         agents: "代理程式",
+        monitoring: "監控",
         routes: "路由",
     },
     repositories: {
@@ -802,8 +803,6 @@ export default translation<"zh-Hant", typeof en>()({
         noSandboxNote: "代理程式的指令在此處以完全存取權限執行。",
         fullAccessOnly: "此處只執行擁有完全存取權限的指令。",
         fullAccessOnlyReason: "此處只執行擁有完全存取權限的指令。{reason}",
-        monitor: "監控",
-        manage: "管理",
         unavailable: "運算資源不可用",
         reading: "正在讀取運算資源…",
         addComputer: "新增電腦",

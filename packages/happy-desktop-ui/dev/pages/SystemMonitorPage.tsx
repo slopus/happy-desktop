@@ -215,7 +215,7 @@ const INITIAL = {
     processSort: HAPPY_AGENT_SYSTEM_MONITOR_PROCESS_SORT,
     processRows: [],
 };
-const ready: HappyAgentSystemMonitorSnapshot = {
+export const ready: HappyAgentSystemMonitorSnapshot = {
     ...INITIAL,
     status: "ready",
     sample,

@@ -1995,9 +1995,6 @@ function HappyAgentSettingsRoute() {
                     to: "/people/$happyAgentId/$userId",
                 })
             }
-            onComputerMonitorOpen={(computerId) =>
-                void navigate(settingsComputerMonitorTo(computerId))
-            }
             onClusterSecretOpen={(secretId) =>
                 void navigate({ params: { secretId }, to: "/settings/secrets/$secretId" })
             }

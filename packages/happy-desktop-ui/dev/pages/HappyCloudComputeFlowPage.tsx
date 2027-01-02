@@ -15,7 +15,9 @@ import {
     type HappyAgentComputeMachineRow,
 } from "../../src";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
+import { HappyAgentSystemMonitorSurfacePage } from "../../src/pages/surfaces/HappyAgentSystemMonitorSurfacePage";
 import { HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES } from "./happyAgentSettingsFixtures";
+import { ready as monitorReady } from "./SystemMonitorPage";
 
 /** The component plan this page documents. */
 export const componentNumber = "P-042";
@@ -168,7 +170,6 @@ function List(props: {
             loading={false}
             machines={shown.filter((machine) => machine.id !== props.without)}
             onMachineAdd={noop}
-            onMachineMonitorOpen={noop}
             onMachineOpen={noop}
             onRequestAnswer={noop}
             requests={props.requests ?? []}
@@ -208,6 +209,15 @@ function Detail(props: Partial<HappyAgentComputeMachineDialogProps>) {
             }}
             machine={machine}
             maxConcurrency={null}
+            monitoring={
+                <HappyAgentSystemMonitorSurfacePage
+                    embedded
+                    monitor={monitorReady}
+                    onProcessFilterChange={noop}
+                    onProcessSortChange={noop}
+                    subject="computer"
+                />
+            }
             onAgentRemove={noop}
             onClose={noop}
             onConcurrencyChange={noop}
@@ -407,6 +417,10 @@ export function HappyCloudComputeFlowPage() {
                 screen="21-delete-already"
             >
                 <List actionNotice="build-01 was already deleted." add="any" without="m1" />
+            </Screen>
+            <Screen detail="a computer's live telemetry" number="22" screen="22-monitoring">
+                <List add="any" />
+                <Detail defaultSection="monitoring" />
             </Screen>
         </ComponentPage>
     );

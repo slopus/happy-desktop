@@ -5448,6 +5448,10 @@ const creationNoop = () => CREATION_NONE;
  */
 interface ActivitySettingsDialogs {
     readonly compute?: HappyAgentComputeStore;
+    /** A computer's live telemetry, for its dialog's Monitoring section. */
+    readonly computerMonitor?: (
+        computerId: string,
+    ) => import("happy-desktop-state").HappyAgentSystemMonitorStore | undefined;
     readonly repositories?: HappyAgentRepositoriesStore;
     readonly policies?: HappyAgentPoliciesStore;
     readonly plugins?: HappyAgentPluginsStore;
@@ -5460,6 +5464,7 @@ interface ActivitySettingsDialogs {
 function activitySettingsDialogsOf(
     session: {
         readonly compute?: () => HappyAgentComputeStore | undefined;
+        readonly computerMonitor?: ActivitySettingsDialogs["computerMonitor"];
         readonly repositories?: () => HappyAgentRepositoriesStore | undefined;
         readonly policies?: () => HappyAgentPoliciesStore | undefined;
         readonly plugins?: () => HappyAgentPluginsStore | undefined;
@@ -5473,6 +5478,7 @@ function activitySettingsDialogsOf(
     const plugins = session.plugins?.();
     return {
         ...(compute ? { compute } : {}),
+        ...(session.computerMonitor ? { computerMonitor: session.computerMonitor } : {}),
         ...(repositories ? { repositories } : {}),
         ...(policies ? { policies } : {}),
         ...(plugins ? { plugins } : {}),
@@ -23493,6 +23499,9 @@ function HappyAgentPanelBody(
             </TransferZone>
             {computeDialog ? (
                 <AppComputeMachineDialogs
+                    {...(dialogs?.computerMonitor
+                        ? { machineMonitor: dialogs.computerMonitor }
+                        : {})}
                     policies={policies}
                     snapshot={compute}
                     store={computeStore}

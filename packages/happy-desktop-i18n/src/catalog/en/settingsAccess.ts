@@ -617,6 +617,7 @@ export default source({
         access: "Access",
         configuration: "Configuration",
         agents: "Agents",
+        monitoring: "Monitoring",
         routes: "Routes",
     },
     repositories: {
@@ -829,8 +830,6 @@ export default source({
         noSandboxNote: "Agents’ commands run here with full access.",
         fullAccessOnly: "Only full-access commands run here.",
         fullAccessOnlyReason: "Only full-access commands run here. {reason}",
-        monitor: "Monitor",
-        manage: "Manage",
         unavailable: "Compute unavailable",
         reading: "Reading the compute…",
         addComputer: "Add computer",

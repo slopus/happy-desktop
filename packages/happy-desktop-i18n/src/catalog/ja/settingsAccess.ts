@@ -633,6 +633,7 @@ export default translation<"ja", typeof en>()({
         access: "アクセス",
         configuration: "構成",
         agents: "エージェント",
+        monitoring: "モニタリング",
         routes: "ルート",
     },
     repositories: {
@@ -844,8 +845,6 @@ export default translation<"ja", typeof en>()({
         noSandboxNote: "ここでは、エージェントのコマンドはフルアクセスで実行されます。",
         fullAccessOnly: "ここでは、フルアクセスのコマンドのみ実行されます。",
         fullAccessOnlyReason: "ここでは、フルアクセスのコマンドのみ実行されます。{reason}",
-        monitor: "モニター",
-        manage: "管理",
         unavailable: "コンピュートを利用できません",
         reading: "コンピュートを読み込んでいます…",
         addComputer: "コンピュータを追加",

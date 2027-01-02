@@ -2314,6 +2314,21 @@ button.happy-agent-members__row:focus-visible {
     border-bottom: 1px solid var(--divider);
 }
 
+/* A computer's row opens its dialog. */
+button.happy-agent-compute__row {
+    border: 0;
+    border-bottom: 1px solid var(--divider);
+    background: none;
+    color: var(--text-secondary);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+button.happy-agent-compute__row:hover .happy-agent-compute__name {
+    text-decoration: underline;
+}
+
 .happy-agent-compute__text {
     display: flex;
     flex: 1 1 0%;

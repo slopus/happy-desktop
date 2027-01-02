@@ -595,6 +595,7 @@ export default translation<"zh-Hans", typeof en>()({
         access: "访问",
         configuration: "配置",
         agents: "智能体",
+        monitoring: "监控",
         routes: "路由",
     },
     repositories: {
@@ -801,8 +802,6 @@ export default translation<"zh-Hans", typeof en>()({
         noSandboxNote: "智能体的命令在此处以完全访问权限运行。",
         fullAccessOnly: "此处只运行拥有完全访问权限的命令。",
         fullAccessOnlyReason: "此处只运行拥有完全访问权限的命令。{reason}",
-        monitor: "监控",
-        manage: "管理",
         unavailable: "算力不可用",
         reading: "正在读取算力…",
         addComputer: "添加计算机",

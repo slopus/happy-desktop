@@ -1,10 +1,11 @@
 import { t } from "happy-desktop-i18n";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { CopyButton } from "../../CopyButton";
 import { EmptyState } from "../../EmptyState";
+import { Icon } from "../../Icon";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { ModalSections, type ModalSection } from "../../ModalSections";
@@ -92,9 +93,8 @@ export interface HappyAgentComputeSettingsProps {
     /** Why the last answer or removal did not go through. */
     readonly actionError?: string;
     onMachineAdd: () => void;
+    /** Opens a machine's dialog; its whole row does. */
     onMachineOpen: (machineId: string) => void;
-    /** Opens a machine's live system monitor; offered on every row where given. */
-    onMachineMonitorOpen?: (machineId: string) => void;
     onRequestAnswer: (key: string, approve: boolean) => void;
     /** The Sandboxes group under the installed computers; absent where the server rents none. */
     readonly sandboxes?: HappyAgentComputeSandboxesProps;
@@ -268,13 +268,16 @@ function HappyAgentComputeTags(props: { readonly machine: HappyAgentComputeMachi
 function HappyAgentComputeMachineItem(props: {
     readonly machine: HappyAgentComputeMachineRow;
     onOpen: (machineId: string) => void;
-    onMonitorOpen?: (machineId: string) => void;
 }) {
     const words = t().settingsAccess.compute;
-    const onMonitorOpen = props.onMonitorOpen;
     const machine = props.machine;
     return (
-        <Box className="happy-agent-compute__row" data-happy-desktop-ui="compute-machine">
+        <button
+            className="happy-agent-compute__row"
+            data-happy-desktop-ui="compute-machine"
+            onClick={() => props.onOpen(machine.id)}
+            type="button"
+        >
             <IconTile ionicon={OS_GLYPH[machine.os]} tone={OS_TONE[machine.os]} />
             <span className="happy-agent-compute__text">
                 <span className="happy-agent-compute__title">
@@ -304,21 +307,12 @@ function HappyAgentComputeMachineItem(props: {
                     </span>
                 ) : null}
             </span>
-            <span className="happy-agent-compute__row-actions">
-                {onMonitorOpen ? (
-                    <Button onClick={() => onMonitorOpen(machine.id)} size="small" variant="ghost">
-                        {words.monitor}
-                    </Button>
-                ) : null}
-                <Button onClick={() => props.onOpen(machine.id)} size="small" variant="ghost">
-                    {machine.manageable ? words.manage : t().settingsAccess.policies.details}
-                </Button>
-            </span>
             <span className="happy-agent-compute__status" data-status={machine.status}>
                 <span className="happy-agent-compute__dot" />
                 {words.status({ status: machine.status })}
             </span>
-        </Box>
+            <Icon name="chevron-right" size={14} />
+        </button>
     );
 }
 
@@ -448,9 +442,6 @@ export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps)
                                 key={machine.id}
                                 machine={machine}
                                 onOpen={props.onMachineOpen}
-                                {...(props.onMachineMonitorOpen
-                                    ? { onMonitorOpen: props.onMachineMonitorOpen }
-                                    : {})}
                             />
                         ))
                     )}
@@ -492,14 +483,22 @@ export interface HappyAgentComputeMachineEditDraft {
     readonly concurrency: string;
 }
 
-/** The sections of a machine's dialog; `policies` only where one covers it. */
-export type HappyAgentComputeMachineSectionId = "general" | "agents" | "policies";
+/**
+ * The sections of a machine's dialog; `monitoring` only where its telemetry
+ * can be read, `policies` only where one covers it.
+ */
+export type HappyAgentComputeMachineSectionId = "general" | "agents" | "monitoring" | "policies";
 
 export interface HappyAgentComputeMachineDialogProps {
     /** The section it opens on; `general` when absent. */
     readonly defaultSection?: HappyAgentComputeMachineSectionId;
     readonly machine: HappyAgentComputeMachineRow;
     readonly agents: readonly HappyAgentComputeMachineAgentRow[];
+    /**
+     * Its live telemetry, mounted only while Monitoring is the open section, so
+     * nothing is read before then; absent where the server offers none.
+     */
+    readonly monitoring?: ReactNode;
     /** The most agents it may take at once; null when its operator set no ceiling. */
     readonly maxConcurrency: number | null;
     /** Shown only where `machine.manageable`. */
@@ -522,7 +521,7 @@ export interface HappyAgentComputeMachineDialogProps {
 
 /**
  * One machine, in sections: what it is and who it is for, the agents on it,
- * and the policies covering it. A reader who may manage it also changes its
+ * its live telemetry, and the policies covering it. A reader who may manage it also changes its
  * name, description and how many agents it takes at once; Save stands under
  * every section and saves them all.
  */
@@ -534,13 +533,26 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
         props.defaultSection ?? "general",
     );
     const policies = machine.policy?.policies ?? [];
-    // The policies may stop covering it while their section is open.
-    const section = chosen === "policies" && policies.length === 0 ? "general" : chosen;
+    const monitored = props.monitoring !== undefined;
+    // What a section shows may stop being offered while it is open.
+    const section =
+        (chosen === "policies" && policies.length === 0) || (chosen === "monitoring" && !monitored)
+            ? "general"
+            : chosen;
     const sections: readonly (ModalSection & {
         readonly id: HappyAgentComputeMachineSectionId;
     })[] = [
         { id: "general", label: sectionWords.general, icon: "settings" },
         { id: "agents", label: sectionWords.agents, icon: "agents" },
+        ...(monitored
+            ? [
+                  {
+                      id: "monitoring" as const,
+                      label: sectionWords.monitoring,
+                      icon: "pulse" as const,
+                  },
+              ]
+            : []),
         ...(policies.length === 0
             ? []
             : [
@@ -735,6 +747,8 @@ export function HappyAgentComputeMachineDialog(props: HappyAgentComputeMachineDi
                                     />
                                 ) : null}
                             </>
+                        ) : section === "monitoring" ? (
+                            props.monitoring
                         ) : (
                             <HappyAgentPolicySection policies={policies} />
                         )}

@@ -93,7 +93,7 @@ async function confirmationOpen() {
     const row = (await view.findByText("build-01")).closest(
         '[data-happy-desktop-ui="compute-machine"]',
     ) as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: "Manage" }));
+    fireEvent.click(row);
     fireEvent.click(
         within(view.getByRole("dialog", { name: "build-01" })).getByRole("button", {
             name: "Delete…",

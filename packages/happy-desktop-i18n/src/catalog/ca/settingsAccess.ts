@@ -666,6 +666,7 @@ export default translation<"ca", typeof en>()({
         access: "Accés",
         configuration: "Configuració",
         agents: "Agents",
+        monitoring: "Supervisió",
         routes: "Rutes",
     },
     repositories: {
@@ -897,8 +898,6 @@ export default translation<"ca", typeof en>()({
         noSandboxNote: "Aquí les ordres dels agents s'executen amb accés complet.",
         fullAccessOnly: "Aquí només s'executen ordres amb accés complet.",
         fullAccessOnlyReason: "Aquí només s'executen ordres amb accés complet. {reason}",
-        monitor: "Supervisa",
-        manage: "Gestiona",
         unavailable: "La computació no està disponible",
         reading: "S'està llegint la computació…",
         addComputer: "Afegeix un ordinador",

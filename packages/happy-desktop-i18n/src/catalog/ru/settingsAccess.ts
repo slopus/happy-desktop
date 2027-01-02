@@ -704,6 +704,7 @@ export default translation<"ru", typeof en>()({
         access: "Доступ",
         configuration: "Конфигурация",
         agents: "Агенты",
+        monitoring: "Мониторинг",
         routes: "Маршруты",
     },
     repositories: {
@@ -942,8 +943,6 @@ export default translation<"ru", typeof en>()({
         noSandboxNote: "Команды агентов выполняются здесь с полным доступом.",
         fullAccessOnly: "Здесь выполняются только команды с полным доступом.",
         fullAccessOnlyReason: "Здесь выполняются только команды с полным доступом. {reason}",
-        monitor: "Мониторинг",
-        manage: "Управление",
         unavailable: "Вычислительные ресурсы недоступны",
         reading: "Чтение вычислительных ресурсов…",
         addComputer: "Добавить компьютер",

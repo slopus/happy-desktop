@@ -618,6 +618,7 @@ export default translation<"ko", typeof en>()({
         access: "접근",
         configuration: "구성",
         agents: "에이전트",
+        monitoring: "모니터링",
         routes: "라우트",
     },
     repositories: {
@@ -828,8 +829,6 @@ export default translation<"ko", typeof en>()({
         noSandboxNote: "여기서는 에이전트의 명령어가 전체 접근 권한으로 실행돼요.",
         fullAccessOnly: "여기서는 전체 접근 권한이 있는 명령어만 실행돼요.",
         fullAccessOnlyReason: "여기서는 전체 접근 권한이 있는 명령어만 실행돼요. {reason}",
-        monitor: "모니터링",
-        manage: "관리",
         unavailable: "컴퓨팅 정보를 불러올 수 없음",
         reading: "컴퓨팅 읽는 중…",
         addComputer: "컴퓨터 추가",

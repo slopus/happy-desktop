@@ -647,6 +647,7 @@ export default translation<"de", typeof en>()({
         access: "Zugriff",
         configuration: "Konfiguration",
         agents: "Agenten",
+        monitoring: "Überwachung",
         routes: "Routen",
     },
     repositories: {
@@ -867,8 +868,6 @@ export default translation<"de", typeof en>()({
         noSandboxNote: "Befehle der Agenten laufen hier mit vollem Zugriff.",
         fullAccessOnly: "Hier laufen nur Befehle mit vollem Zugriff.",
         fullAccessOnlyReason: "Hier laufen nur Befehle mit vollem Zugriff. {reason}",
-        monitor: "Überwachen",
-        manage: "Verwalten",
         unavailable: "Rechner nicht verfügbar",
         reading: "Rechner werden geladen…",
         addComputer: "Computer hinzufügen",
