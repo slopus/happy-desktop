@@ -99,6 +99,7 @@ function workspace(): HappyAgentWorkspaceStore {
         get: () => PANEL_CLOSED,
         subscribe: () => () => undefined,
         panelToggle: () => undefined,
+        tabFind: () => undefined,
         conversationApply: () => undefined,
         [Symbol.dispose]: () => undefined,
     } as unknown as HappyAgentPanelStore;
