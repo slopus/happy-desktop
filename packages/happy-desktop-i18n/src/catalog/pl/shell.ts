@@ -1141,6 +1141,7 @@ export default translation<"pl", typeof en>()({
         dmLede: "Napisz do jednej osoby albo do kilku naraz. Rozmowa otworzy się zaraz po wysłaniu.",
     },
     teamProject: {
+        onlyInvited: "Możesz to czytać tylko ty i zaproszone osoby",
         label: "Projekt",
         detail: "Pracuj w zespole",
         untitled: "Nowy projekt",

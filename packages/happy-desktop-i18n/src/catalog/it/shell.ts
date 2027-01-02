@@ -1090,6 +1090,7 @@ export default translation<"it", typeof en>()({
         dmLede: "Scrivi a una persona o a più persone insieme. La conversazione si apre appena invii.",
     },
     teamProject: {
+        onlyInvited: "Potete leggerlo solo tu e le persone invitate",
         label: "Progetto",
         detail: "Lavora in gruppo",
         untitled: "Nuovo progetto",

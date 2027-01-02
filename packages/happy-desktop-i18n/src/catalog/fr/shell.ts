@@ -1107,6 +1107,7 @@ export default translation<"fr", typeof en>()({
         dmLede: "Écrivez à une personne, ou à plusieurs à la fois. La conversation s’ouvre dès l’envoi.",
     },
     teamProject: {
+        onlyInvited: "Lisible uniquement par vous et les personnes invitées",
         label: "Projet",
         detail: "Travailler en équipe",
         untitled: "Nouveau projet",

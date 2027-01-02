@@ -696,6 +696,7 @@ export {
     HappyAgentPrivateTaskBar,
     type HappyAgentPrivateTaskBarProps,
 } from "./HappyAgentPrivateTaskBar";
+export { PrivateToggle, type PrivateToggleProps } from "./PrivateToggle";
 export {
     TaskAudienceSwitch,
     type TaskAudience,

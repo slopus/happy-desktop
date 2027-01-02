@@ -98,6 +98,7 @@ export type IconName =
     | "space"
     | "widget"
     | "pipeline"
+    | "project"
     | "package"
     | "dice"
     | "calendar"
@@ -266,6 +267,9 @@ const glyphs: Record<IconName, IconGlyph> = {
     // and joining. The network of nodes, not a chat or a single task.
     space: { set: "ionicons", name: "layers-outline" },
     pipeline: { set: "ionicons", name: "git-network-outline" },
+    // A Happy Cloud project: work several people carry, which has no people in
+    // its mark, since people say who something is shared with.
+    project: { set: "ionicons", name: "briefcase-outline" },
     // A widget: a live card of its own, kept among others on a board.
     widget: { set: "ionicons", name: "grid-outline" },
     // The shipped thing a contribution arrives in: a version of some code that

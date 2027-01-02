@@ -1,0 +1,7 @@
+/* C-430 PrivateToggle — set, the lock stands on the fill of a chosen thing. */
+
+.happy-private-toggle[aria-pressed="true"],
+.happy-private-toggle[aria-pressed="true"]:hover {
+    background: var(--surface-selected);
+    color: var(--text);
+}

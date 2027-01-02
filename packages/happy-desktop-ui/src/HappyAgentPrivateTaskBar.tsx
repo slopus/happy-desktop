@@ -11,6 +11,8 @@ import { taskSelfDestructChoices, type TaskSelfDestructChoice } from "./taskSelf
 export type HappyAgentPrivateTaskBarProps = {
     /** Its owner shared it with people, who read it too: it says so instead of Private. */
     shared?: boolean;
+    /** Who reads it, in the mark's tooltip, where neither "only you" nor `shared` says it. */
+    readers?: string;
     /** When the task deletes itself, in ms since the epoch; `null` without a timer. */
     selfDestructAt: number | null;
     /** The timer chosen for it here, checked in the timer's menu; absent, none is. */
@@ -66,7 +68,7 @@ export function HappyAgentPrivateTaskBar(props: HappyAgentPrivateTaskBarProps) {
         >
             <Tooltip
                 label={audience}
-                detail={props.shared ? words.onlyShared : words.onlyYou}
+                detail={props.readers ?? (props.shared ? words.onlyShared : words.onlyYou)}
                 placement="bottom"
             >
                 <span

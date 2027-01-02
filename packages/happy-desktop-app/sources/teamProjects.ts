@@ -17,8 +17,11 @@ import { ownerInitials } from "./agentFaces";
  * projects, which are folders on a computer.
  */
 
-/** The mark a project wears until it has a picture of its own. */
-export const TEAM_PROJECT_FACE = { initials: "", icon: "users", tint: "indigo" } as const;
+/**
+ * The mark a project wears until it has a picture of its own. Never people,
+ * which read as "shared": a project is that by default, and nothing says so.
+ */
+export const TEAM_PROJECT_FACE = { initials: "", icon: "project", tint: "indigo" } as const;
 
 /** The reader's own tab, the same one before and after their agent there is made. */
 export const TEAM_PROJECT_OWN_TAB = "team-project-own";

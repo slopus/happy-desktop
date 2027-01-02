@@ -1005,6 +1005,7 @@ export default source({
         dmLede: "Write to one person, or to a few at once. The conversation opens as soon as you send.",
     },
     teamProject: {
+        onlyInvited: "Only you and the people invited can read it",
         label: "Project",
         detail: "Work as a team",
         untitled: "New project",

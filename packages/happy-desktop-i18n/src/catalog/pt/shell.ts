@@ -1088,6 +1088,7 @@ export default translation<"pt", typeof en>()({
         dmLede: "Escreva para uma pessoa ou para várias de uma vez. A conversa abre assim que você envia.",
     },
     teamProject: {
+        onlyInvited: "Só você e as pessoas convidadas podem ler",
         label: "Projeto",
         detail: "Trabalhe em equipe",
         untitled: "Novo projeto",

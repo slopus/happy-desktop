@@ -1022,6 +1022,7 @@ export default translation<"de", typeof en>()({
         dmLede: "Schreib einer Person oder mehreren auf einmal. Die Unterhaltung öffnet sich, sobald du sendest.",
     },
     teamProject: {
+        onlyInvited: "Nur du und die eingeladenen Personen können es lesen",
         label: "Projekt",
         detail: "Im Team arbeiten",
         untitled: "Neues Projekt",

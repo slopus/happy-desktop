@@ -439,6 +439,7 @@ function taskProject(task: TaskGroup): HappyAgentTask {
         ...(task.canEdit === undefined ? {} : { canEdit: task.canEdit }),
         ...(task.draft === undefined ? {} : { draft: task.draft }),
         ...(task.private === undefined ? {} : { private: task.private }),
+        ...(task.sharedWith === undefined ? {} : { sharedWith: task.sharedWith }),
         ...(task.selfDestructAt === undefined ? {} : { selfDestructAt: task.selfDestructAt }),
         ...(task.membership === undefined
             ? {}

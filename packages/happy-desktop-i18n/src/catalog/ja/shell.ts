@@ -979,6 +979,7 @@ export default translation<"ja", typeof en>()({
         dmLede: "1人にも、数人にまとめても書けます。送信するとすぐに会話が開きます。",
     },
     teamProject: {
+        onlyInvited: "あなたと招待された人だけが閲覧できます",
         label: "プロジェクト",
         detail: "チームで作業する",
         untitled: "新しいプロジェクト",

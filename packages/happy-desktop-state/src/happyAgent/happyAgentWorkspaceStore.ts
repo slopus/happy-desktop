@@ -718,6 +718,8 @@ const HAPPY_AGENT_FILE_PREPROCESS_MAX_CONCURRENT_LOADS = 2;
  * and nothing announces it, so this is slow enough to be free and quick enough
  * that an editor installed this morning is in the menu this afternoon.
  */
+/** How long the event naming a main agent just made is waited for. */
+const TEAM_PROJECT_AGENT_LISTED_MS = 10_000;
 const OPEN_IN_TARGETS_REFRESH_MS = 60 * 60 * 1_000;
 /** How often the task's own files are read again while their listing is on screen. */
 const CONTEXT_REFRESH_MS = 5_000;
@@ -8397,6 +8399,31 @@ export function happyAgentWorkspaceStoreCreate(
         if (models.type === "ready" && models.defaultSelection !== undefined)
             list.taskDraftSelectionUpdate(sessionId, models.defaultSelection);
     };
+    /**
+     * Once the project's tree lists an agent just made, which it may do after
+     * the server answered: only then does a draft or a model given to it hold.
+     */
+    const teamProjectAgentListed = (groupId: HappyAgentGroupId, userId: string): Promise<void> =>
+        new Promise((resolve) => {
+            const listed = (): boolean => {
+                const project = teamProjectFind(groupId);
+                return (
+                    disposed ||
+                    project === undefined ||
+                    happyAgentTeamProjectOpens(project, userId) !== undefined
+                );
+            };
+            if (listed()) return resolve();
+            const finish = (): void => {
+                clearTimeout(late);
+                unsubscribe();
+                resolve();
+            };
+            const late = setTimeout(finish, TEAM_PROJECT_AGENT_LISTED_MS);
+            const unsubscribe = list.subscribe(() => {
+                if (listed()) finish();
+            });
+        });
     /** The reader's own agent in a project, made when they have none yet. */
     const teamProjectAgentEnsure = async (
         project: HappyAgentTask,
@@ -8407,7 +8434,9 @@ export function happyAgentWorkspaceStoreCreate(
         const held = happyAgentTeamProjectOpens(project, viewerId);
         if (held !== undefined) return held;
         const made = await projects.agentEnsure(project.conversation.id, viewerId);
-        if (made !== undefined && !disposed) teamProjectAgentStart(made);
+        if (made === undefined) return undefined;
+        await teamProjectAgentListed(project.workspaceId, viewerId);
+        if (!disposed) teamProjectAgentStart(made);
         return made;
     };
     /** The project whose own agent is being looked for, for the address the reader is on. */
@@ -12348,7 +12377,8 @@ export function happyAgentWorkspaceStoreCreate(
             void client
                 .teamProjects()
                 ?.agentEnsure(project.conversation.id, userId)
-                .then((made) => {
+                .then(async (made) => {
+                    if (made !== undefined) await teamProjectAgentListed(groupId, userId);
                     // Someone who went elsewhere meanwhile stays there.
                     if (
                         made !== undefined &&

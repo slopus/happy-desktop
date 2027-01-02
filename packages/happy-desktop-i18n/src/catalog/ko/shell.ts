@@ -973,6 +973,7 @@ export default translation<"ko", typeof en>()({
         dmLede: "한 사람에게, 또는 여러 사람에게 한 번에 쓸 수 있어요. 보내는 즉시 대화가 열려요.",
     },
     teamProject: {
+        onlyInvited: "나와 초대받은 사람만 읽을 수 있어요",
         label: "프로젝트",
         detail: "팀으로 함께 작업",
         untitled: "새 프로젝트",

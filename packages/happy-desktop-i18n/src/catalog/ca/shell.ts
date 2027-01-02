@@ -1102,6 +1102,7 @@ export default translation<"ca", typeof en>()({
         dmLede: "Escriu a una persona o a unes quantes alhora. La conversa s'obre tan bon punt envies.",
     },
     teamProject: {
+        onlyInvited: "Només ho podeu llegir tu i les persones convidades",
         label: "Projecte",
         detail: "Treballa en equip",
         untitled: "Projecte nou",

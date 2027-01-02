@@ -1677,12 +1677,14 @@ const subtaskActivityCache = new WeakMap<Agent, HappyAgentSubtaskActivity>();
 
 /**
  * What the interactive children of one agent are doing. Each agent of a project works and is
- * stopped by itself, so what the ones below it do is never said of it; the project's row asks
- * every agent of its tree (`happyAgentTeamProjectActivity`).
+ * stopped by itself, so a thread or main agent there is never said of the one above it, as the
+ * server's own counts leave it out; the project's row asks every agent of its tree
+ * (`happyAgentTeamProjectActivity`). Only a project's threads have a type.
  */
 function subtaskActivityOf(agent: Agent): HappyAgentSubtaskActivity | undefined {
-    if (agentMember(agent) || agent.threadType != null) return undefined;
-    const children = (agent.subtasks ?? []).filter((child) => !agentArchived(child));
+    const children = (agent.subtasks ?? []).filter(
+        (child) => !agentArchived(child) && !agentMember(child) && child.threadType == null,
+    );
     if (children.length === 0) return undefined;
     const cached = subtaskActivityCache.get(agent);
     if (cached) return cached;

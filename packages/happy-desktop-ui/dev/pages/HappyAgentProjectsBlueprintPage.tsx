@@ -13,7 +13,7 @@ import { HeaderPill } from "../../src/HeaderPill";
 import { happyAgentComposerModelControlProps } from "../../src/happyAgentComposerModelControl";
 import type { SidebarItem, SidebarSection } from "../../src/Sidebar";
 import { HappyAgentTaskContentChatEmpty } from "../../src/pages/taskContent/HappyAgentTaskContentChatEmpty";
-import { TaskAudienceSwitch } from "../../src/TaskAudienceSwitch";
+import { PrivateToggle } from "../../src/PrivateToggle";
 import { TabbedPane } from "../../src/TabbedPane";
 import type { TabItem } from "../../src/Tabs";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
@@ -33,7 +33,7 @@ const PEOPLE = {
     priya: { name: "Priya Raman", initials: "PR", seed: "priya" },
 } as const;
 
-const PROJECT_FACE = { icon: "users", tint: "indigo" } as const;
+const PROJECT_FACE = { icon: "project", tint: "indigo" } as const;
 
 /** The project as one row: its own icon and name, and how it stands inside. */
 const sidebar = (row: Partial<SidebarItem> = {}): SidebarSection[] => [
@@ -71,6 +71,7 @@ const sidebar = (row: Partial<SidebarItem> = {}): SidebarSection[] => [
                 label: "Hiring loop",
                 initials: "",
                 ...PROJECT_FACE,
+                mark: { icon: "lock", label: "Private", detail: words().onlyInvited },
                 status: "awaitingInput",
             },
             { id: "task-docs", initials: "OG", kind: "project", label: "Rewrite onboarding" },
@@ -391,7 +392,7 @@ export function HappyAgentProjectsBlueprintPage() {
                 {newTab(newTabWithProjectScreen())}
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Just opened: a draft, unnamed, on the reader's own agent. Shared or Private until the first message."
+                detail="Just opened: a draft, unnamed, on the reader's own agent. Until the first message a lock makes it private."
                 label="Blank project"
                 number="02"
                 screen="02-blank-project"
@@ -414,7 +415,7 @@ export function HappyAgentProjectsBlueprintPage() {
                     {
                         tabs: tabs().slice(0, 1),
                         threads: [],
-                        controls: <TaskAudienceSwitch onChange={noop} value="shared" />,
+                        controls: <PrivateToggle onChange={noop} value={false} />,
                         row: { label: words().untitled, labelPlaceholder: true, status: "ready" },
                         coordinator: {
                             ...coordinatorRow(),

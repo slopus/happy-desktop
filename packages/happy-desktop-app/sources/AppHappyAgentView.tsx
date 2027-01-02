@@ -543,6 +543,7 @@ import {
     type NewTabCreate,
     type NewTabPickerProps,
     HappyAgentPrivateTaskBar,
+    PrivateToggle,
     TaskAudienceSwitch,
     HappyAgentProjectCloneDialog,
     HappyAgentTaskBrowseDialog,
@@ -2295,15 +2296,18 @@ function taskSidebarItem(
             ? { meta: t().app.rows.draft, trailingWidth: TASK_DRAFT_MARK_WIDTH }
             : {}),
         // A private task wears a lock after its name, whoever made it so, and
-        // people once its owner shared it with some.
+        // people once its owner shared it with some. A project has the lock
+        // alone: one that is shared is as projects are, which nothing says.
         ...(task.private === true
             ? {
                   mark:
-                      task.sharedWith === undefined
+                      project || task.sharedWith === undefined
                           ? {
                                 icon: "lock" as const,
                                 label: t().app.providers.private,
-                                detail: t().app.rows.privateDetail,
+                                detail: project
+                                    ? t().shell.teamProject.onlyInvited
+                                    : t().app.rows.privateDetail,
                             }
                           : {
                                 icon: "users" as const,
@@ -14996,7 +15000,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                               props.workspace.taskSelfDestructUpdate(headTask.id, choice),
                       }
                     : {})}
-                shared={headTask.sharedWith !== undefined}
+                {...(teamProject === undefined
+                    ? { shared: headTask.sharedWith !== undefined }
+                    : { readers: t().shell.teamProject.onlyInvited })}
                 {...(openTaskSelfDestruct === undefined
                     ? {}
                     : { selfDestruct: openTaskSelfDestruct })}
@@ -15004,18 +15010,26 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             />
         ) : undefined;
     // A draft chooses who can read it in the header, beside the side pane's
-    // toggle: Shared or Private.
+    // toggle: Shared or Private. A project is shared unless its lock is set.
     const openTaskAudience =
         headTask !== undefined &&
         headTask.draft === true &&
         workspace.privateTasksSupported === true ? (
-            <TaskAudienceSwitch
-                {...(availability.online ? {} : { disabled: true })}
-                onChange={(value) =>
-                    props.workspace.taskPrivateUpdate(headTask.id, value === "private")
-                }
-                value={headTask.private === true ? "private" : "shared"}
-            />
+            teamProject !== undefined ? (
+                <PrivateToggle
+                    {...(availability.online ? {} : { disabled: true })}
+                    onChange={(value) => props.workspace.taskPrivateUpdate(headTask.id, value)}
+                    value={headTask.private === true}
+                />
+            ) : (
+                <TaskAudienceSwitch
+                    {...(availability.online ? {} : { disabled: true })}
+                    onChange={(value) =>
+                        props.workspace.taskPrivateUpdate(headTask.id, value === "private")
+                    }
+                    value={headTask.private === true ? "private" : "shared"}
+                />
+            )
         ) : undefined;
     // A draft thread is a New Tab while the window gives it one. What it turns
     // into takes its place: the destination opens, and the draft, if nothing
@@ -22421,7 +22435,7 @@ function happyAgentTeamProjectLeaveDialog(
                         </Button>
                     </>
                 }
-                icon="users"
+                icon="project"
                 onClose={() => store.teamProjectLeaveCancel()}
                 size="small"
                 title={words.leaveTitle({ name: leaving.name })}

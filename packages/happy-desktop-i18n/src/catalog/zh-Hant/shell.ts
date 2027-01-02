@@ -955,6 +955,7 @@ export default translation<"zh-Hant", typeof en>()({
         dmLede: "寫給一個人，或同時寫給幾個人。傳送後對話立即開啟。",
     },
     teamProject: {
+        onlyInvited: "只有你和受邀的人可以閱讀",
         label: "專案",
         detail: "團隊協作",
         untitled: "新專案",
