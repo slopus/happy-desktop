@@ -1046,6 +1046,21 @@ export default translation<"de", typeof en>()({
             "Dein Agent und die Threads, die für dich handeln, werden gestoppt und archiviert. Wenn du zurückkommst, erhältst du einen neuen Agenten.",
         leaveConfirm: "Verlassen",
         agentFailed: "Dieser Agent konnte nicht geöffnet werden",
+        instructions: {
+            label: "Anweisungen",
+            title: "Projektanweisungen",
+            reach: "Wie in diesem Projekt gearbeitet wird. Alle Agenten darin folgen dem, für wen sie auch arbeiten.",
+            placeholder:
+                "Zum Beispiel: Schreib auf Englisch und frag nach, bevor du etwas veröffentlichst.",
+            none: "Noch hat niemand welche geschrieben.",
+            reading: "Anweisungen werden gelesen…",
+            failed: "Anweisungen nicht verfügbar",
+            readOnly: "Du kannst diese Anweisungen lesen, aber nicht ändern.",
+            discard: "Änderungen verwerfen",
+            draftFirst: "Speichere oder verwirf zuerst deine Änderungen.",
+            byAgent: "{name}, über einen Agenten",
+            restored: "Revision {number} wiederhergestellt",
+        },
     },
     widgetCard: {
         open: "{name} öffnen",

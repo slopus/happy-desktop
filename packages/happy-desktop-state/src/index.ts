@@ -440,6 +440,15 @@ export type {
     HappyAgentTeamProjectSnapshot,
     HappyAgentTeamProjectStore,
 } from "./teamProjects/teamProjectStore.js";
+export type {
+    HappyAgentTeamProjectInstructions,
+    HappyAgentTeamProjectRevision,
+} from "./teamProjects/teamProjectInstructions.js";
+export type {
+    HappyAgentTeamProjectInstructionsOpen,
+    HappyAgentTeamProjectInstructionsSnapshot,
+    HappyAgentTeamProjectInstructionsStore,
+} from "./teamProjects/teamProjectInstructionsStore.js";
 export {
     happyAgentTaskContentShown,
     type HappyAgentTaskContents,

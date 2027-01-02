@@ -8,6 +8,10 @@ import type { HappyAgentSessionId } from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { UserError } from "../types.js";
 import { teamProjectRead, type HappyAgentTeamProject } from "./teamProject.js";
+import {
+    teamProjectInstructionsStoreCreate,
+    type HappyAgentTeamProjectInstructionsStore,
+} from "./teamProjectInstructionsStore.js";
 
 /** How often a change is sent before it is given up. */
 const ATTEMPTS = 3;
@@ -38,6 +42,8 @@ export interface HappyAgentTeamProjects {
     /** The reader; undefined until the server has said. */
     viewerId(): string | undefined;
     project(projectId: string): HappyAgentTeamProjectStore;
+    /** The instructions of the project whose dialog is open. */
+    readonly instructions: HappyAgentTeamProjectInstructionsStore;
     /**
      * One person's main agent there, made when they have none yet; asked again
      * while it is being made, the same answer. Undefined when it was not made,
@@ -222,8 +228,11 @@ export function teamProjectsCreate(deps: {
         return entry;
     };
 
+    const instructions = teamProjectInstructionsStoreCreate({ request, sync, idCreate });
+
     return {
         viewerId: deps.viewerId,
+        instructions,
         project: (projectId) => entryOf(projectId).store,
         agentEnsure: (projectId, userId) =>
             disposed ? Promise.resolve(undefined) : entryOf(projectId).agentEnsure(userId),
@@ -231,6 +240,7 @@ export function teamProjectsCreate(deps: {
             if (disposed) return;
             disposed = true;
             life.abort();
+            instructions[Symbol.dispose]();
             for (const entry of entries.values()) entry[Symbol.dispose]();
             entries.clear();
         },

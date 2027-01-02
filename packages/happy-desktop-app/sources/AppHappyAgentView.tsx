@@ -766,6 +766,7 @@ import {
     HappyAgentAgentSettingsWindow,
     type HappyAgentAgentSettingsAbout,
 } from "./views/HappyAgentAgentSettingsWindow";
+import { HappyAgentProjectInstructionsWindow } from "./views/HappyAgentProjectInstructionsWindow";
 import { HappyAgentViewersSlot } from "./views/HappyAgentViewersSlot";
 import { HappyAgentPeopleShareSurface } from "./views/HappyAgentPeopleShareSurface";
 import { HappyAgentShareSurface } from "./views/HappyAgentShareSurface";
@@ -11220,6 +11221,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     : { unavailable: activeAvailability.refusal })}
             />
         );
+    const projectInstructions = active?.session?.teamProjects?.()?.instructions;
+    const projectInstructionsDialog =
+        props.pane === "beside" || !projectInstructions ? null : (
+            <HappyAgentProjectInstructionsWindow
+                online={activeHappyAgentOnline}
+                personName={(userId) => questOwnerName(userId) ?? t().app.members.formerMember}
+                store={projectInstructions}
+                {...(activeAvailability?.refusal === undefined
+                    ? {}
+                    : { unavailable: activeAvailability.refusal })}
+            />
+        );
     const questOverlays = questWindow ? (
         <HappyAgentQuestOverlays
             media={props.pane !== "beside"}
@@ -11553,6 +11566,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                                                             }
                                                                                             {
                                                                                                 agentSettingsDialog
+                                                                                            }
+                                                                                            {
+                                                                                                projectInstructionsDialog
                                                                                             }
                                                                                             {
                                                                                                 windowEntityPicker
@@ -18334,6 +18350,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         url: `happy://agents/${teamProject.conversation.id}`,
                         as: "task",
                     });
+                return;
+            case "instructions":
+                props.teamProjects?.instructions.instructionsOpen(teamProject.conversation.id);
                 return;
             case "settings":
                 onAgentSettingsOpen?.({ kind: "task", taskId: teamProject.id });

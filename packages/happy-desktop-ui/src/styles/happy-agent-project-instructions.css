@@ -1,0 +1,102 @@
+/*
+ * C-430 HappyAgentProjectInstructionsDialog — a project's instructions and
+ * their history, in the one frame of a sheet. One column, 16px apart.
+ */
+
+.happy-project-instructions {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-sizing: border-box;
+    min-width: 0;
+    font-family: var(--happy-font-ui);
+}
+
+.happy-project-instructions * {
+    box-sizing: border-box;
+}
+
+.happy-project-instructions__bytes {
+    margin-inline-start: auto;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-project-instructions__note,
+.happy-project-instructions__pending {
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-project-instructions__note > .happy-icon {
+    flex: none;
+    margin-top: 3px;
+}
+
+.happy-project-instructions__pending {
+    align-items: center;
+}
+
+.happy-project-instructions__revisions {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0 -12px;
+    padding: 0;
+    list-style: none;
+}
+
+/* Its words stand on the dialog's own edge; its press reaches 12px past it. */
+.happy-project-instructions__revision {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: var(--happy-radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.happy-project-instructions__revision:hover {
+    background: var(--surface-pressed);
+}
+
+.happy-project-instructions__revision:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: -2px;
+}
+
+.happy-project-instructions__revision > .happy-icon {
+    flex: none;
+}
+
+.happy-project-instructions__words {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-project-instructions__headline {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 18px;
+}
+
+.happy-project-instructions__detail {
+    font-size: 12px;
+    line-height: 16px;
+}

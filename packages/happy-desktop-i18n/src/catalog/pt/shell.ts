@@ -1112,6 +1112,21 @@ export default translation<"pt", typeof en>()({
             "O seu agente e as conversas que agem em seu nome param e são arquivados. Se você voltar, terá um novo agente.",
         leaveConfirm: "Sair",
         agentFailed: "Não foi possível abrir este agente",
+        instructions: {
+            label: "Instruções",
+            title: "Instruções do projeto",
+            reach: "Como se trabalha neste projeto. Todos os agentes dele as seguem, não importa para quem trabalhem.",
+            placeholder:
+                "Por exemplo: escreva em inglês e pergunte antes de publicar qualquer coisa.",
+            none: "Ninguém escreveu nenhuma ainda.",
+            reading: "Lendo as instruções…",
+            failed: "Instruções indisponíveis",
+            readOnly: "Você pode ler estas instruções, mas não alterá-las.",
+            discard: "Descartar alterações",
+            draftFirst: "Primeiro salve ou descarte suas alterações.",
+            byAgent: "{name}, por um agente",
+            restored: "Revisão {number} restaurada",
+        },
     },
     widgetCard: {
         open: "Abrir {name}",

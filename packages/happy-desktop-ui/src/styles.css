@@ -218,6 +218,7 @@
 @import "./styles/happy-agent-feed.css";
 @import "./styles/happy-agent-project-settings.css";
 @import "./styles/happy-agent-agent-settings.css";
+@import "./styles/happy-agent-project-instructions.css";
 @import "./styles/happy-agent-create-bot.css";
 @import "./styles/happy-agent-create-task.css";
 @import "./styles/new-tab-picker.css";

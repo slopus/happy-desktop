@@ -670,6 +670,10 @@ export {
     HappyAgentAgentSettingsDialog,
     type HappyAgentAgentSettingsDialogProps,
 } from "./HappyAgentAgentSettingsDialog";
+export {
+    HappyAgentProjectInstructionsDialog,
+    type HappyAgentProjectInstructionsDialogProps,
+} from "./HappyAgentProjectInstructionsDialog";
 export { HappyAgentAgentUsage, type HappyAgentAgentUsageProps } from "./HappyAgentAgentUsage";
 export {
     HappyAgentCreateBotPage,

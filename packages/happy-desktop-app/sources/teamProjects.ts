@@ -197,17 +197,19 @@ export function teamProjectChatWords(
 
 const MENU_PERSON = "person:";
 const MENU_SHARE = "share";
+const MENU_INSTRUCTIONS = "instructions";
 const MENU_SETTINGS = "settings";
 const MENU_LEAVE = "leave";
 
 /** What the `…` of a project does. */
 export type TeamProjectMenuAction =
     | { readonly kind: "person"; readonly userId: string }
-    | { readonly kind: "share" | "settings" | "leave" };
+    | { readonly kind: "share" | "instructions" | "settings" | "leave" };
 
 /**
  * A project's `…`: the people who have no tab, each opening their agent, then
- * sharing it, its name and picture, and leaving it, each where it is offered.
+ * sharing it, its instructions, where its server keeps them, its name and
+ * picture, and leaving it, each where it is offered.
  */
 export function teamProjectMenuItems(
     view: TeamProjectView,
@@ -229,6 +231,16 @@ export function teamProjectMenuItems(
                   },
               ] as const)
             : []),
+        ...(project?.instructionsRevision === undefined
+            ? []
+            : ([
+                  {
+                      kind: "item",
+                      id: MENU_INSTRUCTIONS,
+                      label: words.instructions.label,
+                      icon: "doc",
+                  },
+              ] as const)),
         ...(offered.settings
             ? ([
                   {
@@ -266,7 +278,10 @@ export function teamProjectMenuItems(
 /** Which of a project's `…` rows was chosen. */
 export function teamProjectMenuAction(id: string): TeamProjectMenuAction | undefined {
     if (id.startsWith(MENU_PERSON)) return { kind: "person", userId: id.slice(MENU_PERSON.length) };
-    return id === MENU_SHARE || id === MENU_SETTINGS || id === MENU_LEAVE
+    return id === MENU_SHARE ||
+        id === MENU_INSTRUCTIONS ||
+        id === MENU_SETTINGS ||
+        id === MENU_LEAVE
         ? { kind: id }
         : undefined;
 }

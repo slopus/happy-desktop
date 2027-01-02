@@ -35,6 +35,8 @@ const projectSchema = Type.Object({
         Type.Object({ agentId: Type.Union([Type.String(), Type.Null()]) }),
         Type.Null(),
     ]),
+    /** Its instructions' revision, 0 while it never had any; absent on a server that keeps none. */
+    instructionsRevision: Type.Optional(Type.Number()),
 });
 
 const answerSchema = Type.Object({ project: projectSchema });
