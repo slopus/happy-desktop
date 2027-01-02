@@ -5,7 +5,7 @@
        tunnel-model.sh up --dir GYM_DIR … -- node scripts/tunnel-models/check.mjs OUT_DIR
 
    OUT_DIR gets a picture of every screen and results.md. `--built` keeps the web version built before,
-   `--only=1,6` runs these parts; every part but 6 and 7 needs what part 1 makes. */
+   `--only=1,6` runs these parts; parts 2 to 5 need what part 1 makes, and 3 and 5 the conversation of part 2. */
 import { execFile, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -79,9 +79,10 @@ function check(what, ok, seen = "") {
     );
     return ok;
 }
-const control = (verb, what) =>
+const control = (verb, what, env = {}) =>
     promisify(execFile)(gym.GYM_CONTROL, [verb, what, "--dir", gym.GYM_DIR], {
         timeout: 5 * MINUTE,
+        env: { ...gym, ...env },
     });
 
 const require = createRequire(join(root, "packages/happy-desktop-ui/package.json"));
@@ -110,7 +111,9 @@ async function windowOpen(name) {
     await page.locator("input[name=password]").fill(users[name].password);
     await page.locator("button[type=submit]").click();
     const welcome = page.getByRole("button", { name: /^Set up Happy/ });
-    const settings = page.getByRole("button", { name: "Settings", exact: true });
+    const settings = page
+        .getByRole("navigation")
+        .getByRole("button", { name: "Settings", exact: true });
     await welcome
         .or(settings)
         .first()
@@ -220,7 +223,7 @@ async function providerEdit(w, name) {
         .last();
     await row.getByRole("button", { name: "Open", exact: true }).click();
     await w.press("Edit account", w.dialog());
-    await w.dialog().getByRole("button", { name: "Test connection" }).waitFor();
+    await w.dialog().getByRole("button", { name: "Save", exact: true }).waitFor();
     await w.page.waitForTimeout(500);
 }
 
@@ -245,6 +248,13 @@ async function tested(w) {
         if (await answered.isVisible())
             return { passed: true, text: `${tries > 1 ? `on try ${tries}` : "first try"}` };
         const text = await w.dialog().innerText();
+        // The server allows ten tests and lists a minute, which this script alone goes over.
+        if (/Too many credential checks/.test(text) && tries < 5) {
+            await w.page.waitForTimeout(MINUTE + 1000);
+            await again.click();
+            await w.page.waitForTimeout(1000);
+            continue;
+        }
         if (!/did not answer in time/.test(text) || tries === 5) return { passed: false, text };
         if (tries === 1) await w.picture("test-timed-out");
         await again.click();
@@ -432,7 +442,9 @@ async function reply() {
     check("the reply comes in pieces", pieces >= 3 && first.text !== "", first.text);
     await w.picture("reply");
 
-    await talk.say("Count from 1 to 3000, one number on each line, digits only. Use no tool.");
+    await talk.say(
+        "Write a story of about 1000 words about a lighthouse keeper, here in your reply. Use no tool.",
+    );
     const started = await talk.streaming(first);
     await talk.stop.click();
     const stopped = await talk.stop.waitFor({ state: "hidden", timeout: MINUTE }).then(
@@ -440,12 +452,10 @@ async function reply() {
         () => false,
     );
     await w.page.waitForTimeout(1000);
-    const left = await talk.last();
-    await w.page.waitForTimeout(4000);
-    check(
-        "Stop ends a reply, and keeps what it said",
-        started > 0 && stopped && left.id !== first.id && left.text === (await talk.last()).text,
-    );
+    // A reply is saved once it is finished, so one that is stopped goes, for every model.
+    const gone = await until(async () => (await talk.last()).id === first.id, 10_000);
+    check("Stop ends a reply", started > 0 && stopped);
+    check("and the unfinished text goes, as everywhere", gone);
     await w.picture("stopped");
 }
 
@@ -460,7 +470,9 @@ async function answered(what, text = "Answer with the single word: ready") {
 async function tunnelStopped() {
     const w = owner;
     const before = await talk.last();
-    await talk.say("Count from 1 to 3000, one number on each line, digits only. Use no tool.");
+    await talk.say(
+        "Write a story of about 1000 words about a lighthouse keeper, here in your reply. Use no tool.",
+    );
     await talk.streaming(before);
     await control("stop", "tunnel");
     await talk.stop.waitFor({ state: "hidden", timeout: 5 * MINUTE });
@@ -704,7 +716,7 @@ async function member() {
     await w.page.getByPlaceholder(/^Message/).waitFor();
     // Someone without any model has no picker to open.
     const pill = w.page.getByRole("button", { name: /^Model:/ });
-    if (await pill.isVisible()) {
+    if ((await pill.isVisible()) && (await pill.isEnabled())) {
         await pill.click();
         await w.page
             .getByRole("dialog", { name: "Model configuration" })
@@ -723,6 +735,7 @@ async function tunnelAdd() {
     await w.press("Add tunnel");
     await w.fill("Name", "Check second tunnel");
     await w.picture("tunnel-add");
+    const answered = w.page.waitForResponse(/\/v0\/tunnels\/join-tokens$/);
     await w
         .dialog()
         .getByRole("button")
@@ -743,6 +756,108 @@ async function tunnelAdd() {
     );
     await w.page.waitForTimeout(500);
     await w.picture("tunnel-join-command");
+    // The command the dialog shows is run, on this machine: the dialog then finds its tunnel by itself.
+    const join = await (await answered).json();
+    await control("join", "second-tunnel", {
+        HAPPY_JOIN_URL: join.joinUrl,
+        HAPPY_JOIN_TOKEN: join.token,
+    });
+    check(
+        "the dialog says when it is connected",
+        await w.waitText(/ is connected, on the machine /, 2 * MINUTE, w.dialog()),
+    );
+    await w.picture("tunnel-connected");
+    await w.close();
+}
+
+/** Opens a provider at a public address, and picks the tunnel for it. */
+async function moveOpen(w, name) {
+    await providerEdit(w, name);
+    await w.press("Through a tunnel", w.dialog());
+}
+
+async function move() {
+    const w = owner;
+    const body = {
+        protocol: "openai_chat",
+        baseUrl: "https://llm.example.com/v1",
+        models: [{ id: model, name: model, contextWindow: 131072 }],
+    };
+    const ok = async (what, answer) =>
+        check(`(set up: ${what})`, (await answer).status < 300, (await answer).status);
+    const personal = "/v0/private/providers/private_checkmovetotunnel0000001";
+    await ok(
+        "a personal provider with a key",
+        w.api("PUT", personal, { ...body, name: "Mine to move", apiKey: "sk-check-first-000001" }),
+    );
+    await moveOpen(w, "Mine to move");
+    check(
+        "the form says that the saved key goes",
+        await w.waitText("This provider's saved key will be deleted."),
+    );
+    await w
+        .dialog()
+        .getByRole("radio", { name: new RegExp(`^${gym.GYM_ENDPOINT_NAME} `) })
+        .check({ force: true });
+    await w.picture("move-personal");
+    await w.press("Save", w.dialog());
+    const mine = await tested(w);
+    check("moved to the tunnel, it answers", mine.passed, mine.text);
+    await w.close();
+
+    const team = "/v0/providers/check-team";
+    await ok(
+        "a team provider with a key",
+        w.api("PUT", team, { ...body, name: "Team to move", apiKey: "sk-check-first-000002" }),
+    );
+    await ok(
+        "and a second one",
+        w.api("POST", `${team}/credentials`, {
+            label: "Backup key",
+            apiKey: "sk-check-second-00002",
+        }),
+    );
+    const keys = async () => (await w.api("GET", `${team}/credentials`)).body.credentials;
+    const before = await keys();
+    const named = before.map(({ label }) => label).join(", ");
+    await until(async () => w.page.getByText("Team to move").first().isVisible());
+    await moveOpen(w, "Team to move");
+    check("with several keys, the form names them", await w.waitText(named), named);
+    await endpointAdd(w, { name: "Check team server", address: gym.GYM_MODEL_URL, secret: key });
+    await w.press("Add endpoint", w.dialog());
+    await w
+        .dialog()
+        .getByRole("radio", { name: /^Check team server / })
+        .waitFor();
+    await w.dialog().getByText(named).scrollIntoViewIfNeeded();
+    await w.picture("move-team");
+    const backup = before.find(({ label }) => label === "Backup key").id;
+    await ok(
+        "someone replaces a key meanwhile",
+        w.api("PATCH", `${team}/credentials/${backup}`, { apiKey: "sk-check-replaced-002" }),
+    );
+    let saves = 0;
+    w.page.on("request", (sent) => {
+        if (sent.method() === "PUT" && sent.url().endsWith(team)) saves += 1;
+    });
+    await w.press("Save", w.dialog());
+    check(
+        "the move is stopped, and says why",
+        await w.waitText("This provider's saved keys have changed since you opened it"),
+    );
+    await w.picture("move-keys-changed");
+    await w.page.waitForTimeout(2000);
+    check("it isn't sent again by itself", saves === 1, saves);
+    const kept = (await w.api("GET", team)).body;
+    check(
+        "nothing was moved, and both keys are there",
+        kept.tunnelRoute === null && (await keys()).length === 2,
+    );
+    await w.press("Save", w.dialog());
+    const moved = await tested(w);
+    check("saved again by the person, it is moved and answers", moved.passed, moved.text);
+    check("its keys are gone", (await keys()).length === 0, (await keys()).length);
+    await w.picture("move-team-done");
     await w.close();
 }
 
@@ -762,7 +877,8 @@ const parts = [
     ["4", "Edit; a wrong key; an address the tunnel doesn't allow", edit],
     ["5", "The model's endpoint is closed to models while a conversation uses it", modelsOff],
     ["6", "Another member", member],
-    ["7", "Another tunnel, up to its join command", tunnelAdd],
+    ["7", "Another tunnel, which joins while the dialog looks", tunnelAdd],
+    ["8", "A provider with saved keys moves to a tunnel", move],
 ];
 try {
     owner = await windowOpen(gym.GYM_OWNER);
