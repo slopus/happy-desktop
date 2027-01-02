@@ -2354,10 +2354,6 @@ export function happyAgentWorkspaceClientCreate(
         teammates: () => deps.connection.teammates(),
         mentionSources() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
-            // An older app shows a link to either as unavailable, its name lost, so
-            // they are offered only once the server says links may name them.
-            const computeLinks = (): boolean =>
-                happyAgentHealthCapability(deps.connection.sync.health(), "computeLinks");
             return (mentionSources ??= {
                 get: () => ({
                     teammates: deps.connection.teammates(),
@@ -2366,9 +2362,8 @@ export function happyAgentWorkspaceClientCreate(
                     artifacts: workspace.artifacts().search().get().artifacts,
                     spaces: workspace.spaces()?.catalog().get().spaces ?? [],
                     catalog: workspace.surfaces().catalog().get(),
-                    computers: (computeLinks() && workspace.compute()?.get().machines) || [],
-                    repositories:
-                        (computeLinks() && workspace.repositories()?.get().repositories) || [],
+                    computers: workspace.compute()?.get().machines ?? [],
+                    repositories: workspace.repositories()?.get().repositories ?? [],
                 }),
                 // Each list is read and followed while a token holds it, as
                 // its own screen does while shown.
@@ -2384,7 +2379,7 @@ export function happyAgentWorkspaceClientCreate(
                     if (automataList) releases.push(automataList.subscribe(listener));
                     // Both lists are polled while held, and their stores hold more than
                     // the list, so only a list that changed answers the token again.
-                    const compute = computeLinks() ? workspace.compute() : undefined;
+                    const compute = workspace.compute();
                     if (compute) {
                         let { machines } = compute.get();
                         releases.push(
@@ -2396,7 +2391,7 @@ export function happyAgentWorkspaceClientCreate(
                             }),
                         );
                     }
-                    const repositoryList = computeLinks() ? workspace.repositories() : undefined;
+                    const repositoryList = workspace.repositories();
                     if (repositoryList) {
                         let { repositories } = repositoryList.get();
                         releases.push(

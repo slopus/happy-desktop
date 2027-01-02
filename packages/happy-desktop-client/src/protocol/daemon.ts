@@ -168,12 +168,6 @@ export const healthResponseSchema = Type.Object({
              */
             vaultLinks: Type.Optional(Type.Boolean()),
             /**
-             * True once every current app opens `happy://computers/<id>` and
-             * `happy://repositories/<id>`, so links other people read may name them; until then
-             * none are written. Reading and opening one never depends on it.
-             */
-            computeLinks: Type.Optional(Type.Boolean()),
-            /**
              * True when the daemon serves `/v0/agents/:agentId/attachments` and accepts `file`
              * blocks in `send`, under Attachments.
              */

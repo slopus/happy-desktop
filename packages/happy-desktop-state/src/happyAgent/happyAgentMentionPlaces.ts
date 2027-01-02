@@ -34,10 +34,7 @@ export interface HappyAgentMentionLists {
     readonly artifacts: readonly HappyAgentArtifact[];
     readonly spaces: readonly HappyAgentSpace[];
     readonly catalog: HappyAgentSurfaceCatalogSnapshot | undefined;
-    /**
-     * The computers a Happy Cloud server lists for the reader; empty anywhere else,
-     * and while the server does not say links may name them (`capabilities.computeLinks`).
-     */
+    /** The computers a Happy Cloud server lists for the reader; empty anywhere else. */
     readonly computers: readonly HappyAgentComputeMachine[];
     /** The repositories a Happy Cloud server lists for the reader; empty where `computers` is. */
     readonly repositories: readonly HappyAgentRepository[];

@@ -84,7 +84,6 @@ export type HappyAgentHealthCapabilityName =
     | "stickers"
     | "vaultsApi"
     | "vaultLinks"
-    | "computeLinks"
     | "questMissions"
     | "questGrants"
     | "agentSettings";
