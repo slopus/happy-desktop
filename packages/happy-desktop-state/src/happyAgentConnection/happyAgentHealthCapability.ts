@@ -87,7 +87,8 @@ export type HappyAgentHealthCapabilityName =
     | "questMissions"
     | "questGrants"
     | "agentSettings"
-    | "oidcSecrets";
+    | "oidcSecrets"
+    | "projectTasks";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */
 export function happyAgentHealthCapability(
