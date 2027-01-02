@@ -625,6 +625,18 @@ export default translation<"pt", typeof en>()({
         replaceBody:
             "Fazer login em @{server} como {account} vai desconectar a conta atual neste computador e apagar as configurações locais e os rascunhos não salvos dela para este servidor.",
     },
+    grokSignIn: {
+        name: "Assinatura do Grok",
+        offer: "Assinatura do Grok ou chave de API da xAI",
+        notice: "Você está conectando sua conta do Grok ao Happy. Digite este código na página da xAI, e só se foi você que o pediu aqui.",
+        scope: "Funciona nas tarefas que você inicia, não para bots nem trabalho agendado.",
+        getCode: "Obter um código",
+        copyAndOpen: "Copiar código e abrir a xAI",
+        elsewhere:
+            "Este login foi iniciado em outro dispositivo, e só ele mostra o código. Começar aqui encerra o de lá.",
+        startHere: "Começar aqui",
+        keyInstead: "Usar uma chave de API da xAI",
+    },
     providerDialog: {
         openAiKey: "Chave de API da OpenAI",
         anthropicKey: "Chave de API da Anthropic",

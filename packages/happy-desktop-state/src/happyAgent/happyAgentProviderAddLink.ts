@@ -1,5 +1,8 @@
 import type { HappyAgentCloudScope } from "./happyAgentCloudProviders.js";
-import type { HappyAgentCloudProviderAddFlow } from "./happyAgentCloudProvidersStore.js";
+import {
+    happyAgentCloudProviderAddPersonalOnly,
+    type HappyAgentCloudProviderAddFlow,
+} from "./happyAgentCloudProvidersStore.js";
 
 /** What a `happy://settings/providers/add…` link opens. */
 export interface HappyAgentProviderAddLink {
@@ -15,6 +18,7 @@ const FLOWS: Readonly<Record<string, HappyAgentCloudProviderAddFlow | null>> = {
     "providers/add": null,
     "providers/add/openai": { kind: "chatgpt" },
     "providers/add/anthropic": { kind: "claude", setupToken: false },
+    "providers/add/grok": { kind: "grok" },
 };
 
 /**
@@ -51,6 +55,7 @@ export function happyAgentProviderAddLinkParse(
     } else if (vendor !== null) return undefined;
     if (flow === undefined || keys.some((key) => key !== "to" && key !== "vendor"))
         return undefined;
+    if (flow && to === "team" && happyAgentCloudProviderAddPersonalOnly(flow)) return undefined;
     return { ...(flow === null ? {} : { flow }), ...(to === null ? {} : { to }) };
 }
 

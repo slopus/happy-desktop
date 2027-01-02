@@ -630,6 +630,18 @@ export default translation<"ja", typeof en>()({
         replaceBody:
             "@{server} に{account}としてサインインすると、このコンピュータの現在のアカウントはサインアウトされ、このサーバーのローカル設定と未保存の下書きが消去されます。",
     },
+    grokSignIn: {
+        name: "Grok サブスクリプション",
+        offer: "Grok サブスクリプションまたは xAI API キー",
+        notice: "Grok アカウントを Happy に接続しようとしています。このコードは、ここで自分でリクエストした場合にのみ、xAI のページで入力してください。",
+        scope: "自分で開始したタスクで使えます。ボットやスケジュールされた作業では使えません。",
+        getCode: "コードを取得",
+        copyAndOpen: "コードをコピーして xAI を開く",
+        elsewhere:
+            "このサインインは別のデバイスで開始されたため、コードはそのデバイスにのみ表示されます。ここで開始すると、そちらは終了します。",
+        startHere: "代わりにここで開始",
+        keyInstead: "xAI API キーを使用",
+    },
     providerDialog: {
         openAiKey: "OpenAI API キー",
         anthropicKey: "Anthropic API キー",

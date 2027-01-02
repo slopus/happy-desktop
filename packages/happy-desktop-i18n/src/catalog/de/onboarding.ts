@@ -636,6 +636,18 @@ export default translation<"de", typeof en>()({
         replaceBody:
             "Wenn du dich bei @{server} als {account} anmeldest, wird das aktuelle Konto auf diesem Computer abgemeldet, und seine lokalen Einstellungen und ungespeicherten Entwürfe für diesen Server werden gelöscht.",
     },
+    grokSignIn: {
+        name: "Grok-Abo",
+        offer: "Grok-Abo oder xAI-API-Schlüssel",
+        notice: "Du verbindest dein Grok-Konto mit Happy. Gib diesen Code auf der Seite von xAI ein, und nur, wenn du ihn hier selbst angefordert hast.",
+        scope: "Funktioniert in Aufgaben, die du startest, nicht für Bots oder geplante Arbeit.",
+        getCode: "Code anfordern",
+        copyAndOpen: "Code kopieren und xAI öffnen",
+        elsewhere:
+            "Diese Anmeldung wurde auf einem anderen Gerät gestartet, und nur dort ist der Code zu sehen. Wenn du hier startest, endet sie dort.",
+        startHere: "Stattdessen hier starten",
+        keyInstead: "xAI-API-Schlüssel verwenden",
+    },
     providerDialog: {
         openAiKey: "OpenAI-API-Schlüssel",
         anthropicKey: "Anthropic-API-Schlüssel",

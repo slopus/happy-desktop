@@ -682,7 +682,17 @@ function AccountRow(props: {
                     <ClippedText
                         className="happy-agent-cloud-account__sub"
                         part="happy-agent-cloud-account-sub"
-                        text={key ? auth : subWords(account, email, zone)}
+                        text={
+                            key
+                                ? auth
+                                : [
+                                      subWords(account, email, zone),
+                                      // A vendor without quota windows has no column to say it in.
+                                      ...(columns.length === 0 && note && note.tone !== "muted"
+                                          ? [note.text]
+                                          : []),
+                                  ].join(" · ")
+                        }
                         note={account.note}
                     />
                 </span>

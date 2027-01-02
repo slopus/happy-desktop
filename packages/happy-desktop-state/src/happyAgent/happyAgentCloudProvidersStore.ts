@@ -38,7 +38,16 @@ export type HappyAgentCloudProviderAddFlow =
     /** ChatGPT's sign-in: through the browser where `browserSignIns` says so, by device code otherwise. */
     | { readonly kind: "chatgpt" }
     /** Claude's browser sign-in, or pasting a setup token instead. */
-    | { readonly kind: "claude"; readonly setupToken: boolean };
+    | { readonly kind: "claude"; readonly setupToken: boolean }
+    /** The reader's own Grok subscription, by device code. */
+    | { readonly kind: "grok" };
+
+/** Whether what a flow adds is the reader's alone: a Grok sign-in is never the team's. */
+export function happyAgentCloudProviderAddPersonalOnly(
+    flow: HappyAgentCloudProviderAddFlow,
+): boolean {
+    return flow.kind === "grok";
+}
 
 /** Whether what a flow adds can only be kept for the team: Bedrock keys run only in its `bedrock` connection. */
 export function happyAgentCloudProviderAddTeamOnly(flow: HappyAgentCloudProviderAddFlow): boolean {
@@ -67,6 +76,11 @@ export interface HappyAgentCloudProviderAdd {
     readonly anchor?: { readonly connectionId: string; readonly credentialId?: string };
     /** Whose it is: the team's, or the reader's own. */
     readonly to: HappyAgentCloudScope;
+    /**
+     * Where the person was adding when they picked a way that is theirs alone,
+     * so picking another way puts it back.
+     */
+    readonly toOtherwise?: HappyAgentCloudScope;
     /** The name typed for what is added; empty keeps the one it is given by default. */
     readonly label: string;
     /**
@@ -109,7 +123,14 @@ export interface HappyAgentCloudProviderAdd {
         readonly userCode?: string;
         /** Whether the vendor's page shows a code to paste back. */
         readonly acceptsCode: boolean;
+        /** Epoch milliseconds when the vendor's code stops working, where the server says. */
+        readonly expiresAt?: number;
     };
+    /**
+     * The reader's sign-in waits on another device, which alone shows its
+     * code; starting here replaces it.
+     */
+    readonly elsewhere?: true;
     /** What was added, such as "ChatGPT connected". */
     readonly done?: string;
     /** Why the last attempt failed, worded for the dialog. */
@@ -239,6 +260,8 @@ export interface HappyAgentCloudProvidersStore {
     addOpen(options?: {
         readonly flow?: HappyAgentCloudProviderAddFlow;
         readonly to?: HappyAgentCloudScope;
+        /** Kept as `toOtherwise`. */
+        readonly toOtherwise?: HappyAgentCloudScope;
         readonly connectionId?: string;
     }): void;
     /** Opens adding a token to the open provider, in its sheet. */
@@ -398,12 +421,14 @@ function teamConnectionOf(flow: HappyAgentCloudProviderAddFlow): string {
             return "codex";
         case "claude":
             return "claude-code";
+        case "grok":
+            return "grok-subscription";
     }
 }
 
 function teamConnectionName(flow: HappyAgentCloudProviderAddFlow): string {
     if (flow.kind === "apiKey") return KEY_VENDOR_NAMES[flow.vendor];
-    return flow.kind === "chatgpt" ? "ChatGPT" : "Claude";
+    return signInWord(signInCliOf(flow) ?? "claude");
 }
 
 /**
@@ -416,6 +441,7 @@ export function happyAgentCloudProviderAddOptions(
     flow: HappyAgentCloudProviderAddFlow,
     to: HappyAgentCloudScope,
 ): readonly HappyAgentCloudProviderAddOption[] {
+    if (to === "team" && happyAgentCloudProviderAddPersonalOnly(flow)) return [];
     const team = teamConnectionOf(flow);
     const listed = (id: string) => connections.find((connection) => connection.id === id);
     const first: HappyAgentCloudProviderAddOption =
@@ -442,6 +468,7 @@ export function happyAgentCloudProviderAddFlowTaken(
     connection: HappyAgentCloudConnection,
     flow: HappyAgentCloudProviderAddFlow,
 ): boolean {
+    if (connection.scope === "team" && happyAgentCloudProviderAddPersonalOnly(flow)) return false;
     if (connection.scope === "team" && !happyAgentCloudConnectionNamed(connection))
         return teamConnectionOf(flow) === connection.id;
     return !happyAgentCloudProviderAddTeamOnly(flow);
@@ -473,6 +500,7 @@ const FLOWS: readonly HappyAgentCloudProviderAddFlow[] = [
     { kind: "claude", setupToken: false },
     { kind: "claude", setupToken: true },
     { kind: "apiKey", vendor: "anthropic" },
+    { kind: "grok" },
     { kind: "apiKey", vendor: "grok" },
     { kind: "apiKey", vendor: "gemini" },
     { kind: "apiKey", vendor: "bedrock" },
@@ -493,6 +521,7 @@ export function happyAgentCloudProviderAddFlows(
         if (flow.kind === "chatgpt" && !signIns.has("codex")) return false;
         if (flow.kind === "claude" && !(flow.setupToken ? setupToken : signIns.has("claude")))
             return false;
+        if (flow.kind === "grok" && (!signIns.has("grok") || add?.to === "team")) return false;
         if (geminiKeyFlow(flow) && !geminiApiKey) return false;
         if (happyAgentCloudProviderAddTeamOnly(flow) && (!teamAllowed || add?.to === "private"))
             return false;
@@ -531,7 +560,12 @@ function endpointImagesTaken(flow: HappyAgentCloudProviderAddFlow): boolean {
 function signInCliOf(flow: HappyAgentCloudProviderAddFlow): HappyAgentCloudSignInCli | undefined {
     if (flow.kind === "chatgpt") return "codex";
     if (flow.kind === "claude" && !flow.setupToken) return "claude";
+    if (flow.kind === "grok") return "grok";
     return undefined;
+}
+
+function signInWord(cli: HappyAgentCloudSignInCli): string {
+    return ({ codex: "ChatGPT", claude: "Claude", grok: "Grok" } as const)[cli];
 }
 
 /** A reordered provider or member keeps its reference if the data still matches. */
@@ -613,6 +647,8 @@ export function happyAgentCloudProvidersStoreCreate(
               readonly mutationId: string;
               readonly connectionId: string;
               readonly label: string;
+              /** The server's attempt, once it answered. */
+              operationId?: string;
               /** The loopback listener its browser sign-in redirects back to. */
               readonly listenerId?: string;
               /** Opens the vendor's page; gone once it has. */
@@ -640,7 +676,9 @@ export function happyAgentCloudProvidersStoreCreate(
 
     const addSet = (add: HappyAgentCloudProviderAdd | undefined): void => {
         if (add) {
+            const before = store.getState().add;
             store.setState({ add }, false);
+            if (before?.flow.kind !== "grok" || before.phase === "done") elsewhereRead();
             return;
         }
         const { add: _closed, ...rest } = store.getState();
@@ -652,7 +690,7 @@ export function happyAgentCloudProvidersStoreCreate(
     };
     /** The add dialog without what the last attempt left behind. */
     const addFresh = (add: HappyAgentCloudProviderAdd): HappyAgentCloudProviderAdd => {
-        const { error: _error, signIn: _signIn, done: _done, ...rest } = add;
+        const { error: _error, signIn: _signIn, done: _done, elsewhere: _elsewhere, ...rest } = add;
         return { ...rest, phase: "idle" };
     };
 
@@ -782,13 +820,15 @@ export function happyAgentCloudProvidersStoreCreate(
 
     /**
      * Publishes what may be added: a sign-in the server lists and, where it
-     * says, can do; a setup token only where it says it takes one.
+     * says, can do; a Grok sign-in and a setup token only where it says so.
      */
     const offersPublish = (): void => {
-        const signIns =
-            capabilities?.claudeSignIn === false && listedSignIns.has("claude")
-                ? new Set([...listedSignIns].filter((cli) => cli !== "claude"))
-                : listedSignIns;
+        const shut = (cli: HappyAgentCloudSignInCli): boolean =>
+            (cli === "claude" && capabilities?.claudeSignIn === false) ||
+            (cli === "grok" && capabilities?.grokSignIn !== true);
+        const signIns = [...listedSignIns].some(shut)
+            ? new Set([...listedSignIns].filter((cli) => !shut(cli)))
+            : listedSignIns;
         const browserSignIns = deps.listener
             ? new Set([...signIns].filter((cli) => loopbacks.has(cli)))
             : NO_SIGN_INS;
@@ -858,7 +898,7 @@ export function happyAgentCloudProvidersStoreCreate(
     ): boolean => {
         const { privateAllowed, teamAllowed } = store.getState();
         return scope === "team"
-            ? teamAllowed
+            ? teamAllowed && !happyAgentCloudProviderAddPersonalOnly(flow)
             : privateAllowed && !happyAgentCloudProviderAddTeamOnly(flow);
     };
 
@@ -881,6 +921,13 @@ export function happyAgentCloudProvidersStoreCreate(
         const { signIns, setupToken, teamAllowed } = store.getState();
         if (flow.kind === "chatgpt" && !signIns.has("codex"))
             return { kind: "apiKey", vendor: "openai" };
+        // An open Grok sign-in stays when that turns off, to say why it ended.
+        if (
+            flow.kind === "grok" &&
+            !signIns.has("grok") &&
+            store.getState().add?.flow.kind !== "grok"
+        )
+            return { kind: "apiKey", vendor: "grok" };
         if (happyAgentCloudProviderAddTeamOnly(flow) && !teamAllowed) return flowDefault();
         if (flow.kind === "claude") {
             const signIn = signIns.has("claude");
@@ -978,9 +1025,6 @@ export function happyAgentCloudProvidersStoreCreate(
         signInTimer = undefined;
     };
 
-    const signInWord = (cli: HappyAgentCloudSignInCli): string =>
-        cli === "codex" ? "ChatGPT" : "Claude";
-
     /** Shows where a sign-in this dialog started stands. */
     const signInSettle = (
         cli: HappyAgentCloudSignInCli,
@@ -989,6 +1033,12 @@ export function happyAgentCloudProvidersStoreCreate(
         const add = store.getState().add;
         const started = signIn;
         if (!add || started?.cli !== cli) return;
+        // Another attempt than the one begun here: a sign-in started since on another device.
+        const replaced =
+            operation !== null &&
+            started.operationId !== undefined &&
+            started.operationId !== operation.id;
+        if (operation && !replaced) started.operationId = operation.id;
         if (operation?.status !== "waiting" && operation?.status !== "running") listenerClose();
         if (operation === null || operation.status === "cancelled") {
             signIn = undefined;
@@ -1000,7 +1050,7 @@ export function happyAgentCloudProvidersStoreCreate(
             const connected = t().desktop.cloudProviders.providerConnected({
                 provider: signInWord(cli),
             });
-            const label = started.label;
+            const label = replaced ? "" : started.label;
             if (label === "" || operation.credentialId === null) {
                 addDone(add, connected);
                 return;
@@ -1035,6 +1085,17 @@ export function happyAgentCloudProvidersStoreCreate(
             });
             return;
         }
+        if (operation.codeHidden) {
+            // An answer without the code never takes away the one on screen.
+            if (!replaced && add.signIn) {
+                signInPoll(cli);
+                return;
+            }
+            signIn = undefined;
+            addSet({ ...addFresh(add), elsewhere: true });
+            elsewherePoll();
+            return;
+        }
         const authorization = operation.authorization;
         if (authorization?.method === "browser") listenerArm(started, authorization);
         addSet({
@@ -1051,6 +1112,9 @@ export function happyAgentCloudProvidersStoreCreate(
                               ? {}
                               : { userCode: authorization.userCode }),
                           acceptsCode: authorization.acceptsCode,
+                          ...(authorization.expiresAt > 0
+                              ? { expiresAt: authorization.expiresAt }
+                              : {}),
                       },
                   }
                 : {}),
@@ -1086,10 +1150,61 @@ export function happyAgentCloudProvidersStoreCreate(
         listenerClose();
         const abandoned = signIn;
         signIn = undefined;
-        if (abandoned)
-            signInCancelling = deps.api
-                .signInCancel(abandoned.cli, crypto.randomUUID())
-                .catch(() => undefined);
+        if (!abandoned) return;
+        const cancel = () => deps.api.signInCancel(abandoned.cli, crypto.randomUUID());
+        // A cancel names no attempt, and would end one begun since on another device.
+        signInCancelling = (
+            abandoned.cli === "grok" && abandoned.operationId !== undefined
+                ? deps.api
+                      .signInRead("grok")
+                      .then(
+                          (operation) =>
+                              operation && operation.id !== abandoned.operationId
+                                  ? undefined
+                                  : cancel(),
+                          cancel,
+                      )
+                : cancel()
+        ).catch(() => undefined);
+    };
+
+    let elsewhereTimer: ReturnType<typeof setTimeout> | undefined;
+    /**
+     * Says in an open Grok form whether the reader's sign-in already waits on
+     * another device, and follows that one until it ends.
+     */
+    const elsewhereRead = (): void => {
+        clearTimeout(elsewhereTimer);
+        const idle = (): boolean => {
+            const add = store.getState().add;
+            return !disposed && !signIn && add?.flow.kind === "grok" && add.phase === "idle";
+        };
+        if (!idle()) return;
+        void signInCancelling
+            .then(() => deps.api.signInRead("grok"))
+            .then(
+                (operation) => {
+                    const add = store.getState().add;
+                    if (!add || !idle()) return;
+                    const active =
+                        operation?.status === "waiting" || operation?.status === "running";
+                    const hidden = active && operation.codeHidden === true;
+                    if (hidden && !add.elsewhere) addSet({ ...add, elsewhere: true });
+                    else if (!hidden && add.elsewhere) {
+                        const { elsewhere: _ended, ...rest } = add;
+                        addSet(rest);
+                        listRead();
+                    }
+                    if (hidden || (active && !operation.authorization)) elsewherePoll();
+                },
+                () => {
+                    if (store.getState().add?.elsewhere) elsewherePoll();
+                },
+            );
+    };
+    const elsewherePoll = (): void => {
+        clearTimeout(elsewhereTimer);
+        elsewhereTimer = setTimeout(elsewhereRead, SIGN_IN_POLL_INTERVAL_MS);
     };
 
     /** Closes the loopback listener, whatever became of its sign-in. */
@@ -1562,6 +1677,12 @@ export function happyAgentCloudProvidersStoreCreate(
             )
                 return;
             if (
+                options?.to === "team" &&
+                options.flow &&
+                happyAgentCloudProviderAddPersonalOnly(options.flow)
+            )
+                return;
+            if (
                 options?.to &&
                 permissionsLanded &&
                 !scopeAllowed(options.to, options.flow ?? flowDefault())
@@ -1589,6 +1710,7 @@ export function happyAgentCloudProvidersStoreCreate(
             addSet({
                 flow,
                 to,
+                ...(options?.toOtherwise ? { toOtherwise: options.toOtherwise } : {}),
                 label: "",
                 endpoint: "",
                 auth: "default",
@@ -1642,13 +1764,20 @@ export function happyAgentCloudProvidersStoreCreate(
                     ? "codex"
                     : credential.vendor === "claude-code"
                       ? "claude"
-                      : undefined;
+                      : credential.vendor === "grok-subscription"
+                        ? "grok"
+                        : undefined;
             if (!cli) return;
             const asked: HappyAgentCloudProviderAddFlow =
-                cli === "codex" ? { kind: "chatgpt" } : { kind: "claude", setupToken: false };
+                cli === "codex"
+                    ? { kind: "chatgpt" }
+                    : cli === "grok"
+                      ? { kind: "grok" }
+                      : { kind: "claude", setupToken: false };
             // An imported sign-in is replaced by any direct one this server
             // offers: a Claude setup token where it has no Claude sign-in.
             const flow = credential.imported ? flowOffered(asked) : asked;
+            // Grok's form says what the code is for before the person asks for one.
             const signIn = flow.kind === "chatgpt" || (flow.kind === "claude" && !flow.setupToken);
             if (credential.imported ? flow.kind === "apiKey" : !store.getState().signIns.has(cli))
                 return;
@@ -1971,6 +2100,7 @@ export function happyAgentCloudProvidersStoreCreate(
             const moved = source?.credentials?.find((entry) => entry.id === credentialId);
             if (!source || !moved) return;
             const target = current.connections.find((entry) => entry.id === toConnectionId);
+            if (moved.vendor === "grok-subscription" && target?.scope !== "private") return;
             const landing = target?.credentials?.filter((entry) => entry.id !== credentialId);
             /** The connection with the credential taken out, or put in where it lands. */
             const moveIn = (connection: HappyAgentCloudConnection): HappyAgentCloudConnection => {
@@ -2203,6 +2333,7 @@ export function happyAgentCloudProvidersStoreCreate(
             if (disposed) return;
             signInAbandon();
             disposed = true;
+            clearTimeout(elsewhereTimer);
             retriesReset();
             follow?.abort();
             follow = undefined;

@@ -13,6 +13,7 @@ const SERVICE_WORDS: Readonly<Record<string, readonly string[]>> = {
     codex: ["ChatGPT", "OpenAI", "Codex"],
     openai: ["ChatGPT", "OpenAI"],
     grok: ["Grok", "xAI"],
+    "grok-subscription": ["Grok"],
     xai: ["Grok", "xAI"],
     gemini: ["Google Gemini", "Gemini"],
 };

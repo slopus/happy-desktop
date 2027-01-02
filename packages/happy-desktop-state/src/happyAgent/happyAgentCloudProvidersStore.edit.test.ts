@@ -475,6 +475,7 @@ it("points a key at its own endpoint with its auth and headers, and back", async
                 credentialOrder: false,
                 credentialMove: false,
                 geminiApiKey: false,
+                grokSignIn: false,
             },
         })),
     });
@@ -566,6 +567,7 @@ it("asks a token that took no key for one before it signs again", async () => {
                 credentialOrder: false,
                 credentialMove: false,
                 geminiApiKey: false,
+                grokSignIn: false,
             },
         })),
     });
@@ -778,6 +780,7 @@ it("changes whether an OpenAI key's endpoint makes images, alone or with its con
                     credentialOrder: false,
                     credentialMove: false,
                     geminiApiKey: false,
+                    grokSignIn: false,
                 },
             })),
         });

@@ -45,7 +45,7 @@ import type {
 const ROW_VENDORS: Readonly<Record<CloudOnboardingProviderDialogProvider, readonly string[]>> = {
     chatgpt: ["codex", "openai"],
     claude: ["claude-code", "anthropic"],
-    xai: ["grok"],
+    xai: ["grok-subscription", "grok"],
     gemini: ["gemini"],
     bedrock: ["bedrock"],
 };
@@ -65,18 +65,27 @@ function providerWays(
                 "key",
             ];
         case "xai":
+            // A Grok subscription is kept in the reader's own account alone.
+            return providers.signIns.has("grok") && providers.privateAllowed
+                ? ["plan", "key"]
+                : ["key"];
         case "gemini":
         case "bedrock":
             return ["key"];
     }
 }
 
-/** Onboarding starts with Claude Code's setup token whenever the server accepts one. */
+/**
+ * Onboarding starts with Claude Code's setup token whenever the server accepts
+ * one. xAI starts with its key where an account for the team was asked for.
+ */
 function initialWay(
     provider: CloudOnboardingProviderDialogProvider,
     providers: HappyAgentCloudProvidersSnapshot,
     onboarding: boolean,
+    teamAsked = false,
 ): CloudOnboardingProviderWay {
+    if (teamAsked && provider === "xai") return "key";
     return onboarding && provider === "claude" && providers.setupToken
         ? "token"
         : providerWays(provider, providers)[0]!;
@@ -98,7 +107,7 @@ const PROVIDER_FLOWS: Readonly<
         token: { kind: "claude", setupToken: true },
         key: { kind: "apiKey", vendor: "anthropic" },
     },
-    xai: { key: { kind: "apiKey", vendor: "grok" } },
+    xai: { plan: { kind: "grok" }, key: { kind: "apiKey", vendor: "grok" } },
     gemini: { key: { kind: "apiKey", vendor: "gemini" } },
     bedrock: { key: { kind: "apiKey", vendor: "bedrock" } },
 };
@@ -113,6 +122,8 @@ function flowProvider(flow: HappyAgentCloudProviderAddFlow): {
             return { provider: "chatgpt", way: "plan" };
         case "claude":
             return { provider: "claude", way: flow.setupToken ? "token" : "plan" };
+        case "grok":
+            return { provider: "xai", way: "plan" };
         case "apiKey":
             return {
                 provider: (
@@ -133,6 +144,8 @@ function flowProvider(flow: HappyAgentCloudProviderAddFlow): {
  * ChatGPT's device code waits for confirmation of the per-account setting
  * before the code clock starts; its browser sign-in starts at once, and
  * `browserOpen` opens its page where nothing else on screen offers to.
+ * Grok's waits for the person to ask for its code, and is kept in their own
+ * account wherever they were adding, which another way goes back to.
  */
 function providerOpen(
     store: HappyAgentCloudProvidersStore,
@@ -144,6 +157,10 @@ function providerOpen(
 ): void {
     const flow = PROVIDER_FLOWS[provider][way];
     if (!flow) return;
+    if (flow.kind === "grok") {
+        store.addOpen({ flow, to: "private", toOtherwise: to });
+        return;
+    }
     store.addOpen({ flow, to });
     if (
         way === "plan" &&
@@ -518,7 +535,8 @@ export function appCloudProviderRows(
     store: HappyAgentCloudProvidersStore | undefined,
     custom: HappyAgentProvidersSnapshot | undefined,
     create: ((scope: HappyAgentCloudScope) => void) | undefined,
-    to: "team" | "private" = providers?.teamAllowed ? "team" : "private",
+    /** Whose accounts were asked for; the team's where the reader may add for it when not said. */
+    asked?: "team" | "private",
     /**
      * Onboarding's AI gate: the providers whose credential has passed a real
      * request, by the same IDs as a credential's vendor, and how to open one
@@ -540,6 +558,7 @@ export function appCloudProviderRows(
         };
     },
 ): readonly CloudOnboardingProviderRow[] {
+    const to = asked ?? (providers?.teamAllowed ? "team" : "private");
     const connections = providers?.connections ?? [];
     const allowed = to === "private" ? providers?.privateAllowed : providers?.teamAllowed;
     const customCreate =
@@ -600,7 +619,11 @@ export function appCloudProviderRows(
                 ? verified?.rechecking
                     ? { offer: t().app.providers.checking, checking: true as const }
                     : { offer: t().app.providers.accountBroken }
-                : {}),
+                : provider === "xai" &&
+                    providers &&
+                    providerWays(provider, providers).includes("plan")
+                  ? { offer: t().onboarding.grokSignIn.offer }
+                  : {}),
             ...(store && providers && allowed && (provider !== "bedrock" || to === "team")
                 ? {
                       onOpen: () => {
@@ -608,7 +631,12 @@ export function appCloudProviderRows(
                           providerOpen(
                               apart?.store ?? store,
                               provider,
-                              initialWay(provider, apart?.providers ?? providers, !!verified),
+                              initialWay(
+                                  provider,
+                                  apart?.providers ?? providers,
+                                  !!verified,
+                                  asked === "team",
+                              ),
                               to,
                               !!verified,
                               verified?.browserOpen,
@@ -728,6 +756,10 @@ export function appCloudProviderDialogProps(
     const add = providers.add;
     if (!add || add.anchor) return undefined;
     const opened = flowProvider(add.flow);
+    const grok = add.flow.kind === "grok";
+    /** Where the person was adding, which a Grok sign-in leaves for their own account. */
+    const to = add.toOtherwise ?? add.to;
+    const ways = providerWays(opened.provider, providers);
     // A custom endpoint is added to a provider of its own name, with a key alone.
     const customName =
         providers.endpoints && add.destination.kind === "new" ? add.destination.name : undefined;
@@ -738,8 +770,10 @@ export function appCloudProviderDialogProps(
                       providerOpen(
                           store,
                           opened.provider,
-                          initialWay(opened.provider, providers, onboarding),
-                          add.to,
+                          opened.provider === "xai" && ways.includes(opened.way)
+                              ? opened.way
+                              : initialWay(opened.provider, providers, onboarding),
+                          to,
                           onboarding,
                           browserOpen,
                       ),
@@ -751,8 +785,8 @@ export function appCloudProviderDialogProps(
         onClose: store.addClose,
         // A sign-in already started was asked for the other place: it is let
         // go and started again for this one.
-        onSaveToChange: (to) => {
-            providerOpen(store, opened.provider, opened.way, to, onboarding, browserOpen);
+        onSaveToChange: (next) => {
+            providerOpen(store, opened.provider, opened.way, next, onboarding, browserOpen);
             // A custom endpoint keeps its name, address, auth and headers.
             if (customName !== undefined) {
                 store.addDestinationNewSelect();
@@ -765,6 +799,18 @@ export function appCloudProviderDialogProps(
         onSetupTokenSubmit: store.setupTokenSubmit,
         onSignInCodeSubmit: store.signInCodeSubmit,
         onSignInStart: () => store.signInStart(browserOpen ? { browserOpen } : undefined),
+        ...(grok
+            ? {
+                  grokCode: {
+                      ...(add.signIn?.expiresAt === undefined
+                          ? {}
+                          : { expiresAt: add.signIn.expiresAt }),
+                      ...(add.elsewhere ? { elsewhere: true as const } : {}),
+                      onKeyInstead: () =>
+                          providerOpen(store, "xai", "key", to, onboarding, browserOpen),
+                  },
+              }
+            : {}),
         ...(appCloudProviderPlanBrowser(providers)
             ? {
                   planBrowser: true,
@@ -773,7 +819,7 @@ export function appCloudProviderDialogProps(
               }
             : {}),
         onWaySelect: (way) =>
-            providerOpen(store, opened.provider, way, add.to, onboarding, browserOpen),
+            providerOpen(store, opened.provider, way, to, onboarding, browserOpen),
         phase: add.phase,
         provider: opened.provider,
         ...(customName !== undefined
@@ -790,10 +836,10 @@ export function appCloudProviderDialogProps(
             : {}),
         regionEditable: providers.teamAllowed,
         saveTo: add.to,
-        saveToSwitchable: providers.privateAllowed && providers.teamAllowed,
+        saveToSwitchable: !grok && providers.privateAllowed && providers.teamAllowed,
         team,
         way: opened.way,
-        ways: customName === undefined ? providerWays(opened.provider, providers) : [opened.way],
+        ways: customName === undefined ? ways : [opened.way],
         ...(add.signIn
             ? {
                   signIn: {

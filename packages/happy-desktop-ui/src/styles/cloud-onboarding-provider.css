@@ -464,6 +464,19 @@
     color: var(--text-destructive);
 }
 
+/* What a code is for, read before it is used, and how long it has left. */
+.happy-cloud-provider-text {
+    color: var(--text);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-cloud-provider-time {
+    flex: none;
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+}
+
 /* Added: said in the same card, as tall as what it says. */
 .happy-cloud-provider-success {
     display: flex;

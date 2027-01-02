@@ -2433,7 +2433,7 @@ export function desktopAnalyticsCreate(options: {
             ? (analyticsProviderKind(flow.vendor) ?? "other")
             : flow.kind === "chatgpt"
               ? "codex"
-              : "claude";
+              : flow.kind;
     /** A Happy Agent provider's vendor, by its configured type. */
     const providerKindOf = (
         snapshot: HappyAgentProvidersSnapshot,

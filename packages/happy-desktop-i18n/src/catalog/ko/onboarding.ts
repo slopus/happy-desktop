@@ -610,6 +610,18 @@ export default translation<"ko", typeof en>()({
         replaceBody:
             "{account}(으)로 @{server}에 로그인하면 이 컴퓨터의 현재 계정이 로그아웃되고, 이 서버의 로컬 설정과 저장하지 않은 초안이 지워져요.",
     },
+    grokSignIn: {
+        name: "Grok 구독",
+        offer: "Grok 구독 또는 xAI API 키",
+        notice: "Grok 계정을 Happy에 연결하고 있어요. 여기에서 직접 요청한 경우에만 xAI 페이지에 이 코드를 입력하세요.",
+        scope: "직접 시작한 작업에서 쓸 수 있고, 봇이나 예약된 작업에서는 쓸 수 없어요.",
+        getCode: "코드 받기",
+        copyAndOpen: "코드 복사 후 xAI 열기",
+        elsewhere:
+            "이 로그인은 다른 기기에서 시작되어 그 기기에만 코드가 표시돼요. 여기에서 시작하면 그쪽 로그인은 종료돼요.",
+        startHere: "여기에서 시작",
+        keyInstead: "xAI API 키 사용",
+    },
     providerDialog: {
         openAiKey: "OpenAI API 키",
         anthropicKey: "Anthropic API 키",

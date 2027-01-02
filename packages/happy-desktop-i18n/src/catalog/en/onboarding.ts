@@ -605,6 +605,18 @@ export default source({
         replaceBody:
             "Signing in to @{server} as {account} will sign out the current account on this computer and clear its local settings and unsaved drafts for this server.",
     },
+    grokSignIn: {
+        name: "Grok subscription",
+        offer: "Grok subscription or xAI API key",
+        notice: "You are connecting your Grok account to Happy. Enter this code on xAI’s page, and only if you asked for it here yourself.",
+        scope: "It works in tasks you start, not for bots or scheduled work.",
+        getCode: "Get a code",
+        copyAndOpen: "Copy code and open xAI",
+        elsewhere:
+            "This sign-in was started on another device, and only that device shows its code. Starting here ends it there.",
+        startHere: "Start here instead",
+        keyInstead: "Use an xAI API key",
+    },
     providerDialog: {
         openAiKey: "OpenAI API key",
         anthropicKey: "Anthropic API key",

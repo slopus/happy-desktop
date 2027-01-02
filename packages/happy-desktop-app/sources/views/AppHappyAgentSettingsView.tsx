@@ -3677,6 +3677,7 @@ const CLOUD_VENDOR_NAMES: Readonly<Record<string, string>> = {
     codex: "ChatGPT",
     "claude-code": "Claude",
     grok: "Grok",
+    "grok-subscription": "Grok subscription",
     gemini: "Google Gemini",
     bedrock: "Amazon Bedrock",
 };
@@ -3756,6 +3757,7 @@ function cloudAccountMenu(
     const reauth =
         credential.kind === "oauth" &&
         ((credential.vendor === "codex" && snapshot.signIns.has("codex")) ||
+            (credential.vendor === "grok-subscription" && snapshot.signIns.has("grok")) ||
             (credential.vendor === "claude-code" &&
                 (snapshot.signIns.has("claude") ||
                     (credential.imported !== undefined && snapshot.setupToken))));
@@ -4004,7 +4006,7 @@ function cloudGroups(
 /**
  * Where a connection's accounts may be moved from their rows' right-click
  * menu, on a server that moves them: the reader's own into the team's, by
- * their owner; the team's into the reader's own, by a manager who may keep
+ * their owner, except a Grok subscription, which is theirs alone; the team's into the reader's own, by a manager who may keep
  * accounts of their own, except what runs only for the team, as Bedrock keys.
  */
 function cloudSectionMove(
@@ -4019,6 +4021,7 @@ function cloudSectionMove(
     if (connection.scope === "private")
         return {
             moveTo: "team",
+            accountMovable: (accountId) => credentialOf(accountId)?.vendor !== "grok-subscription",
             // Into its vendor's own team connection.
             onAccountMove: (accountId) => {
                 const credential = credentialOf(accountId);
@@ -4297,6 +4300,17 @@ function providerAddFormProps(
         ...(labelPlaceholder === undefined ? {} : { labelPlaceholder }),
         phase: add.phase,
         ...(add.signIn ? { signIn: add.signIn } : {}),
+        ...(add.flow.kind === "grok"
+            ? {
+                  grokCode: {
+                      ...(add.elsewhere ? { elsewhere: true as const } : {}),
+                      onKeyInstead: () => {
+                          store.detailClose();
+                          store.addOpen({ flow: { kind: "apiKey", vendor: "grok" }, to: add.to });
+                      },
+                  },
+              }
+            : {}),
         ...(add.error
             ? {
                   error: {

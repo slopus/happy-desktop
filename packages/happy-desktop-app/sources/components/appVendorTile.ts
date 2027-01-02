@@ -11,6 +11,7 @@ export const APP_VENDOR_TILES: Readonly<Record<string, IconTileProps>> = {
     anthropic: { mark: "claude", tone: "orange" },
     "claude-code": { mark: "claude", tone: "orange" },
     grok: { mark: "grok", tone: "gray" },
+    "grok-subscription": { mark: "grok", tone: "gray" },
     xai: { mark: "grok", tone: "gray" },
     gemini: { mark: "gemini", tone: "blue" },
     antigravity: { mark: "gemini", tone: "blue" },

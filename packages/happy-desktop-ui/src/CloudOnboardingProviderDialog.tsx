@@ -5,6 +5,7 @@ import {
     CloudOnboardingProviderMark,
     type CloudOnboardingProvider,
 } from "./CloudOnboardingProviderRows";
+import { CloudGrokSignIn, cloudGrokPrimaryLabel } from "./CloudGrokSignIn";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
@@ -56,6 +57,17 @@ export interface CloudOnboardingProviderDialogProps {
      * computer by itself, instead of with a device code.
      */
     readonly planBrowser?: boolean;
+    /**
+     * xAI's plan on Happy Cloud: the reader's own Grok subscription, signed in
+     * by a code they ask for. Absent on a computer, whose Grok CLI signs in.
+     */
+    readonly grokCode?: {
+        readonly expiresAt?: number;
+        /** A sign-in waits on another device, which alone shows its code. */
+        readonly elsewhere?: true;
+        /** Adds an xAI API key instead, offered where the sign-in failed. */
+        onKeyInstead(): void;
+    };
     /** Only on a computer where Happy Agent can install Claude Code itself. */
     readonly claudeInstall?: { readonly busy: boolean; readonly error?: string; onStart(): void };
     /** What the plan's wait says while something before the sign-in runs, such as an install. */
@@ -178,7 +190,9 @@ function vendors(): Readonly<Record<CloudOnboardingProviderDialogProvider, Vendo
 function wayLabel(
     provider: CloudOnboardingProviderDialogProvider,
     way: CloudOnboardingProviderWay,
+    onComputer: boolean,
 ) {
+    if (way === "plan" && provider === "xai" && !onComputer) return t().onboarding.grokSignIn.name;
     const vendor = vendors()[provider];
     const words = t().onboarding.providerDialog;
     if (way === "plan") return vendor.planLabel ?? vendor.name;
@@ -452,11 +466,11 @@ function providerForm(
             >
                 <span className="happy-cloud-provider-success__title">
                     <Icon name="check" size={18} />
-                    {words.connected({ name: vendor.name })}
+                    {words.connected({ name: props.grokCode ? "Grok" : vendor.name })}
                 </span>
                 <span className="happy-cloud-provider-success__detail">
                     {words.doneDetail({
-                        way: wayLabel(props.provider, way),
+                        way: wayLabel(props.provider, way, props.saveTo === "computer"),
                         status:
                             props.saveTo === "computer"
                                 ? words.usableHere
@@ -467,7 +481,27 @@ function providerForm(
                 </span>
             </div>
         );
-    else if (way === "plan" && props.provider === "xai") {
+    else if (way === "plan" && props.grokCode) {
+        const grok = props.grokCode;
+        body = (
+            <CloudGrokSignIn
+                {...(props.signIn?.userCode
+                    ? { code: { url: props.signIn.url, userCode: props.signIn.userCode } }
+                    : {})}
+                {...(grok.expiresAt === undefined ? {} : { expiresAt: grok.expiresAt })}
+                elsewhere={grok.elsewhere === true}
+                waiting={props.phase === "waiting"}
+                onOpen={open}
+                {...(error ? { error, onKeyInstead: grok.onKeyInstead } : {})}
+            />
+        );
+        // Once the code is on screen the sign-in finishes by itself.
+        if (props.phase !== "waiting")
+            primary = {
+                label: cloudGrokPrimaryLabel(grok.elsewhere === true, error !== undefined),
+                onClick: props.onSignInStart,
+            };
+    } else if (way === "plan" && props.provider === "xai") {
         const code = props.signIn?.userCode;
         const signIn = props.signIn;
         body = (
@@ -980,7 +1014,10 @@ function providerForm(
         body: (
             <>
                 {props.ways.length > 1 && !done ? (
-                    <Field label={words.connectWith} note={wayNote(props.provider, way)}>
+                    <Field
+                        label={words.connectWith}
+                        {...(props.grokCode ? {} : { note: wayNote(props.provider, way) })}
+                    >
                         <SegmentedControl
                             aria-label={words.connectWith}
                             disabled={locked}
@@ -988,7 +1025,7 @@ function providerForm(
                             onChange={waySelect}
                             segments={props.ways.map((entry) => ({
                                 value: entry,
-                                label: wayLabel(props.provider, entry),
+                                label: wayLabel(props.provider, entry, props.saveTo === "computer"),
                             }))}
                             size="medium"
                             value={way}
@@ -1019,15 +1056,20 @@ function providerForm(
         ) : primary ? (
             <Button
                 disabled={primary.disabled === true && !locked}
-                loading={locked}
+                loading={locked || (busy && props.grokCode !== undefined)}
                 onClick={primary.onClick}
-                width={128}
+                // What Grok's says is longer, and its languages' longer still.
+                {...(props.grokCode ? {} : { width: 128 })}
             >
                 {primary.label}
             </Button>
         ) : undefined,
         locked,
-        tallest: vendor.tallest,
+        // A Grok subscription's tallest view is its refusal, with the key offered.
+        tallest:
+            props.provider === "xai" && props.saveTo !== "computer" && props.ways.includes("plan")
+                ? 448
+                : vendor.tallest,
         forget,
         close,
     };

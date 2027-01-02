@@ -170,6 +170,12 @@ export interface HappyAgentCloudCapabilities {
      * turns it on and off while the server runs; servers that don't say, don't.
      */
     readonly geminiApiKey: boolean;
+    /**
+     * Whether members sign in with their own Grok subscription now. The
+     * operator turns it on and off while the server runs; servers that don't
+     * say, don't.
+     */
+    readonly grokSignIn: boolean;
 }
 
 /** One member's own connections, as a manager reads them: their default set and named groups. */
@@ -208,7 +214,7 @@ export interface HappyAgentCloudCredentialInput {
 }
 
 /** The subscriptions Happy Cloud signs in to itself. */
-export type HappyAgentCloudSignInCli = "codex" | "claude";
+export type HappyAgentCloudSignInCli = "codex" | "claude" | "grok";
 
 /**
  * Where a sign-in's vendor redirects the browser back to on this computer,
@@ -274,6 +280,11 @@ export interface HappyAgentCloudSignIn {
         readonly acceptsCode: boolean;
         readonly expiresAt: number;
     } | null;
+    /**
+     * The server shows its code only to the session that began it, and this
+     * read was not that session's: `authorization` is null although it waits.
+     */
+    readonly codeHidden?: true;
     readonly error: { readonly code: string; readonly message: string } | null;
     /** The credential a succeeded sign-in stored. */
     readonly credentialId: string | null;
@@ -395,7 +406,7 @@ export interface HappyAgentCloudProvidersApi {
     /** The sign-in's latest attempt, or `null` before any. */
     signInRead(cli: HappyAgentCloudSignInCli): Promise<HappyAgentCloudSignIn | null>;
     /**
-     * Starts a sign-in. ChatGPT's goes through the browser back to
+     * Starts a sign-in. Grok's is by device code alone. ChatGPT's goes through the browser back to
      * `loopbackPort` on this computer, already listened on, when one is
      * given, and by device code otherwise.
      */
@@ -631,6 +642,7 @@ function signInRead(value: unknown): HappyAgentCloudSignIn | null {
                           typeof authorization.expiresAt === "number" ? authorization.expiresAt : 0,
                   }
                 : null,
+        ...(authorization?.codeHidden === true ? { codeHidden: true as const } : {}),
         error: error
             ? {
                   code: typeof error.code === "string" ? error.code : "sign_in_failed",
@@ -740,6 +752,7 @@ export function happyAgentCloudProvidersApiCreate(
                               credentialOrder: capabilities.credentialOrder === true,
                               credentialMove: capabilities.credentialMove === true,
                               geminiApiKey: capabilities.geminiApiKey === true,
+                              grokSignIn: capabilities.grokSignIn === true,
                           },
                       }
                     : {}),
@@ -850,7 +863,7 @@ export function happyAgentCloudProvidersApiCreate(
                     : []) {
                     const entry = recordOf(value);
                     const id = entry?.id;
-                    if (id !== "codex" && id !== "claude") continue;
+                    if (id !== "codex" && id !== "claude" && id !== "grok") continue;
                     clis.add(id);
                     const loopback = signInLoopbackRead(recordOf(entry?.signIn));
                     if (loopback) loopbacks.set(id, loopback);
@@ -866,7 +879,10 @@ export function happyAgentCloudProvidersApiCreate(
         signInStart: async (id, target, mutationId, loopbackPort) =>
             signInRead(
                 await request("POST", `${cli(id)}/sign-in`, {
-                    method: id === "codex" && loopbackPort === undefined ? "device" : "browser",
+                    method:
+                        id === "grok" || (id === "codex" && loopbackPort === undefined)
+                            ? "device"
+                            : "browser",
                     ...(loopbackPort === undefined ? {} : { loopbackPort }),
                     target,
                     mutationId,
@@ -892,6 +908,7 @@ const DEFAULT_CONNECTION_IDS: ReadonlySet<string> = new Set([
     "anthropic",
     "codex",
     "grok",
+    "grok-subscription",
     "gemini",
     "bedrock",
     "claude-code",

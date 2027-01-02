@@ -621,6 +621,18 @@ export default translation<"pl", typeof en>()({
         replaceBody:
             "Zalogowanie do @{server} jako {account} wyloguje bieżące konto na tym komputerze i wyczyści jego lokalne ustawienia oraz niezapisane wersje robocze dla tego serwera.",
     },
+    grokSignIn: {
+        name: "Subskrypcja Grok",
+        offer: "Subskrypcja Grok lub klucz API xAI",
+        notice: "Łączysz swoje konto Grok z Happy. Wpisz ten kod na stronie xAI i tylko wtedy, gdy prośba o niego wyszła tutaj od Ciebie.",
+        scope: "Działa w zadaniach, które uruchamiasz, a nie dla botów ani zaplanowanej pracy.",
+        getCode: "Pobierz kod",
+        copyAndOpen: "Kopiuj kod i otwórz xAI",
+        elsewhere:
+            "To logowanie rozpoczęto na innym urządzeniu i tylko ono pokazuje kod. Rozpoczęcie tutaj zakończy je tam.",
+        startHere: "Rozpocznij tutaj",
+        keyInstead: "Użyj klucza API xAI",
+    },
     providerDialog: {
         openAiKey: "Klucz API OpenAI",
         anthropicKey: "Klucz API Anthropic",

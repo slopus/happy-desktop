@@ -593,6 +593,18 @@ export default translation<"zh-Hans", typeof en>()({
         replaceBody:
             "以 {account} 身份登录 @{server} 会让此电脑上的当前账户退出登录，并清除此服务器的本地设置和未保存的草稿。",
     },
+    grokSignIn: {
+        name: "Grok 订阅",
+        offer: "Grok 订阅或 xAI API 密钥",
+        notice: "你正在将自己的 Grok 账户连接到 Happy。请在 xAI 的页面上输入此代码，且仅在这是你本人在此处请求的情况下输入。",
+        scope: "可用于你启动的任务，不适用于机器人或定时任务。",
+        getCode: "获取代码",
+        copyAndOpen: "复制代码并打开 xAI",
+        elsewhere:
+            "此登录是在另一台设备上开始的，只有那台设备会显示代码。在这里开始会结束那边的登录。",
+        startHere: "改为在这里开始",
+        keyInstead: "使用 xAI API 密钥",
+    },
     providerDialog: {
         openAiKey: "OpenAI API 密钥",
         anthropicKey: "Anthropic API 密钥",

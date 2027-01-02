@@ -302,6 +302,7 @@ it("sends a key to its own endpoint with its auth and headers", async () => {
                 credentialOrder: false,
                 credentialMove: false,
                 geminiApiKey: false,
+                grokSignIn: false,
             },
         })),
     });
@@ -340,6 +341,7 @@ it("sends no key to an endpoint that takes none", async () => {
                 credentialOrder: false,
                 credentialMove: false,
                 geminiApiKey: false,
+                grokSignIn: false,
             },
         })),
     });
@@ -415,6 +417,7 @@ it("says an OpenAI key's own endpoint makes images, and nothing for any other ke
         credentialOrder: false,
         credentialMove: false,
         geminiApiKey: false,
+        grokSignIn: false,
     };
     const { api } = apiCreate({
         providersRead: vi.fn(async () => ({ connections: CONNECTIONS, capabilities })),

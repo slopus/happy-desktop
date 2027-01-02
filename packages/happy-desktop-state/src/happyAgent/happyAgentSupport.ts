@@ -199,6 +199,7 @@ const SERVICE_NAMES: Readonly<Record<string, string>> = {
     codex: "Codex",
     gemini: "Google Gemini",
     grok: "Grok",
+    "grok-subscription": "Grok subscription",
     openai: "OpenAI",
     xai: "xAI",
 };

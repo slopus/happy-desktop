@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
+import { CloudGrokSignIn, cloudGrokPrimaryLabel } from "../../CloudGrokSignIn";
 import { CopyButton } from "../../CopyButton";
 import { Icon } from "../../Icon";
 import { IconTile, type IconTileProps } from "../../IconTile";
@@ -27,11 +28,12 @@ import {
 /** The vendors an API key is added for by hand; Bedrock also takes AWS access keys. */
 export type HappyAgentProviderKeyVendor = "openai" | "anthropic" | "grok" | "gemini" | "bedrock";
 
-/** One way of adding a token: a vendor's API key, a ChatGPT or Claude sign-in, or a setup token. */
+/** One way of adding a token: a vendor's API key, a ChatGPT, Claude or Grok sign-in, or a setup token. */
 export type HappyAgentProviderAddFlow =
     | { readonly kind: "apiKey"; readonly vendor: HappyAgentProviderKeyVendor }
     | { readonly kind: "chatgpt" }
-    | { readonly kind: "claude"; readonly setupToken: boolean };
+    | { readonly kind: "claude"; readonly setupToken: boolean }
+    | { readonly kind: "grok" };
 
 /** One provider the dialog offers to keep what it adds in. */
 export interface HappyAgentProviderAddDestinationOption {
@@ -66,6 +68,15 @@ export interface HappyAgentProviderAddFormProps {
         readonly url: string;
         readonly userCode?: string;
         readonly acceptsCode: boolean;
+        /** Epoch milliseconds when its code stops working, where known. */
+        readonly expiresAt?: number;
+    };
+    /** With the `grok` flow. */
+    readonly grokCode?: {
+        /** A sign-in waits on another device, which alone shows its code. */
+        readonly elsewhere?: true;
+        /** Adds an xAI API key instead, offered where the sign-in failed. */
+        onKeyInstead(): void;
     };
     /**
      * ChatGPT signs in in the browser, which comes back to this computer by
@@ -210,6 +221,7 @@ function keyPlaceholders(): Record<HappyAgentProviderKeyVendor, string> {
 function familyOf(flow: HappyAgentProviderAddFlow): FamilyId {
     if (flow.kind === "chatgpt") return "chatgpt";
     if (flow.kind === "claude") return "claude";
+    if (flow.kind === "grok") return "grok";
     if (flow.vendor === "openai") return "chatgpt";
     if (flow.vendor === "anthropic") return "claude";
     return flow.vendor;
@@ -236,6 +248,8 @@ function methodWords(
         return way.setupToken
             ? { title: words.setupToken, detail: words.setupTokenDetail }
             : { title: words.claudePlan, detail: words.claudePlanDetail };
+    if (way.kind === "grok")
+        return { title: t().onboarding.grokSignIn.name, detail: t().onboarding.grokSignIn.scope };
     if (way.vendor === "bedrock") return { title: words.apiKey, detail: words.bedrockKeyDetail };
     const vendor = VENDOR_NAMES[way.vendor];
     return endpoints && way.vendor !== "gemini"
@@ -424,7 +438,10 @@ function useProviderAddForm(
         </>
     );
 
-    const signIn = flow.kind === "chatgpt" || (flow.kind === "claude" && !flow.setupToken);
+    const signIn =
+        flow.kind === "chatgpt" ||
+        flow.kind === "grok" ||
+        (flow.kind === "claude" && !flow.setupToken);
     const endpointVendor =
         props.endpoints &&
         flow.kind === "apiKey" &&
@@ -614,6 +631,24 @@ function useProviderAddForm(
                     {props.reauth ? words.claudeReauth : words.claudeIntro}
                 </span>
             );
+        if (flow.kind === "grok")
+            // Why it failed is said in the banner above.
+            return (
+                <CloudGrokSignIn
+                    {...(props.signIn?.userCode
+                        ? { code: { url: props.signIn.url, userCode: props.signIn.userCode } }
+                        : {})}
+                    {...(props.signIn?.expiresAt === undefined
+                        ? {}
+                        : { expiresAt: props.signIn.expiresAt })}
+                    elsewhere={props.grokCode?.elsewhere === true}
+                    waiting={waiting}
+                    onOpen={open}
+                    {...(props.error && props.grokCode
+                        ? { onKeyInstead: props.grokCode.onKeyInstead }
+                        : {})}
+                />
+            );
         if (waiting && props.signIn?.method === "browser") {
             const addressSubmit = props.onSignInAddressSubmit;
             return (
@@ -762,6 +797,15 @@ function useProviderAddForm(
             };
         // A ChatGPT sign-in finishes on its own once the code is entered; it says it is waiting.
         if (waiting) return undefined;
+        if (flow.kind === "grok")
+            return {
+                ...base,
+                label: cloudGrokPrimaryLabel(
+                    props.grokCode?.elsewhere === true,
+                    props.error !== undefined,
+                ),
+                onClick: props.onSignInStart,
+            };
         const label = flow.kind === "chatgpt" ? words.signInChatgpt : words.signInClaude;
         return { ...base, label, onClick: props.onSignInStart };
     })();

@@ -627,6 +627,18 @@ export default translation<"es", typeof en>()({
         replaceBody:
             "Al iniciar sesión en @{server} como {account}, se cerrará la sesión de la cuenta actual en este ordenador y se borrarán sus ajustes locales y los borradores sin guardar de este servidor.",
     },
+    grokSignIn: {
+        name: "Suscripción a Grok",
+        offer: "Suscripción a Grok o clave de API de xAI",
+        notice: "Estás conectando tu cuenta de Grok a Happy. Introduce este código en la página de xAI, y solo si lo has pedido aquí tú.",
+        scope: "Funciona en las tareas que inicias, no para bots ni trabajo programado.",
+        getCode: "Obtener un código",
+        copyAndOpen: "Copiar código y abrir xAI",
+        elsewhere:
+            "Este inicio de sesión empezó en otro dispositivo, y solo ese muestra el código. Si empiezas aquí, terminará allí.",
+        startHere: "Empezar aquí",
+        keyInstead: "Usar una clave de API de xAI",
+    },
     providerDialog: {
         openAiKey: "Clave de API de OpenAI",
         anthropicKey: "Clave de API de Anthropic",

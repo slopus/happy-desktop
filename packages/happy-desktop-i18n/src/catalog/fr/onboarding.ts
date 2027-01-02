@@ -637,6 +637,18 @@ export default translation<"fr", typeof en>()({
         replaceBody:
             "Se connecter à @{server} avec {account} déconnectera le compte actuel sur cet ordinateur et effacera ses réglages locaux et ses brouillons non enregistrés pour ce serveur.",
     },
+    grokSignIn: {
+        name: "Abonnement Grok",
+        offer: "Abonnement Grok ou clé API xAI",
+        notice: "Vous connectez votre compte Grok à Happy. Saisissez ce code sur la page de xAI, et uniquement si c’est bien vous qui l’avez demandé ici.",
+        scope: "Fonctionne dans les tâches que vous lancez, pas pour les bots ni le travail planifié.",
+        getCode: "Obtenir un code",
+        copyAndOpen: "Copier le code et ouvrir xAI",
+        elsewhere:
+            "Cette connexion a été lancée sur un autre appareil, et seul celui-ci affiche son code. Commencer ici y met fin là-bas.",
+        startHere: "Commencer ici",
+        keyInstead: "Utiliser une clé API xAI",
+    },
     providerDialog: {
         openAiKey: "Clé API OpenAI",
         anthropicKey: "Clé API Anthropic",
