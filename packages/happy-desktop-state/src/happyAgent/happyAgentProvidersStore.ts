@@ -17,7 +17,7 @@ import {
     type HappyAgentProviderCredentialsApi,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentModelCatalogProject } from "./happyAgentProject.js";
-import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { deepEqual, happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 import type { HappyAgentModelCatalog, HappyAgentModelProvider } from "./happyAgentTypes.js";
 import { t } from "happy-desktop-i18n";
 
@@ -57,6 +57,8 @@ export interface HappyAgentCustomProviderEditor {
      * it is now could not be read. Saving reads it first, and stores nothing.
      */
     readonly conflict?: UserError;
+    /** Why the last test of the provider, as it is stored, failed, in the server's words. */
+    readonly testFailed?: string;
     /** The models the endpoint listed when last asked; absent until asked. */
     readonly modelList?: HappyAgentCustomProviderModelList;
     /**
@@ -514,6 +516,8 @@ export function happyAgentProvidersStoreCreate(
         api: HappyAgentProviderCredentialsApi,
         scope: HappyAgentCloudScope,
         providerId: string,
+        /** The provider as saved, which the test runs through. */
+        definition: HappyAgentCustomProviderDefinition,
         /** Told how it went, unless a newer check took over. */
         settled: (test: HappyAgentCustomProviderTest) => void = () => undefined,
     ) => {
@@ -524,11 +528,17 @@ export function happyAgentProvidersStoreCreate(
         };
         const attempt = (customCheckAttempts.get(providerId) ?? 0) + 1;
         customCheckAttempts.set(providerId, attempt);
+        customTestsFailed.delete(providerId);
         checkSet("checking");
         void api.customProviderVerify(scope, providerId).then(
             (answer) => {
                 if (disposed || customCheckAttempts.get(providerId) !== attempt) return;
                 checkSet(answer.passed ? "passed" : "failed");
+                // Through a tunnel the dialog stays open on its test, and says it there.
+                if (!answer.passed && answer.message !== null && definition.tunnelRoute === null) {
+                    customTestsFailed.set(providerId, { definition, message: answer.message });
+                    editorUpdate(providerId, editorTested);
+                }
                 settled(
                     answer.passed
                         ? { status: "passed", modelId: modelNameOf(providerId, answer.modelId) }
@@ -548,6 +558,20 @@ export function happyAgentProvidersStoreCreate(
         );
     };
     const customCheckAttempts = new Map<string, number>();
+    /** Why the last test of a provider failed, with the provider it was run through. */
+    const customTestsFailed = new Map<
+        string,
+        { readonly definition: HappyAgentCustomProviderDefinition; readonly message: string }
+    >();
+    /** Says why its test failed, unless the provider has become another since. */
+    const editorTested = (
+        editor: HappyAgentCustomProviderEditor,
+    ): HappyAgentCustomProviderEditor => {
+        const failed = customTestsFailed.get(editor.providerId ?? "");
+        return failed && deepEqual(failed.definition, editor.definition)
+            ? { ...editor, testFailed: failed.message }
+            : editor;
+    };
 
     /** Dialogs on screen. */
     let editorsShown = 0;
@@ -629,14 +653,14 @@ export function happyAgentProvidersStoreCreate(
     const editorTest = (
         api: HappyAgentProviderCredentialsApi,
         scope: HappyAgentCloudScope,
-        providerId: string,
+        definition: HappyAgentCustomProviderDefinition,
         editorUpdate = editorHere(),
     ): void => {
         const testing: HappyAgentCustomProviderTest = { status: "testing" };
-        editorUpdate(providerId, (editor) => editorClean(editor, { test: testing }));
-        customProviderCheck(api, scope, providerId, (test) =>
+        editorUpdate(definition.providerId, (editor) => editorClean(editor, { test: testing }));
+        customProviderCheck(api, scope, definition.providerId, definition, (test) =>
             // Gone back to the form, or closed: only the list says how it went.
-            editorUpdate(providerId, (editor) =>
+            editorUpdate(definition.providerId, (editor) =>
                 editor.test === testing ? { ...editor, test } : editor,
             ),
         );
@@ -663,8 +687,8 @@ export function happyAgentProvidersStoreCreate(
         });
         if (disposed) return;
         reread();
-        if (tested) editorTest(api, scope, id, editorUpdate);
-        else customProviderCheck(api, scope, id);
+        if (tested) editorTest(api, scope, definition, editorUpdate);
+        else customProviderCheck(api, scope, id, definition);
     };
     const editorRefused = (
         key: string | undefined,
@@ -946,7 +970,7 @@ export function happyAgentProvidersStoreCreate(
             void api.customProviderRead(scope, providerId).then(
                 (definition) => {
                     editorUpdate(providerId, (editor) =>
-                        editorClean(editor, { definition, loading: false }),
+                        editorTested(editorClean(editor, { definition, loading: false })),
                     );
                     // Its stored endpoint and key say what it serves, to pick more from; a
                     // tunnel endpoint that can't be used now has nothing to say.
@@ -1029,6 +1053,7 @@ export function happyAgentProvidersStoreCreate(
             editorUpdate(providerId, (current) => editorClean(current, { removing: true }));
             void api.customProviderRemove(editor.scope, providerId).then(
                 () => {
+                    customTestsFailed.delete(providerId);
                     editorUpdate(providerId, () => undefined);
                     if (!disposed) reread();
                 },
@@ -1064,7 +1089,7 @@ export function happyAgentProvidersStoreCreate(
             if (disposed || !api || !editor?.providerId || !editor.definition) return;
             if (editor.saving || editor.removing || editor.test?.status === "testing") return;
             if (!allowed(editor.scope)) return;
-            editorTest(api, editor.scope, editor.providerId);
+            editorTest(api, editor.scope, editor.definition);
         },
         customProviderTestClose() {
             const editor = store.getState().customProviderEditor;

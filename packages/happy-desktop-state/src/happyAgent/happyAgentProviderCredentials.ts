@@ -196,7 +196,7 @@ export type HappyAgentCustomProviderTunnelFailureKind =
 /** What one real request through a saved custom provider came back with. */
 export type HappyAgentCustomProviderVerification =
     | { readonly passed: true; /** The model that answered. */ readonly modelId: string | null }
-    /** `message` is the server's own sentence, which only a provider through a tunnel has. */
+    /** `message` is the server's own sentence, where it has one. */
     | { readonly passed: false; readonly message: string | null };
 
 /**
@@ -479,8 +479,8 @@ function customProviderVerificationRead(value: unknown): HappyAgentCustomProvide
             passed: true,
             modelId: typeof answer.modelId === "string" ? answer.modelId : null,
         };
-    const error = (answer.error ?? {}) as Record<string, unknown>;
-    return { passed: false, message: typeof error.message === "string" ? error.message : null };
+    const failure = (answer.failure ?? {}) as Record<string, unknown>;
+    return { passed: false, message: typeof failure.message === "string" ? failure.message : null };
 }
 
 function customProviderModelsAnswerRead(value: unknown): HappyAgentCustomProviderModelsAnswer {

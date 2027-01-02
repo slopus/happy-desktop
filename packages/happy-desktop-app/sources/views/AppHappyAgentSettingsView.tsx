@@ -1543,7 +1543,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const subpageHeading = teamHeading ?? pluginHeading ?? computerMonitorHeading;
     // A skill's page is a page inside Skills, its files beside the one shown.
     const skillHeading = section === "skills" ? appSkillsHeading(skills, skillsStore) : undefined;
-    // Every page is shared by its link, `happy://settings/<page>`.
+    // Every page is shared by its link, `happy://settings/<page>`, but Happy Cloud's
+    // Secrets, whose header holds New secret instead.
     const settingsShares = host?.session?.shares?.();
     const settingsPage = HAPPY_AGENT_SETTINGS_CATEGORIES.find(({ id }) => id === section)?.id;
     const settingsTitle =
@@ -1572,7 +1573,10 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 />
             ),
         },
-        ...(settingsShares !== undefined && settingsPage !== undefined && !subpageHeading
+        ...(settingsShares !== undefined &&
+        settingsPage !== undefined &&
+        !subpageHeading &&
+        !(section === "secrets" && happyCloud)
             ? {
                   trailing: (
                       <ShareButton
@@ -4450,6 +4454,7 @@ function customProviderDialogValues(
         removing: editor.removing,
         ...(editor.providerId === undefined ? {} : { providerId: editor.providerId }),
         ...(editor.error ? { error: editor.error.message } : {}),
+        ...(editor.testFailed ? { testFailed: editor.testFailed } : {}),
         ...(editor.prefill ? { prefill: editor.prefill } : {}),
         ...(editor.modelList ? { endpointModels: editor.modelList } : {}),
         ...(editor.test ? { test: editor.test } : {}),

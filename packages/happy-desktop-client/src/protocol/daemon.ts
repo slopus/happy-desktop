@@ -815,6 +815,18 @@ export const providerVerificationFailureKindSchema = Type.Union([
     Type.Literal("quota"),
     Type.Literal("provider_error"),
     Type.Literal("no_model"),
+    /** The server answers, but refuses the notices Happy adds to a conversation. */
+    Type.Literal("notices_refused"),
+    /** Happy Cloud, for a model behind a Happy tunnel. */
+    Type.Literal("tunnel_offline"),
+    Type.Literal("tunnel_not_allowed"),
+    Type.Literal("tunnel_upstream_unreachable"),
+    Type.Literal("tunnel_upstream_tls"),
+    Type.Literal("tunnel_unavailable"),
+    Type.Literal("tunnel_route_unavailable"),
+    Type.Literal("tunnel_route_refused"),
+    Type.Literal("tunnel_redirect"),
+    Type.Literal("tunnel_interrupted"),
     Type.Literal("unknown"),
 ]);
 export type ProviderVerificationFailureKind = Static<typeof providerVerificationFailureKindSchema>;
