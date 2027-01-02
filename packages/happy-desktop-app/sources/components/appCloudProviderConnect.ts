@@ -45,15 +45,26 @@ import type {
 const ROW_VENDORS: Readonly<Record<CloudOnboardingProviderDialogProvider, readonly string[]>> = {
     chatgpt: ["codex", "openai"],
     claude: ["claude-code", "anthropic"],
-    xai: ["grok-subscription", "grok"],
+    xai: ["grok"],
     gemini: ["gemini"],
     bedrock: ["bedrock"],
 };
+
+/** The vendors a row counts: a Grok subscription only in Settings, as onboarding leaves it out. */
+function rowVendors(
+    provider: CloudOnboardingProviderDialogProvider,
+    onboarding: boolean,
+): readonly string[] {
+    return provider === "xai" && !onboarding
+        ? ["grok-subscription", ...ROW_VENDORS.xai]
+        : ROW_VENDORS[provider];
+}
 
 /** The ways this server offers to connect a provider, plan first. */
 function providerWays(
     provider: CloudOnboardingProviderDialogProvider,
     providers: HappyAgentCloudProvidersSnapshot,
+    onboarding: boolean,
 ): readonly CloudOnboardingProviderWay[] {
     switch (provider) {
         case "chatgpt":
@@ -65,8 +76,8 @@ function providerWays(
                 "key",
             ];
         case "xai":
-            // A Grok subscription is kept in the reader's own account alone.
-            return providers.signIns.has("grok") && providers.privateAllowed
+            // A Grok subscription is offered in Settings alone, for the reader's own account.
+            return !onboarding && providers.signIns.has("grok") && providers.privateAllowed
                 ? ["plan", "key"]
                 : ["key"];
         case "gemini":
@@ -88,7 +99,7 @@ function initialWay(
     if (teamAsked && provider === "xai") return "key";
     return onboarding && provider === "claude" && providers.setupToken
         ? "token"
-        : providerWays(provider, providers)[0]!;
+        : providerWays(provider, providers, onboarding)[0]!;
 }
 
 /**
@@ -158,6 +169,7 @@ function providerOpen(
     const flow = PROVIDER_FLOWS[provider][way];
     if (!flow) return;
     if (flow.kind === "grok") {
+        if (onboarding) return;
         store.addOpen({ flow, to: "private", toOtherwise: to });
         return;
     }
@@ -564,7 +576,7 @@ export function appCloudProviderRows(
     const customCreate =
         allowed && custom?.customScopes[to] && create ? () => create(to) : undefined;
     const row = (provider: CloudOnboardingProviderDialogProvider): CloudOnboardingProviderRow => {
-        const vendors = ROW_VENDORS[provider];
+        const vendors = rowVendors(provider, !!verified);
         const accounts: CloudOnboardingProviderAccount[] = [];
         // An account is saved that the gate does not count.
         let unverified = false;
@@ -621,7 +633,7 @@ export function appCloudProviderRows(
                     : { offer: t().app.providers.accountBroken }
                 : provider === "xai" &&
                     providers &&
-                    providerWays(provider, providers).includes("plan")
+                    providerWays(provider, providers, !!verified).includes("plan")
                   ? { offer: t().onboarding.grokSignIn.offer }
                   : {}),
             ...(store && providers && allowed && (provider !== "bedrock" || to === "team")
@@ -757,9 +769,11 @@ export function appCloudProviderDialogProps(
     if (!add || add.anchor) return undefined;
     const opened = flowProvider(add.flow);
     const grok = add.flow.kind === "grok";
+    // One begun in Settings, over the same store, is not onboarding's to show.
+    if (grok && onboarding) return undefined;
     /** Where the person was adding, which a Grok sign-in leaves for their own account. */
     const to = add.toOtherwise ?? add.to;
-    const ways = providerWays(opened.provider, providers);
+    const ways = providerWays(opened.provider, providers, onboarding);
     // A custom endpoint is added to a provider of its own name, with a key alone.
     const customName =
         providers.endpoints && add.destination.kind === "new" ? add.destination.name : undefined;

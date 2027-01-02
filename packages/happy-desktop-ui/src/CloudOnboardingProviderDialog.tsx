@@ -59,7 +59,8 @@ export interface CloudOnboardingProviderDialogProps {
     readonly planBrowser?: boolean;
     /**
      * xAI's plan on Happy Cloud: the reader's own Grok subscription, signed in
-     * by a code they ask for. Absent on a computer, whose Grok CLI signs in.
+     * by a code they ask for. Settings alone offers it, never onboarding;
+     * absent on a computer too, whose Grok CLI signs in.
      */
     readonly grokCode?: {
         readonly expiresAt?: number;
@@ -1065,11 +1066,7 @@ function providerForm(
             </Button>
         ) : undefined,
         locked,
-        // A Grok subscription's tallest view is its refusal, with the key offered.
-        tallest:
-            props.provider === "xai" && props.saveTo !== "computer" && props.ways.includes("plan")
-                ? 448
-                : vendor.tallest,
+        tallest: vendor.tallest,
         forget,
         close,
     };

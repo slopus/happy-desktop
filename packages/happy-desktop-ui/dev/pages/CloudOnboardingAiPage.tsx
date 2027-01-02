@@ -143,16 +143,6 @@ const CHATGPT_PLAN: DialogState = {
     signIn: { url: "https://auth.openai.com/codex/device", userCode: "ABCD-1234" },
 };
 
-/** A member's own Grok subscription, before they ask for xAI's code. */
-const GROK_PLAN: DialogState = {
-    provider: "xai",
-    ways: ["plan", "key"],
-    way: "plan",
-    saveTo: "private",
-    phase: "idle",
-    grokCode: { onKeyInstead: noop },
-};
-
 const SHOTS: readonly {
     readonly id: string;
     readonly label: string;
@@ -336,42 +326,9 @@ const SHOTS: readonly {
     },
     {
         id: "x06-ai-xai",
-        label: "xAI, its key alone",
+        label: "xAI, its one way",
         accounts: NONE,
         dialog: { provider: "xai", ways: ["key"], way: "key", saveTo: "team", phase: "idle" },
-    },
-    {
-        id: "x11-ai-grok",
-        label: "Grok subscription, before its code",
-        accounts: NONE,
-        dialog: GROK_PLAN,
-    },
-    {
-        id: "x12-ai-grok-code",
-        label: "Grok subscription, waiting on the code",
-        accounts: NONE,
-        light: true,
-        dialog: {
-            ...GROK_PLAN,
-            phase: "waiting",
-            signIn: { url: "https://accounts.example.com/activate", userCode: "WXYZ-1234" },
-            grokCode: { ...GROK_PLAN.grokCode!, expiresAt: Date.now() + 15 * 60_000 },
-        },
-    },
-    {
-        id: "x13-ai-grok-elsewhere",
-        label: "Grok subscription, started on another device",
-        accounts: NONE,
-        dialog: { ...GROK_PLAN, grokCode: { ...GROK_PLAN.grokCode!, elsewhere: true } },
-    },
-    {
-        id: "x14-ai-grok-blocked",
-        label: "Grok subscription, refused by xAI",
-        accounts: NONE,
-        dialog: {
-            ...GROK_PLAN,
-            error: "xAI isn't letting people connect Grok to Happy right now. You can use an xAI API key instead.",
-        },
     },
     {
         id: "x10-ai-gemini",

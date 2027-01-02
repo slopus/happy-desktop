@@ -337,3 +337,57 @@ it("lists the account as the reader's own, and signs it in again", async () => {
     expect(at.dialog()).toMatchObject({ provider: "xai", way: "key", saveTo: "private" });
     at.close();
 });
+
+it("is offered in Settings, while onboarding offers xAI's key alone", async () => {
+    const at = await settingsOpen();
+    const account = {
+        id: "c-grok",
+        vendor: "grok-subscription",
+        kind: "oauth",
+        label: "Grok (ann@example.com)",
+        enabled: true,
+        state: "ready",
+    };
+    at.server.credentials = [account];
+    // Signed in from Settings, which has the list read again.
+    await at.rowOpen();
+    expect(at.dialog()).toMatchObject({ way: "plan", ways: ["plan", "key"] });
+    await at.press("Get a code");
+    at.server.operation = { id: "op-here", kind: "sign_in", status: "succeeded" };
+    await at.pass(3_000);
+
+    const row = (onboarding: boolean) =>
+        appCloudProviderRows(
+            at.cloud.get(),
+            at.cloud,
+            undefined,
+            undefined,
+            onboarding ? undefined : "private",
+            onboarding
+                ? { signedIn: ["grok-subscription", "grok"], customEdit: undefined }
+                : undefined,
+        ).find(({ id }) => id === "xai")!;
+    const onboarding = () =>
+        appCloudProviderDialogProps(at.cloud.get(), at.cloud, "Acme", undefined, true);
+
+    expect(row(false)).toMatchObject({
+        offer: "Grok subscription or xAI API key",
+        accounts: [{ label: account.label }],
+    });
+    expect(row(true).offer).toBeUndefined();
+    expect(row(true).accounts).toEqual([]);
+    // The form Settings left open over the same store is not onboarding's.
+    expect(at.dialog()).toMatchObject({ way: "plan" });
+    expect(onboarding()).toBeUndefined();
+
+    act(() => row(true).onOpen!());
+    const key = { way: "key", ways: ["key"], saveTo: "team" };
+    expect(onboarding()).toMatchObject(key);
+    act(() => onboarding()!.onWaySelect("plan"));
+    expect(onboarding()).toMatchObject(key);
+    act(() => onboarding()!.onSaveToChange("private"));
+    expect(onboarding()).toMatchObject({ ...key, saveTo: "private" });
+    act(() => onboarding()!.onAddAnother!());
+    expect(onboarding()).toMatchObject({ ...key, saveTo: "private" });
+    at.close();
+});
