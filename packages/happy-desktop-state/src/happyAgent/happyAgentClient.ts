@@ -1187,6 +1187,12 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly cloudProvidersRead?: () => void;
     /** Happy Cloud's own routes, on every Happy Cloud connection, in the desktop and on the web. */
     readonly cloudRequest?: HappyCloudRequest;
+    /**
+     * The sidebar's routes on a server that is not Happy Cloud: a Happy Agent serves the
+     * same layout API, and none of Happy Cloud's other routes. Happy Cloud's own
+     * connections use `cloudRequest`.
+     */
+    readonly sidebarLayoutRequest?: HappyCloudRequest;
     /** Which quests and missions were folded on this computer. */
     readonly questFolds?: QuestFoldsPersistence;
     /** Streaming app reads and authenticated management requests on the connection. */
@@ -3356,7 +3362,7 @@ export function happyAgentWorkspaceClientCreate(
         },
         sidebarLayout() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
-            const request = deps.cloudRequest;
+            const request = deps.cloudRequest ?? deps.sidebarLayoutRequest;
             if (
                 !request ||
                 !happyAgentHealthCapability(deps.connection.sync.health(), "sidebarLayout")
@@ -3388,7 +3394,7 @@ export function happyAgentWorkspaceClientCreate(
             const health = deps.connection.sync.health();
             if (!health) return undefined;
             return (
-                deps.cloudRequest !== undefined &&
+                (deps.cloudRequest ?? deps.sidebarLayoutRequest) !== undefined &&
                 happyAgentHealthCapability(health, "sidebarLayout")
             );
         },

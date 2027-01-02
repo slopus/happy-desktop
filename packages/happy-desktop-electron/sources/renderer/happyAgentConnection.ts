@@ -1050,7 +1050,14 @@ export function happyAgentConnectionOpen(input: {
                       setTimeout(() => URL.revokeObjectURL(url), 30_000);
                   },
               }
-            : {}),
+            : {
+                  // A Happy Agent keeps the sidebar's layout as Happy Cloud does.
+                  sidebarLayoutRequest: happyCloudRequestCreate({
+                      endpoint: directClient.endpoint,
+                      token: "happy-local-capability",
+                      fetch: apiFetch,
+                  }),
+              }),
         ...(input.cloudServer
             ? {
                   cloudServer: {

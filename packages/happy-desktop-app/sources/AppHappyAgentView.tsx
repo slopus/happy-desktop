@@ -7715,19 +7715,20 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const sidebarLayoutShown = sidebarLayoutEntries
         ? sidebarLayoutView(sidebarLayout, sidebarLayoutEntries, sidebarCollapse.collapsed)
         : undefined;
-    // Until a Happy Cloud server has said which sidebar it draws, and the new
-    // one has read its layout, the sidebar holds its body empty: drawing the
-    // old sidebar, or a default Home, first would only move under the reader
-    // when the real one arrives. So would drawing subtasks before the reader's
-    // account has said whether it hides them; a failed read stops the wait.
+    // Until a server has said which sidebar it draws, and the new one has read
+    // its layout, the sidebar holds its body empty: drawing the old sidebar, or
+    // a default Home, first would only move under the reader when the real one
+    // arrives. So would drawing subtasks before the reader's Happy Cloud account
+    // has said whether it hides them; a failed read stops the wait. A Happy
+    // Agent still connecting keeps its old sidebar, which offers what to do.
     const sidebarHolding =
-        active?.happyCloud === true &&
-        (!active.session ||
-            (active.session.sidebarLayoutOffered !== undefined &&
-                active.session.sidebarLayoutOffered() === undefined) ||
-            (sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone &&
-                sidebarLayout.status === "loading") ||
-            (sidebarSettings.status === "loading" && sidebarSettings.error === undefined));
+        (active?.happyCloud === true &&
+            (!active.session ||
+                (sidebarSettings.status === "loading" && sidebarSettings.error === undefined))) ||
+        (active?.session?.sidebarLayoutOffered !== undefined &&
+            active.session.sidebarLayoutOffered() === undefined) ||
+        (sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone &&
+            sidebarLayout.status === "loading");
     const sidebarLayoutKeyOf = (rowId: string): HappyAgentSidebarItemKey | undefined =>
         sidebarLayoutShown?.keyOfRow.get(rowId);
     /** Shares a channel or direct message, as its surface, under its title. */
@@ -9409,6 +9410,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             : {}),
         workspaceCreateProjectId: workspaceCreateTarget?.projectId,
         taskCreateAvailable: taskCreateTarget !== undefined,
+        botCreateAvailable:
+            props.onBotCreateOpen !== undefined &&
+            active?.status === "connected" &&
+            active.session?.workspace !== undefined &&
+            happyAgentBotCreateOffered(active),
         taskContents,
         // A window that keeps no fold of its own leaves it to the shell, which
         // nothing outside it can reach, so no row offers it.
@@ -9444,6 +9450,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         onSettingsSectionOpen: props.onSettingsSectionOpen,
         onUpdateApply: props.onUpdateApply,
         onTaskCreateOpen: props.onTaskCreateOpen,
+        onBotCreateOpen: props.onBotCreateOpen,
         onSurfaceOpen: props.onSurfaceOpen,
         ...(artifactOpen ? { onArtifactOpen: artifactOpen } : {}),
         ...(spaces ? { onSpaceOpen: props.onSpaceOpen } : {}),
@@ -11700,6 +11707,7 @@ interface HappyAgentPaletteSubject {
     workspaceCreateProjectId?: HappyAgentProjectId;
     /** Whether a new task can be made on this machine right now. */
     taskCreateAvailable: boolean;
+    botCreateAvailable: boolean;
     /** Whether the server shows what its tasks hold. */
     taskContents: Pick<HappyAgentTaskContentsSnapshot, "shown" | "loading" | "plain">;
     updateReady?: { readonly action: "refresh" | "restart"; readonly version?: string };
@@ -11763,6 +11771,7 @@ interface HappyAgentPaletteActions {
     onSettingsSectionOpen?(section: string): void;
     onUpdateApply?(): void;
     onTaskCreateOpen?(happyAgentId: string): void;
+    onBotCreateOpen?(happyAgentId: string): void;
     onSurfaceOpen?(happyAgentId: string, surfaceId: string): void;
     onArtifactOpen?(happyAgentId: string, artifactId: string): void;
     onSpaceOpen?(happyAgentId: string, spaceId: string, preview: boolean): void;
@@ -11924,6 +11933,7 @@ function paletteContext(
             subject.workspace !== undefined &&
             subject.workspaceCreateProjectId !== undefined,
         taskCreateAvailable: subject.taskCreateAvailable,
+        botCreateAvailable: subject.botCreateAvailable,
         ...(subject.sidebar ? { sidebar: subject.sidebar } : {}),
         ...(facts.panel ? { panel: facts.panel } : {}),
         ...(facts.taskDirectory
@@ -12485,6 +12495,9 @@ function paletteCommandRun(
         }
         case "taskCreate":
             if (props.taskCreateAvailable) props.onTaskCreateOpen?.(props.happyAgentId);
+            return;
+        case "botCreate":
+            if (props.botCreateAvailable) props.onBotCreateOpen?.(props.happyAgentId);
             return;
         case "settingsOpen":
             props.onSettingsOpen();

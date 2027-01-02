@@ -169,6 +169,7 @@ export type CommandPaletteCommand =
     | { readonly kind: "sessionCreate" }
     | { readonly kind: "workspaceCreate" }
     | { readonly kind: "taskCreate" }
+    | { readonly kind: "botCreate" }
     | { readonly kind: "settingsOpen" }
     | { readonly kind: "settingsSectionOpen"; readonly section: string }
     /** One of the places a New Tab's Go to opens. */
@@ -372,6 +373,11 @@ export interface CommandPaletteContext {
     readonly workspaceCreateAvailable: boolean;
     /** Whether a new task can be made on the addressed Happy Agent. */
     readonly taskCreateAvailable: boolean;
+    /**
+     * Whether the addressed Happy Agent names new bots itself. Its new sidebar has no
+     * Bots heading to hold a +; Happy Cloud's bots are made by asking for one.
+     */
+    readonly botCreateAvailable?: boolean;
     /**
      * The window's fold of its left side, when this window owns one. Absent,
      * nothing outside the shell can fold it, so no row offers to.
@@ -1732,6 +1738,17 @@ function actionOffers(
                 command: { kind: "taskCreate" },
             },
             keywords: t().app.newTabFlow.keywords,
+        });
+    if (context.botCreateAvailable)
+        offers.push({
+            row: {
+                kind: "command",
+                id: "action:bot-create",
+                title: t().app.view.newBot,
+                glyph: { kind: "icon", name: "plus" },
+                command: { kind: "botCreate" },
+            },
+            keywords: t().app.view.bots,
         });
     if (context.workspaceCreateAvailable)
         offers.push({

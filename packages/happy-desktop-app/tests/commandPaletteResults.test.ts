@@ -842,3 +842,13 @@ it("draws a quest the server finds as one, and one in a newer format as a task",
     expect(row(1)).toMatchObject({ meta: "Quest", glyph: { kind: "icon", name: "folder" } });
     expect(row(2)).toMatchObject({ meta: "Task", glyph: { kind: "icon", name: "tasks" } });
 });
+
+it("makes a bot where the Happy Agent names its own, and nowhere else", () => {
+    const row = (overrides: Partial<CommandPaletteInput>) =>
+        commandPaletteResults(input({ query: "new bot", ...overrides })).rows.find(
+            ({ id }) => id === "action:bot-create",
+        );
+    expect(row({ botCreateAvailable: true })).toMatchObject({ command: { kind: "botCreate" } });
+    expect(row({ botCreateAvailable: false })).toBeUndefined();
+    expect(row({})).toBeUndefined();
+});
