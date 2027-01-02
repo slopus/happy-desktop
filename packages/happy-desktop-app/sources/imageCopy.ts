@@ -1,4 +1,5 @@
 import { t } from "happy-desktop-i18n";
+import { addressRead } from "./addressRead";
 /**
  * Puts one picture on the clipboard as a PNG.
  *
@@ -14,7 +15,7 @@ export async function imageCopy(url: string): Promise<void> {
 }
 
 async function imagePng(url: string): Promise<Blob> {
-    const response = await fetch(url);
+    const response = await addressRead(url);
     if (!response.ok)
         throw new Error(t().app.imageCopy.failedStatus({ status: String(response.status) }));
     const blob = await response.blob();
