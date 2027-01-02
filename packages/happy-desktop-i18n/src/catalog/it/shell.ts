@@ -304,8 +304,9 @@ export default translation<"it", typeof en>()({
         deletesAt: "Eliminazione {at}",
         private: "Privata",
         onlyYou: "Solo tu puoi leggerlo",
-        shared: "Condiviso",
-        onlyShared: "Possono leggerlo solo le persone con cui è condiviso",
+        onlyYouAndShared: "Potete leggerlo solo tu e le persone con cui è condiviso",
+        onlyOwnerAndShared:
+            "Possono leggerlo solo il proprietario e le persone con cui è condiviso",
         timer: "Timer di autodistruzione",
         deleteAfter: "Elimina automaticamente dopo",
         deleteTitle: "Eliminare questa attività?",

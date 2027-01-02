@@ -133,11 +133,11 @@ function view(first: HappyAgentTask, viewer: string | undefined) {
         get: (target, property) =>
             property in target ? target[property as keyof typeof target] : () => undefined,
     }) as unknown as HappyAgentWorkspaceStore;
-    const directorySnapshot: AppHappyAgentDirectorySnapshot = {
+    const directoryOf = (open: HappyAgentTask): AppHappyAgentDirectorySnapshot => ({
         happyAgents: [
             {
                 bots: [],
-                tasks: [first],
+                tasks: [open],
                 id: "cloud",
                 label: "Cloud",
                 happyCloud: true as const,
@@ -172,10 +172,11 @@ function view(first: HappyAgentTask, viewer: string | undefined) {
                 status: "connected",
             },
         ],
-    };
+    });
+    let directorySnapshot = directoryOf(first);
     const directory: AppHappyAgentDirectoryStore = {
         get: () => directorySnapshot,
-        subscribe: NONE,
+        subscribe: store.subscribe,
         happyAgentActivate: () => undefined,
     };
     const { container } = render(
@@ -194,6 +195,14 @@ function view(first: HappyAgentTask, viewer: string | undefined) {
     const bar = () => container.querySelector('[data-happy-desktop-ui="private-task-bar"]')!;
     return {
         bar,
+        /** What the lock says, in the header and on the row. */
+        readers: () => [
+            bar().querySelector(".happy-tooltip__detail")?.textContent,
+            container
+                .querySelector('[data-happy-desktop-ui="sidebar-item-mark"]')
+                ?.getAttribute("title")
+                ?.replace("Private\n", ""),
+        ],
         controls: () =>
             [...bar().querySelectorAll("button")].map((button) =>
                 button.getAttribute("aria-label"),
@@ -201,6 +210,7 @@ function view(first: HappyAgentTask, viewer: string | undefined) {
         told: (next: HappyAgentTask) =>
             act(async () => {
                 snapshot = snapshotOf(next);
+                directorySnapshot = directoryOf(next);
                 for (const listener of listeners) listener();
                 // The window draws what it is told on the next frame.
                 await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -239,8 +249,6 @@ it("does both for its owner, once Delete is confirmed", () => {
     expect(window.taskDelete).toHaveBeenCalledExactlyOnceWith("plan");
 });
 
-/* The window is not told whom a document is shared with, so the reader it is
- * shared with sees the same task its owner does, but for whose it is. */
 it("offers neither to someone it is shared with, who still reads when it goes", () => {
     const window = view(task({ selfDestructAt: NOW + 86_400_000 }), BOB);
     expect(window.controls()).toEqual([]);
@@ -273,4 +281,23 @@ it("follows a change of sharing and of owner live, in both windows", async () =>
     expect(bob.controls()).toEqual([]);
     await bob.told(task({ owner: { userId: BOB, name: "Bob" } }));
     expect(bob.controls()).toEqual(OWNERS);
+});
+
+const ALONE = "Only you can read it";
+const WITH_YOU = "Only you and the people it’s shared with can read it";
+const WITH_OWNER = "Only its owner and the people it’s shared with can read it";
+
+it("says who reads it to its owner, and follows sharing live", async () => {
+    const window = view(task(), ANN);
+    expect(window.readers()).toEqual([ALONE, ALONE]);
+    await window.told(task({ sharedWith: [BOB] }));
+    expect(window.readers()).toEqual([WITH_YOU, WITH_YOU]);
+    expect(window.bar().textContent).toContain("Private");
+    expect(window.bar().querySelector('[data-name="lock"]')).not.toBeNull();
+    await window.told(task());
+    expect(window.readers()).toEqual([ALONE, ALONE]);
+});
+
+it("says who reads it to someone it is shared with", () => {
+    expect(view(task({ sharedWith: [BOB] }), BOB).readers()).toEqual([WITH_OWNER, WITH_OWNER]);
 });

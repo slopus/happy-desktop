@@ -307,8 +307,9 @@ export default translation<"fr", typeof en>()({
         deletesAt: "Suppression {at}",
         private: "Privé",
         onlyYou: "Lisible par vous uniquement",
-        shared: "Partagé",
-        onlyShared: "Lisible uniquement par les personnes avec qui il est partagé",
+        onlyYouAndShared: "Lisible uniquement par vous et les personnes avec qui il est partagé",
+        onlyOwnerAndShared:
+            "Lisible uniquement par son propriétaire et les personnes avec qui il est partagé",
         timer: "Minuteur d’autodestruction",
         deleteAfter: "Se supprimer après",
         deleteTitle: "Supprimer cette tâche\u00a0?",

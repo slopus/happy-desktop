@@ -1,3 +1,4 @@
+import { t } from "happy-desktop-i18n";
 import type { ReactNode } from "react";
 import { HappyAgentPrivateTaskBar } from "../../src/HappyAgentPrivateTaskBar";
 import { HeaderPill } from "../../src/HeaderPill";
@@ -83,7 +84,7 @@ export function HappyAgentPrivateTaskBarBlueprintPage() {
                 )}
             </Specimen>
             <Specimen
-                detail="a private document its owner shared with people · without the timer and Delete for the people it is shared with"
+                detail="a private document its owner shared with people, whose tooltip says who reads it · without the timer and Delete for the people it is shared with"
                 label="Shared with people"
                 number="04"
                 stage="app"
@@ -94,14 +95,18 @@ export function HappyAgentPrivateTaskBarBlueprintPage() {
                         onDelete={noop}
                         onSelfDestructChange={noop}
                         selfDestruct="off"
+                        readers={t().shell.privateTask.onlyYouAndShared}
                         selfDestructAt={null}
-                        shared
                         timeZone="UTC"
                     />,
                 )}
                 {column(
                     "720px",
-                    <HappyAgentPrivateTaskBar selfDestructAt={null} shared timeZone="UTC" />,
+                    <HappyAgentPrivateTaskBar
+                        readers={t().shell.privateTask.onlyOwnerAndShared}
+                        selfDestructAt={null}
+                        timeZone="UTC"
+                    />,
                 )}
             </Specimen>
         </ComponentPage>

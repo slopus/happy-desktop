@@ -13,6 +13,7 @@
 }
 
 .happy-private-task-bar {
+    position: relative;
     display: flex;
     flex: none;
     align-items: center;
@@ -21,6 +22,13 @@
     color: var(--text);
     font-family: var(--happy-font-ui);
     font-synthesis: none;
+}
+
+/* The lock's bubble ends at the bar's trailing edge, not the lock's own: how far
+   the lock stands from the pane's edge changes with the controls after it, and
+   the pane would clip a long line on one side or the other. */
+.happy-private-task-bar > .happy-tooltip {
+    position: static;
 }
 
 .happy-private-task-bar__mark {

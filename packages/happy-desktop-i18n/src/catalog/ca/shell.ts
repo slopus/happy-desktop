@@ -306,8 +306,9 @@ export default translation<"ca", typeof en>()({
         deletesAt: "S'elimina {at}",
         private: "Privat",
         onlyYou: "Només tu el pots llegir",
-        shared: "Compartit",
-        onlyShared: "Només ho poden llegir les persones amb qui es comparteix",
+        onlyYouAndShared: "Només ho podeu llegir tu i les persones amb qui es comparteix",
+        onlyOwnerAndShared:
+            "Només ho poden llegir el propietari i les persones amb qui es comparteix",
         timer: "Temporitzador d'autodestrucció",
         deleteAfter: "Elimina automàticament després de",
         deleteTitle: "Vols eliminar aquesta tasca?",

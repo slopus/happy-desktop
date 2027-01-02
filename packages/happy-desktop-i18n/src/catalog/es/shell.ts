@@ -304,8 +304,9 @@ export default translation<"es", typeof en>()({
         deletesAt: "Se elimina {at}",
         private: "Privada",
         onlyYou: "Solo tú puedes leerlo",
-        shared: "Compartido",
-        onlyShared: "Solo pueden leerlo las personas con quienes se comparte",
+        onlyYouAndShared: "Solo tú y las personas con quienes se comparte podéis leerlo",
+        onlyOwnerAndShared:
+            "Solo pueden leerlo su propietario y las personas con quienes se comparte",
         timer: "Temporizador de autodestrucción",
         deleteAfter: "Eliminar automáticamente tras",
         deleteTitle: "¿Eliminar esta tarea?",

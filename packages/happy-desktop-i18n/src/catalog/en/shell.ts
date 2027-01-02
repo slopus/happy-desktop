@@ -299,8 +299,10 @@ export default source({
         deletesAt: "Deletes {at}",
         private: "Private",
         onlyYou: "Only you can read it",
-        shared: "Shared",
-        onlyShared: "Only the people it is shared with can read it",
+        /** A shared one, to its owner. */
+        onlyYouAndShared: "Only you and the people it’s shared with can read it",
+        /** A shared one, to someone it is shared with. */
+        onlyOwnerAndShared: "Only its owner and the people it’s shared with can read it",
         timer: "Self-destruct timer",
         deleteAfter: "Delete itself after",
         deleteTitle: "Delete this task?",

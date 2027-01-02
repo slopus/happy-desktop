@@ -304,8 +304,9 @@ export default translation<"de", typeof en>()({
         deletesAt: "Wird {at} gelöscht",
         private: "Privat",
         onlyYou: "Nur du kannst sie lesen",
-        shared: "Geteilt",
-        onlyShared: "Nur die Personen, mit denen es geteilt ist, können es lesen",
+        onlyYouAndShared: "Nur du und die Personen, mit denen es geteilt ist, können es lesen",
+        onlyOwnerAndShared:
+            "Nur der Inhaber und die Personen, mit denen es geteilt ist, können es lesen",
         timer: "Selbstzerstörungs-Timer",
         deleteAfter: "Automatisch löschen nach",
         deleteTitle: "Diese Aufgabe löschen?",

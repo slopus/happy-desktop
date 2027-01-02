@@ -2254,6 +2254,21 @@ function archiveStatusLabel(status: HappyAgentArchiveStatus): string {
 const TASK_DRAFT_MARK_WIDTH = 32;
 
 /**
+ * Who reads a private task, as its lock says it to the reader; undefined where
+ * its owner alone does.
+ */
+function taskPrivateReaders(
+    task: HappyAgentTask,
+    viewerUserId: string | undefined,
+): string | undefined {
+    if (happyAgentTeamProjectIs(task)) return t().shell.teamProject.onlyInvited;
+    if (task.sharedWith === undefined) return undefined;
+    return viewerUserId !== undefined && task.owner?.userId === viewerUserId
+        ? t().shell.privateTask.onlyYouAndShared
+        : t().shell.privateTask.onlyOwnerAndShared;
+}
+
+/**
  * A joined task as its row: a bot's row in every respect but the face, which
  * in a team is the owner's rather than the task's own — a task has none. The
  * owner's photo comes first, then the owner's placeholder, and a task nobody
@@ -2279,7 +2294,9 @@ function taskSidebarItem(
     repositories: readonly RepositoryStackEntry[],
     changeStats: TaskChangeStats | undefined,
     /** There is nothing to leave: it is open without being in the reader's list, or is their project. */
-    kept = false,
+    kept: boolean,
+    /** Who is reading, where the server has people. */
+    viewerUserId: string | undefined,
 ): SidebarItem {
     const content = taskContentKindOf(task);
     const project = happyAgentTeamProjectIs(task);
@@ -2303,25 +2320,15 @@ function taskSidebarItem(
         ...(task.draft === true
             ? { meta: t().app.rows.draft, trailingWidth: TASK_DRAFT_MARK_WIDTH }
             : {}),
-        // A private task wears a lock after its name, whoever made it so, and
-        // people once its owner shared it with some. A project has the lock
-        // alone: one that is shared is as projects are, which nothing says.
+        // A private task wears a lock after its name, whoever made it so and
+        // whoever it is shared with, whose tooltip says who reads it.
         ...(task.private === true
             ? {
-                  mark:
-                      project || task.sharedWith === undefined
-                          ? {
-                                icon: "lock" as const,
-                                label: t().app.providers.private,
-                                detail: project
-                                    ? t().shell.teamProject.onlyInvited
-                                    : t().app.rows.privateDetail,
-                            }
-                          : {
-                                icon: "users" as const,
-                                label: t().shell.privateTask.shared,
-                                detail: t().shell.privateTask.onlyShared,
-                            },
+                  mark: {
+                      icon: "lock" as const,
+                      label: t().app.providers.private,
+                      detail: taskPrivateReaders(task, viewerUserId) ?? t().app.rows.privateDetail,
+                  },
               }
             : {}),
         ...(kept
@@ -4265,6 +4272,7 @@ function taskSidebarItems(
     titleShimmerEnabled: boolean,
     subtasks: SubtaskRows,
 ): SidebarItem[] {
+    const viewerUserId = happyAgent.session?.teamProjects?.()?.viewerId();
     if (happyAgentTeamProjectIs(task))
         return [
             taskSidebarItem(
@@ -4274,6 +4282,7 @@ function taskSidebarItems(
                 undefined,
                 task === happyAgent.taskVisiting ||
                     (task.draft !== true && !taskLeavable(happyAgent, task)),
+                viewerUserId,
             ),
         ];
     return [
@@ -4283,6 +4292,7 @@ function taskSidebarItems(
             taskRepositoryStack(happyAgent.taskRepositories, task),
             taskChangeStats(happyAgent.taskRepositories, task),
             task === happyAgent.taskVisiting,
+            viewerUserId,
         ),
         ...botSubtaskSidebarItems(
             task.subtasks,
@@ -15030,6 +15040,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // Deleting a private task and timing it are its owner's alone, as the server
     // decides them. Whose it is unsaid, neither is offered.
     const openTaskOwned = viewerUserId !== undefined && headTask?.owner?.userId === viewerUserId;
+    const openTaskReaders = headTask && taskPrivateReaders(headTask, viewerUserId);
     const openTaskPrivateBar =
         headTask !== undefined &&
         headTask.private === true &&
@@ -15046,9 +15057,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                               props.workspace.taskSelfDestructUpdate(headTask.id, choice),
                       }
                     : {})}
-                {...(teamProject === undefined
-                    ? { shared: headTask.sharedWith !== undefined }
-                    : { readers: t().shell.teamProject.onlyInvited })}
+                {...(openTaskReaders === undefined ? {} : { readers: openTaskReaders })}
                 {...(openTaskSelfDestruct === undefined
                     ? {}
                     : { selfDestruct: openTaskSelfDestruct })}
