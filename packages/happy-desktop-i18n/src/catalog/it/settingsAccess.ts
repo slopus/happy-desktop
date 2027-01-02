@@ -171,21 +171,6 @@ export default translation<"it", typeof en>()({
         copySubject: "Copia soggetto",
         anyAudience: "Qualsiasi audience",
     },
-    secretAgents: {
-        oidcNote:
-            "Un agente a cui la colleghi può agire con questa identità. I suoi sottotask e assistenti non la ricevono.",
-        oidcTeamRuns: "Funziona quando l’agente lavora per chiunque possa usare questo segreto.",
-        oidcMyRuns: "Funziona solo quando l’agente lavora per te.",
-        attach: "Collega a un agente",
-        find: "Trova un bot o un’attività",
-        noneFound: "Nessun bot o attività da collegare",
-        bot: "Bot",
-        task: "Attività",
-        detach: "Scollega",
-        detachNamed: "Scollega {name}",
-        notAttached: "Non collegata",
-        notDetached: "Non scollegata",
-    },
     secretCode: {
         title: "Codice di accesso",
         hide: "Nascondi",

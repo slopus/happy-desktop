@@ -210,21 +210,6 @@ export default translation<"pl", typeof en>()({
         copySubject: "Kopiuj podmiot",
         anyAudience: "Dowolny odbiorca",
     },
-    secretAgents: {
-        oidcNote:
-            "Podłączony agent może działać jako ta tożsamość. Jego podzadania i pomocnicy jej nie dostają.",
-        oidcTeamRuns: "Działa, gdy agent pracuje dla każdej osoby, która może używać tego sekretu.",
-        oidcMyRuns: "Działa tylko wtedy, gdy agent pracuje dla ciebie.",
-        attach: "Podłącz do agenta",
-        find: "Znajdź bota lub zadanie",
-        noneFound: "Brak botów i zadań do podłączenia",
-        bot: "Bot",
-        task: "Zadanie",
-        detach: "Odłącz",
-        detachNamed: "Odłącz: {name}",
-        notAttached: "Nie podłączono",
-        notDetached: "Nie odłączono",
-    },
     secretCode: {
         title: "Kod logowania",
         hide: "Ukryj",

@@ -15,7 +15,6 @@ import {
     type HappyAgentClusterSecretOwnerMove,
     type HappyAgentClusterSecretSectionId,
 } from "./HappyAgentClusterSecretDialogs";
-import type { HappyAgentClusterSecretAgentChoice } from "./HappyAgentClusterSecretAgentsPanel";
 import type { HappyAgentClusterSecretCode } from "./HappyAgentClusterSecretCodePanel";
 import {
     happyAgentClusterSecretExpirySoon,
@@ -127,16 +126,6 @@ export interface HappyAgentClusterSecretSettingsProps {
         version: string,
         owner: HappyAgentClusterSecretOwner,
     ): Promise<void>;
-    /**
-     * Gives a secret to an agent and takes it back; each rejects with the
-     * server's reason. Without them, nothing offers it.
-     */
-    readonly agents?: {
-        /** The bots and tasks the reader may see. */
-        choicesRead(): Promise<readonly HappyAgentClusterSecretAgentChoice[]>;
-        attach(secretId: string, agentId: string): Promise<void>;
-        detach(secretId: string, agentId: string): Promise<void>;
-    };
     /** A 2FA secret's current code, on the reader's clock; without it no code is offered. */
     onSecretCodeRead?(secretId: string): Promise<HappyAgentClusterSecretCode>;
 }
@@ -290,22 +279,6 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
                               },
                           }
                         : {})}
-                    {
-                        /* Only identities are given to agents by hand for now; the panel takes any type. */
-                        ...(props.agents && opened.type === "oidc" && opened.scope === "global"
-                            ? {
-                                  agents: {
-                                      choicesRead: props.agents.choicesRead,
-                                      attach: (agentId: string) =>
-                                          props.agents?.attach(opened.id, agentId) ??
-                                          Promise.resolve(),
-                                      detach: (agentId: string) =>
-                                          props.agents?.detach(opened.id, agentId) ??
-                                          Promise.resolve(),
-                                  },
-                              }
-                            : {})
-                    }
                     {...(props.onSecretOwnerChange && move
                         ? {
                               ownerMove: move,

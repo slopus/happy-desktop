@@ -54,10 +54,6 @@ import {
     type HappyAgentClusterTotpAlgorithm,
     type HappyAgentClusterTotpDigits,
 } from "./happyAgentClusterSecretDraft";
-import {
-    HappyAgentClusterSecretAgentsPanel,
-    type HappyAgentClusterSecretAgentsSource,
-} from "./HappyAgentClusterSecretAgentsPanel";
 import { HappyAgentClusterOidcTrustPanel } from "./HappyAgentClusterOidcTrustPanel";
 import {
     HappyAgentClusterSecretCodePanel,
@@ -1466,11 +1462,6 @@ export interface HappyAgentClusterSecretEditDialogProps {
     readonly now?: number;
     /** Where a 2FA secret's codes come from; without it the form shows none. */
     readonly code?: HappyAgentClusterSecretCodeSource;
-    /**
-     * Gives the secret to agents and takes it back from the form; without it
-     * the form only says who has it.
-     */
-    readonly agents?: HappyAgentClusterSecretAgentsSource;
     onClose(): void;
     /** Saves what changed against `version`, the one the form stands on; rejects with the reason to show. */
     onSave(version: string, input: HappyAgentClusterSecretUpdateInput): Promise<void>;
@@ -1550,22 +1541,6 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
         setRebase(false);
         setBase(secret);
     }
-    /*
-     * Giving an identity to an agent moves its version too. It has no value, so
-     * its metadata is all of it: when that is as the form opened on it, nothing
-     * was changed that a save would undo.
-     */
-    if (
-        !rebase &&
-        base.version !== secret.version &&
-        base.type === "oidc" &&
-        secret.type === "oidc" &&
-        base.name === secret.name &&
-        base.description === secret.description &&
-        base.owner === secret.owner &&
-        happyAgentClusterSecretPublicSame(base, secret)
-    )
-        setBase(secret);
     const changedMeanwhile = !rebase && base.version !== secret.version;
     const stored = happyAgentClusterSecretPublicOf(base);
     /*
@@ -1697,7 +1672,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
     /* A tunnel route's targets belong to its tunnel. */
     const routed = secret.type === "endpoint" && secret.public.via !== undefined;
     const text = HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT[secret.type];
-    const facts = secretFacts(secret, props.now, manage, props.agents !== undefined);
+    const facts = secretFacts(secret, props.now, manage);
     const banners = (
         <>
             {props.unavailable ? (
@@ -1722,18 +1697,6 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
         ) : null;
     const trust =
         secret.type === "oidc" ? <HappyAgentClusterOidcTrustPanel trust={secret.oidc} /> : null;
-    const agentWords = t().settingsAccess.secretAgents;
-    const agents = props.agents ? (
-        <HappyAgentClusterSecretAgentsPanel
-            {...(secret.type === "oidc"
-                ? {
-                      note: `${agentWords.oidcNote} ${secret.owner === "me" ? agentWords.oidcMyRuns : agentWords.oidcTeamRuns}`,
-                  }
-                : {})}
-            secret={secret}
-            source={props.agents}
-        />
-    ) : null;
     const identity = manage ? (
         <>
             <TextField
@@ -1942,7 +1905,6 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                         <SecretFacts facts={facts} />
                         {code}
                         {trust}
-                        {agents}
                         {secret.policy ? (
                             <HappyAgentPolicySection policies={secret.policy.policies} />
                         ) : null}
@@ -2037,10 +1999,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                             ) : section === "configuration" ? (
                                 configuration
                             ) : section === "access" ? (
-                                <>
-                                    {agents}
-                                    {move}
-                                </>
+                                move
                             ) : (
                                 <HappyAgentPolicySection policies={policies} />
                             )}
@@ -2139,13 +2098,9 @@ function secretFacts(
     now: number | undefined,
     /** A manager edits the rest in the form below. */
     manage: boolean,
-    /** The agents it is given to have a section of their own. */
-    agentsShown: boolean,
 ): readonly (readonly [string, string])[] {
     const words = t().settingsAccess.secretFacts;
-    const facts = allFacts(secret, now).filter(
-        ([label]) => !agentsShown || (label !== words.agents && label !== words.notShown),
-    );
+    const facts = allFacts(secret, now);
     if (!manage) return facts;
     const context = contextFacts();
     const method = secret.type === "git_credential" ? secret.public.method : undefined;

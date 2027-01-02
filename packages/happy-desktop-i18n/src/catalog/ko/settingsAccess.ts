@@ -149,21 +149,6 @@ export default translation<"ko", typeof en>()({
         copySubject: "주체 복사",
         anyAudience: "모든 대상",
     },
-    secretAgents: {
-        oidcNote:
-            "연결한 에이전트는 이 ID로 행동할 수 있어요. 그 에이전트의 하위 작업과 도우미는 받지 않아요.",
-        oidcTeamRuns: "이 시크릿을 사용할 수 있는 누구를 위해 실행되든 작동해요.",
-        oidcMyRuns: "나를 위해 실행될 때만 작동해요.",
-        attach: "에이전트에 연결",
-        find: "봇 또는 작업 찾기",
-        noneFound: "연결할 봇이나 작업이 없어요",
-        bot: "봇",
-        task: "작업",
-        detach: "연결 해제",
-        detachNamed: "{name} 연결 해제",
-        notAttached: "연결되지 않음",
-        notDetached: "연결 해제되지 않음",
-    },
     secretCode: {
         title: "로그인 코드",
         hide: "숨기기",

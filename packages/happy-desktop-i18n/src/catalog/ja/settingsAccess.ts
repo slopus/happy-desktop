@@ -152,21 +152,6 @@ export default translation<"ja", typeof en>()({
         copySubject: "サブジェクトをコピー",
         anyAudience: "すべてのオーディエンス",
     },
-    secretAgents: {
-        oidcNote:
-            "アタッチしたエージェントは、この ID として動作できます。そのサブタスクやヘルパーには渡されません。",
-        oidcTeamRuns: "このシークレットを使える人なら、誰のための実行でも機能します。",
-        oidcMyRuns: "あなたのための実行でのみ機能します。",
-        attach: "エージェントにアタッチ",
-        find: "ボットまたはタスクを検索",
-        noneFound: "アタッチできるボットやタスクはありません",
-        bot: "ボット",
-        task: "タスク",
-        detach: "解除",
-        detachNamed: "{name}を解除",
-        notAttached: "アタッチできませんでした",
-        notDetached: "解除できませんでした",
-    },
     secretCode: {
         title: "サインインコード",
         hide: "隠す",

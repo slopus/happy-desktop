@@ -185,22 +185,6 @@ export default translation<"fr", typeof en>()({
         copySubject: "Copier le sujet",
         anyAudience: "Toute audience",
     },
-    secretAgents: {
-        oidcNote:
-            "Un agent auquel vous la rattachez peut agir sous cette identité. Ses sous-tâches et assistants ne la reçoivent pas.",
-        oidcTeamRuns:
-            "Elle fonctionne quand l’agent travaille pour toute personne autorisée à utiliser ce secret.",
-        oidcMyRuns: "Elle ne fonctionne que quand l’agent travaille pour vous.",
-        attach: "Rattacher à un agent",
-        find: "Rechercher un bot ou une tâche",
-        noneFound: "Aucun bot ni aucune tâche à rattacher",
-        bot: "Bot",
-        task: "Tâche",
-        detach: "Détacher",
-        detachNamed: "Détacher {name}",
-        notAttached: "Non rattachée",
-        notDetached: "Non détachée",
-    },
     secretCode: {
         title: "Code de connexion",
         hide: "Masquer",

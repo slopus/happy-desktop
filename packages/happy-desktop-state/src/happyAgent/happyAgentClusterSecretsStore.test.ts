@@ -937,8 +937,6 @@ describe("OIDC identities", () => {
     };
     const agentId = "d1e2p3l4o5y6b7o8t9a0g1e2";
     const LIST = "GET /v0/cluster/secrets?include=oidc&limit=100";
-    const ONE = `/v0/cluster/secrets/${identity.id}`;
-    const GRANT = `${ONE}/grants/agent/${agentId}`;
     const supported = {
         sync: { ...connection().sync, health: () => ({ capabilities: { oidcSecrets: true } }) },
     } as unknown as { sync: HappyAgentSync };
@@ -1046,80 +1044,5 @@ describe("OIDC identities", () => {
             },
         ]);
         expect(store.get().secrets[0]).toMatchObject({ oidc: { audiences: ["vault"] } });
-    });
-
-    it("attaches it to an agent and takes it back, showing each at once", async () => {
-        const given = {
-            ...identity,
-            version: "v-oidc-2",
-            reach: {
-                agents: [{ id: agentId, name: "Deploy bot", via: "grant" }],
-                hidden: 0,
-                workspaces: [],
-            },
-        };
-        const { store, sent } = openOidc({
-            [LIST]: listOf(identity),
-            [`PUT ${GRANT}`]: [{ status: 201, body: { created: true, version: "v-oidc-2" } }],
-            [`DELETE ${GRANT}`]: [{ status: 200, body: { revoked: true, version: "v-oidc-3" } }],
-            [`GET ${ONE}`]: [
-                { status: 200, body: { secret: given } },
-                { status: 200, body: { secret: { ...identity, version: "v-oidc-3" } } },
-            ],
-        });
-        await vi.waitFor(() => expect(store.get().loading).toBe(false));
-        const attaching = store.secretAttach(identity.id, agentId);
-        await attaching;
-        expect(store.get().secrets[0]?.reach.agents).toEqual([
-            { id: agentId, name: "Deploy bot", via: "grant" },
-        ]);
-        await store.secretDetach(identity.id, agentId);
-        expect(store.get().secrets[0]?.reach.agents).toEqual([]);
-        expect(
-            sent.filter(({ path }) => path === GRANT).map(({ method, body }) => ({ method, body })),
-        ).toEqual([
-            { method: "PUT", body: { mutationId: expect.any(String) } },
-            { method: "DELETE", body: { mutationId: expect.any(String) } },
-        ]);
-    });
-
-    it("rejects an attach with the server's own reason and changes nothing", async () => {
-        const reason = "Only the platform team may attach deploy identities.";
-        const { store } = openOidc({
-            [LIST]: listOf(identity),
-            [`PUT ${GRANT}`]: [{ status: 403, body: { error: reason, code: "forbidden" } }],
-        });
-        await vi.waitFor(() => expect(store.get().loading).toBe(false));
-        await expect(store.secretAttach(identity.id, agentId)).rejects.toThrow(reason);
-        expect(store.get().secrets[0]?.reach.agents).toEqual([]);
-    });
-
-    it("offers live bots, then live tasks, newest first", async () => {
-        const entry = (name: string, archivedAt: number | null = null) => ({
-            id: `${name}-id`,
-            name,
-            archivedAt,
-            agent: { id: `${name}-agent` },
-        });
-        const { store } = openOidc({
-            [LIST]: listOf(identity),
-            "GET /v0/bots": [
-                { status: 200, body: { bots: [entry("deploy"), entry("retired", 5)] } },
-            ],
-            "GET /v0/tasks?scope=all": [
-                {
-                    status: 200,
-                    body: {
-                        tasks: [entry("old"), entry("done", 5), entry("new")],
-                        memberships: [],
-                    },
-                },
-            ],
-        });
-        await expect(store.agentChoicesRead()).resolves.toEqual([
-            { agentId: "deploy-agent", name: "deploy", kind: "bot" },
-            { agentId: "new-agent", name: "new", kind: "task" },
-            { agentId: "old-agent", name: "old", kind: "task" },
-        ]);
     });
 });

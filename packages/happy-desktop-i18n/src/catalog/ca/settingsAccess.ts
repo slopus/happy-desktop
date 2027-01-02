@@ -173,22 +173,6 @@ export default translation<"ca", typeof en>()({
         copySubject: "Copia el subjecte",
         anyAudience: "Qualsevol audiència",
     },
-    secretAgents: {
-        oidcNote:
-            "Un agent a qui l'adjuntis pot actuar amb aquesta identitat. Les seves subtasques i ajudants no la reben.",
-        oidcTeamRuns:
-            "Funciona quan treballa per a qualsevol persona que pugui utilitzar aquest secret.",
-        oidcMyRuns: "Només funciona quan treballa per a tu.",
-        attach: "Adjunta a un agent",
-        find: "Cerca un bot o una tasca",
-        noneFound: "No hi ha bots ni tasques per adjuntar",
-        bot: "Bot",
-        task: "Tasca",
-        detach: "Desvincula",
-        detachNamed: "Desvincula {name}",
-        notAttached: "No s'ha adjuntat",
-        notDetached: "No s'ha desvinculat",
-    },
     secretCode: {
         title: "Codi d'inici de sessió",
         hide: "Amaga",

@@ -149,21 +149,6 @@ export default source({
         copySubject: "Copy subject",
         anyAudience: "Any audience",
     },
-    secretAgents: {
-        oidcNote:
-            "An agent you attach can act as this identity. Its subtasks and helpers don’t get it.",
-        oidcTeamRuns: "It works when the agent runs for anyone who may use this secret.",
-        oidcMyRuns: "It works only when the agent runs for you.",
-        attach: "Attach to agent",
-        find: "Find a bot or task",
-        noneFound: "No bots or tasks to attach",
-        bot: "Bot",
-        task: "Task",
-        detach: "Detach",
-        detachNamed: "Detach {name}",
-        notAttached: "Not attached",
-        notDetached: "Not detached",
-    },
     secretCode: {
         title: "Sign-in code",
         hide: "Hide",

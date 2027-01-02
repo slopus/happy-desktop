@@ -157,21 +157,6 @@ export default translation<"de", typeof en>()({
         copySubject: "Subject kopieren",
         anyAudience: "Jede Audience",
     },
-    secretAgents: {
-        oidcNote:
-            "Ein Agent, dem du sie gibst, kann als diese Identität handeln. Seine Unteraufgaben und Helfer erhalten sie nicht.",
-        oidcTeamRuns: "Sie gilt, wenn er für jemanden arbeitet, der dieses Secret nutzen darf.",
-        oidcMyRuns: "Sie gilt nur, wenn er für dich arbeitet.",
-        attach: "An Agenten anhängen",
-        find: "Bot oder Aufgabe suchen",
-        noneFound: "Keine Bots oder Aufgaben zum Anhängen",
-        bot: "Bot",
-        task: "Aufgabe",
-        detach: "Trennen",
-        detachNamed: "{name} trennen",
-        notAttached: "Nicht angehängt",
-        notDetached: "Nicht getrennt",
-    },
     secretCode: {
         title: "Anmeldecode",
         hide: "Ausblenden",

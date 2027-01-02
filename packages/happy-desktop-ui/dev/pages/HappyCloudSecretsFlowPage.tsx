@@ -81,13 +81,6 @@ const awsIdentity: Extract<HappyAgentClusterSecretRow, { type: "oidc" }> = {
     version: "v2",
     updatedAt: "Dec 31, 2026",
 };
-const agentChoices = [
-    { agentId: "d1e2p3l4o5y6b7o8t9a0g1e2", name: "Deploy bot", kind: "bot" },
-    { agentId: "r1e2l3e4a5s6e7b8o9t0a1g2", name: "Release bot", kind: "bot" },
-    { agentId: "s1h2i3p4b5i6l7l8i9n0g1a2", name: "Ship the billing page", kind: "task" },
-    { agentId: "r1o2t3a4t5e6k7e8y9s0a1g2", name: "Rotate the staging keys", kind: "task" },
-] as const;
-
 /** A code 18 seconds from its end at the blueprint's now; it is read only when asked again. */
 const totpCode = { code: "492039", startedAt: NOW - 12_000, expiresAt: NOW + 18_000 };
 const totpSource = {
@@ -625,11 +618,7 @@ export function HappyCloudSecretsFlowPage() {
                     secrets={[{ ...awsIdentity, oidc: { ...awsIdentity.oidc, issuer: null } }]}
                 />
             </Screen>
-            <Screen
-                detail="the agents an identity is attached to, and attaching another"
-                number="10g"
-                screen="10g-oidc-agents"
-            >
+            <Screen detail="the agents that have an identity" number="10g" screen="10g-oidc-agents">
                 <Catalog
                     dialog={{ kind: "edit", secretId: awsIdentity.id, section: "access" }}
                     secrets={[awsIdentity]}
@@ -918,11 +907,6 @@ function Catalog(props: {
 }) {
     return (
         <HappyAgentClusterSecretSettings
-            agents={{
-                choicesRead: () => Promise.resolve(agentChoices),
-                attach: resolved,
-                detach: resolved,
-            }}
             clock={clock}
             oidc
             {...(props.dialog ? { initialDialog: props.dialog } : {})}

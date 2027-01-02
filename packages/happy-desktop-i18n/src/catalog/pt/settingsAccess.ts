@@ -172,22 +172,6 @@ export default translation<"pt", typeof en>()({
         copySubject: "Copiar sujeito",
         anyAudience: "Qualquer audiência",
     },
-    secretAgents: {
-        oidcNote:
-            "Um agente ao qual você a anexar pode agir com esta identidade. As subtarefas e os ajudantes dele não a recebem.",
-        oidcTeamRuns:
-            "Funciona quando o agente trabalha para qualquer pessoa que possa usar este segredo.",
-        oidcMyRuns: "Funciona apenas quando o agente trabalha para você.",
-        attach: "Anexar a um agente",
-        find: "Buscar um bot ou uma tarefa",
-        noneFound: "Nenhum bot ou tarefa para anexar",
-        bot: "Bot",
-        task: "Tarefa",
-        detach: "Desanexar",
-        detachNamed: "Desanexar {name}",
-        notAttached: "Não anexada",
-        notDetached: "Não desanexada",
-    },
     secretCode: {
         title: "Código de login",
         hide: "Ocultar",

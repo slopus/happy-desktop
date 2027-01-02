@@ -34,42 +34,22 @@ const identity: Extract<HappyAgentClusterSecretRow, { type: "oidc" }> = {
     version: "v1",
     updatedAt: "Dec 31, 2026",
 };
-const choices = [
-    { agentId: "bot-agent", name: "Deploy bot", kind: "bot" },
-    { agentId: "task-agent", name: "Ship the billing page", kind: "task" },
-] as const;
 
 interface Calls {
     readonly created: HappyAgentClusterSecretCreateInput[];
     readonly saved: { version: string; input: HappyAgentClusterSecretUpdateInput }[];
-    readonly granted: string[];
 }
 
-/** A server in the page's memory: each change moves the identity's version, as the cluster's does. */
+/** A server in the page's memory, which keeps what is created. */
 function Server(props: {
     readonly calls: Calls;
     readonly start?: HappyAgentClusterSecretRow;
     readonly dialog: HappyAgentClusterSecretDialog;
-    readonly refusal?: string;
     readonly oidc?: boolean;
 }) {
     const [secret, setSecret] = useState(props.start);
-    const reach = (agents: HappyAgentClusterSecretRow["reach"]["agents"], version: string) =>
-        setSecret((now) => now && { ...now, version, reach: { agents, hidden: 0 } });
     return (
         <HappyAgentClusterSecretSettings
-            agents={{
-                choicesRead: () => Promise.resolve(choices),
-                attach: async (_secretId, agentId) => {
-                    if (props.refusal) throw new Error(props.refusal);
-                    props.calls.granted.push(`attach ${agentId}`);
-                    reach([{ id: agentId, name: "Deploy bot", via: "grant" }], "v2");
-                },
-                detach: async (_secretId, agentId) => {
-                    props.calls.granted.push(`detach ${agentId}`);
-                    reach([], "v3");
-                },
-            }}
             clock={happyAgentClusterSecretClockAt(0)}
             initialDialog={props.dialog}
             oidc={props.oidc ?? true}
@@ -90,7 +70,7 @@ function Server(props: {
 }
 
 async function open(props: Omit<Parameters<typeof Server>[0], "calls">): Promise<Calls> {
-    const calls: Calls = { created: [], saved: [], granted: [] };
+    const calls: Calls = { created: [], saved: [] };
     const view = createRenderer();
     view.render(
         () => (
@@ -105,7 +85,6 @@ async function open(props: Omit<Parameters<typeof Server>[0], "calls">): Promise
 }
 
 const edit: HappyAgentClusterSecretDialog = { kind: "edit", secretId: identity.id };
-const access: HappyAgentClusterSecretDialog = { ...edit, section: "access" };
 const button = (name: string) => page.getByRole("button", { name, exact: true });
 const textbox = (name: string) => page.getByRole("textbox", { name, exact: true });
 
@@ -184,52 +163,16 @@ it("says so when the server can issue no tokens", async () => {
     await expect.element(button("Copy subject")).toBeVisible();
 });
 
-it("attaches an agent from the picker, detaches it, and still saves the form after", async () => {
-    const calls = await open({ dialog: access, start: identity });
-    await button("Attach to agent").click();
-    await page.getByPlaceholder("Find a bot or task").fill("deploy");
-    await expect.element(page.getByText("Deploy bot")).toBeVisible();
-    expect(page.getByText("Ship the billing page").elements()).toHaveLength(0);
-    await page.getByText("Deploy bot").click();
-    await expect.element(button("Detach Deploy bot")).toBeVisible();
-    await button("Detach Deploy bot").click();
-    await expect.poll(() => button("Detach Deploy bot").elements().length).toBe(0);
-    expect(calls.granted).toEqual(["attach bot-agent", "detach bot-agent"]);
-
-    // The grants moved the version, which is no change to what the form holds.
-    expect(page.getByText("Changed since you opened it").elements()).toHaveLength(0);
-    await page.getByText("Configuration", { exact: true }).click();
-    await page.getByText("Limit audiences").click();
-    await textbox("Audiences").fill("vault");
-    await button("Save").click();
-    await expect.poll(() => calls.saved.length).toBe(1);
-    expect(calls.saved[0]).toEqual({
-        version: "v3",
-        input: { public: { audiences: ["vault"] } },
-    });
-});
-
-it("shows the server's reason when it refuses an attach", async () => {
-    const refusal = "Only the platform team may attach deploy identities.";
-    await open({ dialog: access, start: identity, refusal });
-    await button("Attach to agent").click();
-    await page.getByText("Deploy bot").click();
-    await expect.element(page.getByText(refusal)).toBeVisible();
-    await expect.element(page.getByText("Not attached")).toBeVisible();
-});
-
-it("offers no attach to a reader who may not", async () => {
+it("lists the agents that have it, with nothing to attach or detach", async () => {
     await open({
-        dialog: access,
+        dialog: { ...edit, section: "access" },
         start: {
             ...identity,
-            access: { use: false, manage: false, attach: false, delete: false },
             reach: { agents: [{ id: "bot-agent", name: "Deploy bot", via: "grant" }], hidden: 0 },
         },
     });
     await expect.element(page.getByText("Deploy bot", { exact: true })).toBeVisible();
-    expect(button("Attach to agent").elements()).toHaveLength(0);
-    expect(button("Detach Deploy bot").elements()).toHaveLength(0);
+    expect(page.getByRole("button", { name: /attach|detach/iu }).elements()).toHaveLength(0);
 });
 
 it("says clouds keep trusting an identity that moves", async () => {

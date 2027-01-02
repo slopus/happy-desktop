@@ -254,14 +254,6 @@ export type HappyAgentClusterSecret = HappyAgentClusterSecretFields &
           }
     );
 
-/** A bot or a task a person may give a secret to. */
-export interface HappyAgentClusterSecretAgentChoice {
-    /** The ID of the bot's or the task's own agent, which a grant names. */
-    readonly agentId: string;
-    readonly name: string;
-    readonly kind: "bot" | "task";
-}
-
 /**
  * One 2FA code as the cluster made it. `expiresAt` and `startedAt` are moved
  * onto this machine's clock by the cluster's `serverTime`, so a countdown
@@ -413,14 +405,6 @@ export interface HappyAgentClusterSecretsStore {
         owner: HappyAgentClusterSecretOwner,
     ): Promise<void>;
     /**
-     * Gives one secret to an agent, or takes it back. Rejects with the
-     * server's own reason, such as a policy that refuses it.
-     */
-    secretAttach(secretId: string, agentId: string): Promise<void>;
-    secretDetach(secretId: string, agentId: string): Promise<void>;
-    /** The live bots and tasks the reader may see, bots first, read as a picker opens. */
-    agentChoicesRead(): Promise<readonly HappyAgentClusterSecretAgentChoice[]>;
-    /**
      * A 2FA secret's current code, for a reader who may use it. Read only
      * while the code is on screen; the seed never leaves the cluster.
      */
@@ -431,15 +415,7 @@ export interface HappyAgentClusterSecretsStore {
 export interface HappyAgentClusterSecretsStoreDeps {
     readonly client: Pick<
         HappyAgentClient,
-        | "createClusterSecret"
-        | "deleteClusterSecret"
-        | "getClusterSecret"
-        | "grantClusterSecret"
-        | "listBots"
-        | "listClusterSecrets"
-        | "listTasks"
-        | "revokeClusterSecret"
-        | "updateClusterSecret"
+        "createClusterSecret" | "deleteClusterSecret" | "listClusterSecrets" | "updateClusterSecret"
     >;
     /** The cluster's own routes, for the reader's role permissions. */
     readonly request: HappyCloudRequest;
@@ -770,34 +746,6 @@ export function happyAgentClusterSecretsStoreCreate(
         }
     };
 
-    /**
-     * Shows who has a secret as soon as a grant changed it. The list is read
-     * after every change anyway, so a failure here only leaves that to it.
-     */
-    const reachRead = async (secretId: string, signal: AbortSignal): Promise<void> => {
-        try {
-            const answer = await deps.client.getClusterSecret(secretId, { signal });
-            const secret = happyAgentClusterSecretRead(answer.secret);
-            if (secret && !disposed) secretAdopt(happyAgentClusterSecretProject(secret));
-        } catch {
-            // The change itself was made.
-        }
-    };
-
-    const grantChange = (secretId: string, agentId: string, kind: "grant" | "revoke") =>
-        mutate(async (signal) => {
-            const target = { type: "agent" as const, id: agentId };
-            const request = { mutationId: globalThis.crypto.randomUUID() };
-            try {
-                if (kind === "grant")
-                    await deps.client.grantClusterSecret(secretId, target, request, { signal });
-                else await deps.client.revokeClusterSecret(secretId, target, request, { signal });
-            } catch (error) {
-                throw happyAgentUserError(error);
-            }
-            await reachRead(secretId, signal);
-        });
-
     return {
         get: () => store.getState(),
         subscribe(listener) {
@@ -848,37 +796,6 @@ export function happyAgentClusterSecretsStoreCreate(
                     throw happyAgentUserError(error);
                 }
             }),
-        secretAttach: (secretId, agentId) => grantChange(secretId, agentId, "grant"),
-        secretDetach: (secretId, agentId) => grantChange(secretId, agentId, "revoke"),
-        async agentChoicesRead() {
-            if (disposed) throw new UserError(t().desktop.secrets.storeUnavailable);
-            try {
-                const [{ bots }, { tasks }] = await Promise.all([
-                    deps.client.listBots(),
-                    deps.client.listTasks({ scope: "all" }),
-                ]);
-                return [
-                    ...bots
-                        .filter((bot) => bot.archivedAt === null)
-                        .map((bot) => ({
-                            agentId: bot.agent.id,
-                            name: bot.name,
-                            kind: "bot" as const,
-                        })),
-                    // The server lists tasks oldest first; the newest are likelier wanted.
-                    ...tasks
-                        .filter((task) => task.archivedAt === null && !task.archivingAt)
-                        .reverse()
-                        .map((task) => ({
-                            agentId: task.agent.id,
-                            name: task.name,
-                            kind: "task" as const,
-                        })),
-                ];
-            } catch (error) {
-                throw happyAgentUserError(error);
-            }
-        },
         secretUpdate: (secretId, version, input) =>
             mutate(async (signal) => {
                 const totp =
@@ -1269,9 +1186,6 @@ export const happyAgentClusterSecretsStoreNoop: HappyAgentClusterSecretsStore = 
     secretUpdate: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
     secretDelete: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
     secretOwnerChange: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
-    secretAttach: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
-    secretDetach: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
-    agentChoicesRead: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
     secretCodeRead: () => Promise.reject(new UserError(t().desktop.secrets.cloudUnavailable)),
     [Symbol.dispose]: () => undefined,
 };
