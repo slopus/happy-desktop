@@ -8,7 +8,7 @@ import {
     type HappyAgentTaskLayoutSize,
 } from "./happyAgentTaskLayout.js";
 import type { HappyAgentGroupId } from "./happyAgentTypes.js";
-import type { HappyAgentFileLayout, HappyAgentFileScope } from "./happyAgentWorkspaceStore.js";
+import type { HappyAgentFileLayout } from "./happyAgentWorkspaceStore.js";
 
 /**
  * How one project or worktree is being looked at, as opposed to what it holds.
@@ -25,7 +25,6 @@ import type { HappyAgentFileLayout, HappyAgentFileScope } from "./happyAgentWork
  * be on the day the panel moved.
  */
 export interface HappyAgentGroupViewPreferences {
-    readonly fileScope?: HappyAgentFileScope;
     readonly fileLayout?: HappyAgentFileLayout;
     /** How the reader last sized the split beside the right panel. */
     readonly panelSize?: HappyAgentTaskLayoutSize;
@@ -91,10 +90,6 @@ const FILE_TREE_PATH_MAX = 512;
 const TIER_PATTERNS_MAX = 128;
 const TIER_TEXT_MAX = 512;
 
-function scopeParse(value: unknown): HappyAgentFileScope | undefined {
-    return value === "changed" || value === "all" ? value : undefined;
-}
-
 function layoutParse(value: unknown): HappyAgentFileLayout | undefined {
     return value === "flat" || value === "tree" ? value : undefined;
 }
@@ -148,19 +143,17 @@ function legacyPanelWidthParse(value: unknown): HappyAgentTaskLayoutSize | undef
  * Anything unrecognised is dropped field by field rather than record by record,
  * because these fields are independent decisions that were never written as a
  * set: a panel width this version cannot use says nothing about whether the file
- * scope beside it is still good. Dropping a field means the product's default,
+ * layout beside it is still good. Dropping a field means the product's default,
  * which is always a safe thing to be wrong about.
  */
 function groupParse(value: unknown): HappyAgentGroupViewPreferences | undefined {
     if (typeof value !== "object" || value === null) return undefined;
     const raw = value as Record<string, unknown>;
-    const fileScope = scopeParse(raw.fileScope);
     const fileLayout = layoutParse(raw.fileLayout);
     const panelSize = panelSizeParse(raw.panelSize) ?? legacyPanelWidthParse(raw.panelWidth);
     const fileTreeOpened = pathsParse(raw.fileTreeOpened);
     const fileTreeClosed = pathsParse(raw.fileTreeClosed);
     const group: HappyAgentGroupViewPreferences = {
-        ...(fileScope === undefined ? {} : { fileScope }),
         ...(fileLayout === undefined ? {} : { fileLayout }),
         ...(panelSize === undefined ? {} : { panelSize }),
         ...(fileTreeOpened === undefined ? {} : { fileTreeOpened }),
@@ -172,7 +165,6 @@ function groupParse(value: unknown): HappyAgentGroupViewPreferences | undefined 
 /** Whether a record still holds a decision, or has become an empty entry to drop. */
 function groupSaysSomething(group: HappyAgentGroupViewPreferences): boolean {
     return (
-        group.fileScope !== undefined ||
         group.fileLayout !== undefined ||
         group.panelSize !== undefined ||
         group.fileTreeOpened !== undefined ||
@@ -281,7 +273,6 @@ export function happyAgentViewPreferencesUpdate(
     const opened = pathsBound(merged.fileTreeOpened);
     const closed = pathsBound(merged.fileTreeClosed);
     const next: HappyAgentGroupViewPreferences = {
-        ...(merged.fileScope === undefined ? {} : { fileScope: merged.fileScope }),
         ...(merged.fileLayout === undefined ? {} : { fileLayout: merged.fileLayout }),
         ...(merged.panelSize === undefined ? {} : { panelSize: merged.panelSize }),
         ...(opened === undefined ? {} : { fileTreeOpened: opened }),

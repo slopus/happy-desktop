@@ -65,6 +65,12 @@ export default translation<"ru", typeof en>()({
         liveActivities: "Текущие активности",
     },
     activityPanel: {
+        sections: "Разделы активности",
+        threads: "Ветки",
+        files: "Файлы",
+        context: "Контекст",
+        contextEmpty: "Файлов задачи пока нет.",
+        threadsEmpty: "Веток пока нет.",
         goalStatus: {
             active: "Активна",
             blocked: "Заблокирована",

@@ -575,38 +575,6 @@
     .happy-tabbed-pane[data-tab-sizing="content"] .happy-tabs__tab-label > .happy-shimmer-text {
         overflow: visible;
     }
-
-    /*
-     * When the close is all the trailing lane would show, the title runs under
-     * it until it does: the label's box reaches over the empty lane to its far
-     * edge, and gives the room back in its margin so the tab keeps its width.
-     * While the close shows, the fade jumps to where a sidebar name's does
-     * while its control shows.
-     */
-    .happy-tabbed-pane[data-tab-sizing="content"]
-        .happy-tabs__tab:not(:has(.happy-tabs__tab-activity))
-        .happy-tabs__tab-label:has(+ .happy-tabs__tab-trailing) {
-        /* The row's 8px gap and the lane's 18px cell, less the 3px it stands
-           past the content edge: the box ends at the content edge, where a
-           sidebar name runs to. */
-        --happy-tabbed-pane-label-under: calc(8px + 18px - 3px);
-        margin-right: calc(-1 * var(--happy-tabbed-pane-label-under));
-        padding-right: var(--happy-tabbed-pane-label-under);
-    }
-
-    .happy-tabbed-pane[data-tab-sizing="content"]
-        .happy-tabs__tab:is(
-            :hover,
-            [data-close-revealed],
-            :focus-visible,
-            :has(:focus-visible)
-        ):not(:has(.happy-tabs__tab-activity))
-        .happy-tabs__tab-label:has(+ .happy-tabs__tab-trailing) {
-        /* The sidebar's controls reserve for one control: its 18px cell less
-           the 4px a name may run under its empty side
-           (SIDEBAR_CONTROL_NAME_INSET). */
-        --happy-tabbed-pane-label-fade-inset: calc(18px - 4px);
-    }
 }
 
 /* Set only while the label's scroll timeline is active, that is while its

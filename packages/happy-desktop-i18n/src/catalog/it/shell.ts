@@ -844,7 +844,6 @@ export default translation<"it", typeof en>()({
     systemNotification: "Notifica di sistema",
     tabs: {
         closeTab: "Chiudi scheda",
-        pinned: "Fissate",
         moveTo: "Sposta in {place}",
         moved: "{name} ora è in {place}",
     },

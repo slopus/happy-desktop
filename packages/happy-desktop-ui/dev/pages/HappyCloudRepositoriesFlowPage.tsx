@@ -17,7 +17,7 @@ import {
     HappyAgentRepositoryAddDialog,
     HappyAgentRepositoryDeleteDialog,
     HappyAgentRepositoryDialog,
-    HappyAgentActivityPanel,
+    HappyAgentComputePanel,
     HappyAgentSettingsShell,
     type HappyAgentPolicyNotice,
     type HappyAgentRepositoryCheck,
@@ -579,20 +579,19 @@ export function HappyCloudRepositoriesFlowPage() {
             </Screen>
             <Specimen
                 detail="checking out · checked out · two checkouts, one with the lines it changed, one read-only · under the computer the tools run on, one row per checkout"
-                label="Repositories in the Activity tab"
+                label="Repositories in the Compute section of Activity"
                 number="11"
                 stage="surface"
             >
                 <div style={{ display: "flex", gap: "16px" }}>
                     {checkouts.map((checkout) => (
-                        <div key={checkout.label} style={{ display: "flex", width: "320px" }}>
-                            <HappyAgentActivityPanel
-                                backgroundProcesses={[]}
+                        <div
+                            key={checkout.label}
+                            style={{ display: "flex", height: "240px", width: "320px" }}
+                        >
+                            <HappyAgentComputePanel
                                 compute={{ kind: "computer", label: "build-01", online: true }}
-                                now={0}
                                 repositories={checkout.repositories}
-                                subagents={[]}
-                                tasks={[]}
                             />
                         </div>
                     ))}

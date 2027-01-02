@@ -873,7 +873,6 @@ export default translation<"ru", typeof en>()({
     systemNotification: "Системное уведомление",
     tabs: {
         closeTab: "Закрыть вкладку",
-        pinned: "Закреплено",
         moveTo: "Переместить: {place}",
         moved: "«{name}» теперь здесь: {place}",
     },

@@ -60,6 +60,12 @@ export default translation<"es", typeof en>()({
         liveActivities: "Actividades en directo",
     },
     activityPanel: {
+        sections: "Secciones de actividad",
+        threads: "Hilos",
+        files: "Archivos",
+        context: "Contexto",
+        contextEmpty: "Aún no hay archivos de la tarea.",
+        threadsEmpty: "Aún no hay hilos.",
         goalStatus: {
             active: "Activo",
             blocked: "Bloqueado",

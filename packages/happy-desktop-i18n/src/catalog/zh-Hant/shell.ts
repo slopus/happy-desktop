@@ -746,7 +746,6 @@ export default translation<"zh-Hant", typeof en>()({
     systemNotification: "系統通知",
     tabs: {
         closeTab: "關閉分頁",
-        pinned: "已釘選",
         moveTo: "移至{place}",
         moved: "{name} 已移至{place}",
     },

@@ -1331,6 +1331,8 @@ export interface HappyAgentWorkspaceFileTreeDirectory {
     /** The last page failed; closing and reopening the directory retries it. */
     readonly error?: boolean;
     readonly loading: boolean;
+    /** What is loading is a second look at a listing already shown, which stands meanwhile. */
+    readonly refreshing?: boolean;
     readonly nextCursor?: string;
 }
 

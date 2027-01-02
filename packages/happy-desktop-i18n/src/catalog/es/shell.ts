@@ -849,7 +849,6 @@ export default translation<"es", typeof en>()({
     systemNotification: "Notificación del sistema",
     tabs: {
         closeTab: "Cerrar pestaña",
-        pinned: "Fijadas",
         moveTo: "Mover a {place}",
         moved: "{name} ahora está en {place}",
     },

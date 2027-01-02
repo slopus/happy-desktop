@@ -60,6 +60,12 @@ export default translation<"ca", typeof en>()({
         liveActivities: "Activitats en directe",
     },
     activityPanel: {
+        sections: "Seccions d'activitat",
+        threads: "Fils",
+        files: "Fitxers",
+        context: "Context",
+        contextEmpty: "Encara no hi ha fitxers de la tasca.",
+        threadsEmpty: "Encara no hi ha fils.",
         goalStatus: {
             active: "Actiu",
             blocked: "Bloquejat",

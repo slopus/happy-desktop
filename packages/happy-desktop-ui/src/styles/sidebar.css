@@ -3564,3 +3564,10 @@
         opacity: 1;
     }
 }
+
+/* The rows alone, on the surface that holds them: as wide as it is, as tall as they are. */
+.happy-sidebar.happy-sidebar-rows {
+    width: 100%;
+    height: auto;
+    background: transparent;
+}

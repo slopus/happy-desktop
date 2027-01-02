@@ -43,6 +43,12 @@ export default translation<"de", typeof en>()({
         liveActivities: "Live-Aktivitäten",
     },
     activityPanel: {
+        sections: "Aktivitätsbereiche",
+        threads: "Threads",
+        files: "Dateien",
+        context: "Kontext",
+        contextEmpty: "Noch keine Aufgabendateien.",
+        threadsEmpty: "Noch keine Threads.",
         goalStatus: {
             active: "Aktiv",
             blocked: "Blockiert",

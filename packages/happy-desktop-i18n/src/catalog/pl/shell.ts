@@ -875,7 +875,6 @@ export default translation<"pl", typeof en>()({
     systemNotification: "Powiadomienie systemowe",
     tabs: {
         closeTab: "Zamknij kartę",
-        pinned: "Przypięte",
         moveTo: "Przenieś: {place}",
         moved: "Przeniesiono „{name}”: {place}",
     },

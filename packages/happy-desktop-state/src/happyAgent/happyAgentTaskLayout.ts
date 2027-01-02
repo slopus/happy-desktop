@@ -54,12 +54,6 @@ export type HappyAgentTaskLayoutTab =
       }
     | {
           readonly id: HappyAgentTaskLayoutTabId;
-          readonly kind: "files";
-          /** Whose folder: its tree and its changes. */
-          readonly agentId: HappyAgentSessionId;
-      }
-    | {
-          readonly id: HappyAgentTaskLayoutTabId;
           readonly kind: "file";
           readonly agentId: HappyAgentSessionId;
           /** Relative to the agent's folder or an absolute task context path. */
@@ -207,8 +201,7 @@ export function happyAgentTaskLayoutSizeShown(
 
 /**
  * What a tab points at, for the one-of-each rules: one chat per
- * agent, one tab per artifact, one Files per agent, one tab per file, one
- * tab per preview. A browser page may be open twice.
+ * agent, one tab per artifact, one tab per file, one tab per preview. A browser page may be open twice.
  */
 function targetOf(tab: HappyAgentTaskLayoutTab): string | undefined {
     switch (tab.kind) {
@@ -216,8 +209,6 @@ function targetOf(tab: HappyAgentTaskLayoutTab): string | undefined {
             return `chat:${tab.agentId}`;
         case "artifact":
             return `artifact:${tab.artifactId}`;
-        case "files":
-            return `files:${tab.agentId}`;
         case "preview":
             return `preview:${tab.previewId}`;
         case "file":
@@ -386,7 +377,6 @@ function tabParse(value: unknown): HappyAgentTaskLayoutTab | undefined {
     const agentId =
         typeof tab.agentId === "string" ? (tab.agentId as HappyAgentSessionId) : undefined;
     if (tab.kind === "chat" && agentId !== undefined) return { id, kind: "chat", agentId };
-    if (tab.kind === "files" && agentId !== undefined) return { id, kind: "files", agentId };
     if (
         tab.kind === "artifact" &&
         typeof tab.artifactId === "string" &&
@@ -425,13 +415,21 @@ function paneParse(value: unknown): HappyAgentTaskLayoutPane | undefined {
     if (pane === undefined || typeof pane.active !== "string" || !Array.isArray(pane.tabs))
         return undefined;
     const tabs: HappyAgentTaskLayoutTab[] = [];
+    let active = pane.active;
     for (const entry of pane.tabs) {
+        // An earlier version kept Files as a tab here; it is a section of Activity now.
+        const dropped = recordOf(entry);
+        if (dropped?.kind === "files") {
+            if (dropped.id === active) active = "";
+            continue;
+        }
         const tab = tabParse(entry);
         if (tab === undefined) return undefined;
         tabs.push(tab);
     }
-    if (!tabs.some((tab) => tab.id === pane.active)) return undefined;
-    return { tabs, active: pane.active as HappyAgentTaskLayoutTabId };
+    if (active === "") return paneOf(tabs, undefined);
+    if (!tabs.some((tab) => tab.id === active)) return undefined;
+    return { tabs, active: active as HappyAgentTaskLayoutTabId };
 }
 
 function sizeParse(value: unknown): HappyAgentTaskLayoutSize | null | undefined {

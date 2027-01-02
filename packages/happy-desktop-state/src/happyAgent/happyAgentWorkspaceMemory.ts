@@ -101,7 +101,7 @@ export interface HappyAgentPanelArtifactMemory {
  * window that owned it is gone.
  */
 export type HappyAgentPanelViewMemory =
-    | { readonly type: "files" }
+    | { readonly type: "activity" }
     /** The browser tab at this index in `browsers`. */
     | { readonly type: "browser"; readonly index: number }
     /** The panel's artifact tab, which `artifactView` names. */
@@ -488,7 +488,7 @@ function panelParse(value: unknown): HappyAgentPanelMemory | undefined {
                 stored !== null &&
                 (stored as Record<string, unknown>).type === "artifact"
               ? { type: "artifact" }
-              : { type: "files" };
+              : { type: "activity" };
     const recent = (Array.isArray(record.recent) ? record.recent : []).flatMap(
         (entry): HappyAgentBrowserRecent[] => {
             if (typeof entry !== "object" || entry === null) return [];

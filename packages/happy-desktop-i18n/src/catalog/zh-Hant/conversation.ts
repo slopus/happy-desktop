@@ -42,6 +42,12 @@ export default translation<"zh-Hant", typeof en>()({
         liveActivities: "即時活動",
     },
     activityPanel: {
+        sections: "活動分區",
+        threads: "討論串",
+        files: "檔案",
+        context: "上下文",
+        contextEmpty: "還沒有任務檔案。",
+        threadsEmpty: "還沒有討論串。",
         goalStatus: {
             active: "進行中",
             blocked: "受阻",

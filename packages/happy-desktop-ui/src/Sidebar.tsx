@@ -3763,6 +3763,34 @@ function SidebarSectionActions({
 }
 
 /**
+ * SidebarRows — the sidebar's rows outside the sidebar: the same faces,
+ * branches, status marks and counts, on whatever surface holds them. It lists
+ * and opens; arranging, folding and menus stay the sidebar's.
+ */
+export function SidebarRows(props: {
+    items: readonly SidebarItem[];
+    onItemSelect: (id: string) => void;
+    "aria-label"?: string;
+}) {
+    return (
+        <nav
+            aria-label={props["aria-label"]}
+            className="happy-sidebar happy-sidebar-rows"
+            data-happy-desktop-ui="sidebar-rows"
+        >
+            {props.items.map((item) => (
+                <SidebarRow
+                    active={false}
+                    item={item}
+                    key={item.id}
+                    onSelect={props.onItemSelect}
+                />
+            ))}
+        </nav>
+    );
+}
+
+/**
  * C-009 Sidebar — responsive native navigation column. Header with
  * workspace title, scrollable sectioned rows (views, channels, people, agents,
  * actions), actionable empty-section guidance, and an optional footer.

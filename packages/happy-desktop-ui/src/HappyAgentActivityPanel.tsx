@@ -8,61 +8,15 @@ import type {
     HappyAgentTaskStatus,
 } from "happy-desktop-state";
 import { Button } from "./Button";
-import { ChangeStats } from "./ChangeStats";
 import { CompactActivityRow } from "./CompactActivityRow";
-import { changeCountLabel } from "./countText";
 import { DelegatedAgentActivity } from "./DelegatedAgentActivity";
 import { Icon } from "./Icon";
 import { ScrollArea } from "./Scrollbar";
 import { t } from "happy-desktop-i18n";
 
-/** Where a cloud conversation's shell, file and git tools run. */
-export type HappyAgentActivityCompute =
-    | { readonly kind: "none" }
-    | {
-          readonly kind: "computer";
-          /** The computer's name. */
-          readonly label: string;
-          /** Absent until the server has said. */
-          readonly online?: boolean;
-      };
-
-/**
- * A repository a cloud conversation's agent checked out, or is checking out. A
- * failed checkout is not listed: its failure is told on the tool call that ran it.
- */
-export interface HappyAgentActivityRepository {
-    readonly id: string;
-    readonly name: string;
-    readonly branch: string;
-    readonly checkout: "pending" | "ready";
-    /** The agent may read it but not push to it. */
-    readonly readOnly?: boolean;
-    /** Its row opens the repository's own dialog, through `onRepositoryOpen`. */
-    readonly openable?: boolean;
-    /** What the agent changed in it, once Git has counted; nothing changed draws no counts. */
-    readonly changes?: {
-        readonly files: number;
-        readonly added: number;
-        readonly deleted: number;
-    };
-}
-
 export type HappyAgentActivityPanelProps = {
     /**
-     * The computer the conversation's tools run on. Absent where the agent
-     * does not join computers; `none` before it has joined one.
-     */
-    compute?: HappyAgentActivityCompute;
-    /** The repositories the agent checked out, one row each. */
-    repositories?: readonly HappyAgentActivityRepository[];
-    /** Opens the computer's own dialog; absent, its row only reads. */
-    onComputeOpen?: () => void;
-    /** Opens an `openable` repository's own dialog, by its row's `id`. */
-    onRepositoryOpen?: (id: string) => void;
-    /**
-     * What heads the panel: what can be started here, then what the chat
-     * changed and published. Present, the panel is never empty.
+     * What leads the panel: what the chat is doing and has published. Present, the panel is never empty.
      */
     leading?: ReactNode;
     /** The session's persistent goal, when one is set (`/goal`). */
@@ -138,12 +92,8 @@ function processOutcome(process: HappyAgentBackgroundProcess): string {
         : words.exit({ code: String(process.exitCode) });
 }
 
-/** A section's heading, for what a host leads the panel with. */
-export function HappyAgentActivityHeading(props: { label: string }) {
-    return <SectionHeading label={props.label} />;
-}
-
-function SectionHeading(props: { count?: number; label: string }) {
+/** A section's heading, for this panel and for what a host leads it with. */
+export function HappyAgentActivityHeading(props: { count?: number; label: string }) {
     return (
         <h3 className="happy-agent-activity__heading">
             <span
@@ -168,7 +118,7 @@ function GoalSection(props: { goal: HappyAgentGoal }) {
             className="happy-agent-activity__section"
             data-happy-desktop-ui="happy-agent-activity-goal"
         >
-            <SectionHeading label={words.goal} />
+            <HappyAgentActivityHeading label={words.goal} />
             <div
                 className="happy-agent-activity__list"
                 data-happy-desktop-ui="happy-agent-activity-list"
@@ -285,130 +235,6 @@ function BackgroundProcessRow(props: {
     );
 }
 
-function computeLabel(compute: HappyAgentActivityCompute): string {
-    const words = t().conversation.activityPanel;
-    if (compute.kind === "none") return words.noComputer;
-    return compute.online === false
-        ? words.runsOnOffline({ computer: compute.label })
-        : words.runsOn({ computer: compute.label });
-}
-
-function ComputeSection(props: { compute: HappyAgentActivityCompute; onOpen?: () => void }) {
-    const { compute } = props;
-    const words = t().conversation.activityPanel;
-    return (
-        <section
-            className="happy-agent-activity__section"
-            data-happy-desktop-ui="happy-agent-activity-compute"
-        >
-            <SectionHeading label={words.compute} />
-            <div
-                className="happy-agent-activity__list"
-                data-happy-desktop-ui="happy-agent-activity-list"
-            >
-                <CompactActivityRow
-                    arguments={[compute.kind === "none" ? words.none : compute.label]}
-                    accessibleLabel={computeLabel(compute)}
-                    {...(props.onOpen ? { onClick: props.onOpen } : {})}
-                    icon="terminal"
-                    meta={[
-                        compute.kind === "none"
-                            ? words.joinedWhenNeeded
-                            : compute.online === undefined
-                              ? words.runsTools
-                              : compute.online
-                                ? words.online
-                                : words.offline,
-                    ]}
-                    placement="panel"
-                    verb={words.computer}
-                />
-            </div>
-        </section>
-    );
-}
-
-function repositoryLabel(repository: HappyAgentActivityRepository): string {
-    const words = t().conversation.activityPanel;
-    const where = words.worksIn({ name: repository.name, branch: repository.branch });
-    const access = repository.readOnly ? words.readOnlySuffix : "";
-    const checkout = repository.checkout === "pending" ? words.checkingOutSuffix : "";
-    const changes = repository.changes;
-    if (!changes || changes.files === 0) return `${where}${access}${checkout}`;
-    return words.withChanges({
-        where: `${where}${access}${checkout}`,
-        files: words.filesChanged({ count: changes.files }),
-        lines: changeCountLabel(changes.added, changes.deleted),
-    });
-}
-
-function RepositoryRow(props: {
-    repository: HappyAgentActivityRepository;
-    onOpen?: (id: string) => void;
-}) {
-    const { repository, onOpen } = props;
-    const changes = repository.changes;
-    const words = t().conversation.activityPanel;
-    return (
-        <li
-            className="happy-agent-activity__repository"
-            data-checkout={repository.checkout}
-            data-happy-desktop-ui="happy-agent-activity-repository"
-        >
-            <CompactActivityRow
-                arguments={[repository.name]}
-                accessibleLabel={repositoryLabel(repository)}
-                {...(onOpen && repository.openable ? { onClick: () => onOpen(repository.id) } : {})}
-                icon={repository.readOnly ? "lock" : "repository"}
-                meta={[
-                    repository.branch,
-                    ...(repository.checkout === "pending" ? [words.checkingOut] : []),
-                    ...(repository.readOnly ? [words.readOnly] : []),
-                ]}
-                placement="panel"
-                trailing={
-                    repository.checkout === "ready" &&
-                    changes &&
-                    (changes.added > 0 || changes.deleted > 0) ? (
-                        <ChangeStats added={changes.added} deleted={changes.deleted} />
-                    ) : undefined
-                }
-                verb={words.repository}
-            />
-        </li>
-    );
-}
-
-function RepositorySection(props: {
-    repositories: readonly HappyAgentActivityRepository[];
-    onOpen?: (id: string) => void;
-}) {
-    if (props.repositories.length === 0) return null;
-    return (
-        <section
-            className="happy-agent-activity__section"
-            data-happy-desktop-ui="happy-agent-activity-repositories"
-        >
-            <SectionHeading
-                count={props.repositories.length}
-                label={t().conversation.activityPanel.repositories}
-            />
-            <ul
-                className="happy-agent-activity__list"
-                data-happy-desktop-ui="happy-agent-activity-list"
-            >
-                {props.repositories.map((repository) => (
-                    <RepositoryRow
-                        key={repository.id}
-                        onOpen={props.onOpen}
-                        repository={repository}
-                    />
-                ))}
-            </ul>
-        </section>
-    );
-}
-
 function AgentSection(props: {
     agents: readonly SubagentSummary[];
     now: number;
@@ -420,7 +246,7 @@ function AgentSection(props: {
             className="happy-agent-activity__section"
             data-happy-desktop-ui="happy-agent-activity-subagents"
         >
-            <SectionHeading
+            <HappyAgentActivityHeading
                 count={props.agents.length}
                 label={t().conversation.activityPanel.agents}
             />
@@ -441,7 +267,8 @@ function AgentSection(props: {
     );
 }
 
-function TerminalSection(props: {
+/** Background terminals under their heading, for this panel and for Compute. */
+export function HappyAgentActivityTerminals(props: {
     processes: readonly HappyAgentBackgroundProcess[];
     onStop?: (processId: number) => void;
     onCommandsRead?: () => void;
@@ -453,7 +280,7 @@ function TerminalSection(props: {
             className="happy-agent-activity__section"
             data-happy-desktop-ui="happy-agent-activity-processes"
         >
-            <SectionHeading
+            <HappyAgentActivityHeading
                 count={props.processes.length}
                 label={t().conversation.activityPanel.terminals}
             />
@@ -495,9 +322,8 @@ function TerminalSection(props: {
 
 /**
  * HappyAgentActivityPanel — the read-only session activity monitor combining the TUI's
- * `/goal`, `/tasks`, `/agents`, and `/ps` views. What the owner leads with
- * comes first; then where the work happens — the computer its tools run on
- * and the repositories it checked out; then live agents and terminals.
+ * `/goal`, `/tasks`, `/agents`, and `/ps` views. What
+ * the owner leads with comes first, then live agents and terminals.
  * Everything that finished is kept after them as a record, newest first,
  * folded behind its count until the reader opens it. An optional
  * selection callback turns agent readouts into session-navigation buttons. Every
@@ -548,15 +374,6 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
             style={props.style}
         >
             {props.leading}
-            {props.compute ? (
-                <ComputeSection compute={props.compute} onOpen={props.onComputeOpen} />
-            ) : null}
-            {props.repositories ? (
-                <RepositorySection
-                    onOpen={props.onRepositoryOpen}
-                    repositories={props.repositories}
-                />
-            ) : null}
             {empty ? (
                 <p
                     className="happy-agent-activity__empty"
@@ -580,7 +397,7 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                                     now={props.now}
                                     onSelect={props.onSubagentSelect}
                                 />
-                                <TerminalSection
+                                <HappyAgentActivityTerminals
                                     processes={runningProcesses}
                                     onStop={props.onBackgroundProcessStop}
                                 />
@@ -595,7 +412,7 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                             className="happy-agent-activity__section"
                             data-happy-desktop-ui="happy-agent-activity-tasks"
                         >
-                            <SectionHeading
+                            <HappyAgentActivityHeading
                                 count={tasks.length}
                                 label={t().conversation.activityPanel.tasks}
                             />
@@ -636,7 +453,7 @@ export function HappyAgentActivityPanel(props: HappyAgentActivityPanelProps) {
                                     now={props.now}
                                     onSelect={props.onSubagentSelect}
                                 />
-                                <TerminalSection
+                                <HappyAgentActivityTerminals
                                     processes={exitedProcesses}
                                     onCommandsRead={props.onFinishedOpen}
                                 />

@@ -42,6 +42,12 @@ export default source({
         liveActivities: "Live activities",
     },
     activityPanel: {
+        sections: "Activity sections",
+        threads: "Threads",
+        files: "Files",
+        context: "Context",
+        contextEmpty: "No task files yet.",
+        threadsEmpty: "No threads yet.",
         goalStatus: {
             active: "Active",
             blocked: "Blocked",

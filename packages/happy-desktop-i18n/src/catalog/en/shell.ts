@@ -786,7 +786,6 @@ export default source({
     systemNotification: "System notification",
     tabs: {
         closeTab: "Close tab",
-        pinned: "Pinned",
         moveTo: "Move to {place}",
         moved: "{name} moved to {place}",
     },

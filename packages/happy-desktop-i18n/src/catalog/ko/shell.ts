@@ -759,7 +759,6 @@ export default translation<"ko", typeof en>()({
     systemNotification: "시스템 알림",
     tabs: {
         closeTab: "탭 닫기",
-        pinned: "고정됨",
         moveTo: "{place}(으)로 이동",
         moved: "{name}을(를) {place}(으)로 이동했어요",
     },

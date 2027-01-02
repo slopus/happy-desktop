@@ -481,6 +481,7 @@ export {
 export { haptic, type HapticSignal } from "./haptics";
 export {
     Sidebar,
+    SidebarRows,
     sidebarReorderMove,
     type SidebarHeaderAction,
     type SidebarItem,
@@ -708,10 +709,19 @@ export {
 export {
     HappyAgentActivityHeading,
     HappyAgentActivityPanel,
-    type HappyAgentActivityCompute,
     type HappyAgentActivityPanelProps,
-    type HappyAgentActivityRepository,
 } from "./HappyAgentActivityPanel";
+export { HappyAgentThreadsPanel, type HappyAgentThreadsPanelProps } from "./HappyAgentThreadsPanel";
+export {
+    HappyAgentActivitySections,
+    type HappyAgentActivitySectionsProps,
+} from "./HappyAgentActivitySections";
+export {
+    HappyAgentComputePanel,
+    type HappyAgentActivityCompute,
+    type HappyAgentActivityRepository,
+    type HappyAgentComputePanelProps,
+} from "./HappyAgentComputePanel";
 export {
     HappyAgentActivityCard,
     HappyAgentActivityStatusPill,

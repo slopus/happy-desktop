@@ -855,7 +855,6 @@ export default translation<"fr", typeof en>()({
     systemNotification: "Notification système",
     tabs: {
         closeTab: "Fermer l’onglet",
-        pinned: "Épinglé",
         moveTo: "Déplacer vers {place}",
         moved: "Déplacement de {name} vers {place}",
     },

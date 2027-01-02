@@ -12,6 +12,7 @@ import {
     type PointerEvent as ReactPointerEvent,
 } from "react";
 import { CountBadge } from "./Badge";
+import { ChangeStats } from "./ChangeStats";
 import { escapeLayerRegister } from "./escapeLayers";
 import { fixedBlockMeasure } from "./fixedBlock";
 import { haptic } from "./haptics";
@@ -47,12 +48,13 @@ export type TabItem = {
     /** A file's explicit path supplies the shared file-kind mark. */
     filePath?: string;
     badge?: number;
+    /** Lines changed in what the tab shows, after its title. */
+    changes?: { readonly added: number; readonly deleted: number };
     /** False keeps a permanent tab visible when sibling tabs can be closed. */
     closable?: boolean;
     /**
-     * A permanent tab that says so: a pin stands in the trailing lane, where a
-     * closable tab's close control would. What the tab is doing outranks it.
-     * It also keeps its place: it is never dragged, and no tab is dragged past it.
+     * A permanent tab that keeps its place: it is never dragged, and no tab is
+     * dragged past it. It wears no mark of its own.
      */
     pinned?: boolean;
     /** An italic, replaceable document preview rather than a permanent tab. */
@@ -202,17 +204,6 @@ function tabActivityMark(tab: TabItem, size: 12 | 14) {
                 role="img"
             />
         );
-    if (tab.pinned)
-        return (
-            <span
-                aria-label={t().shell.tabs.pinned}
-                className="happy-tabs__tab-pinned"
-                data-happy-desktop-ui="tab-pinned"
-                role="img"
-            >
-                <Icon name="pushpin" size={size} />
-            </span>
-        );
     return null;
 }
 export type TabsProps = {
@@ -241,7 +232,7 @@ export type TabsProps = {
     closeLabel?: string;
     /** Non-visual shortcut announced on the active tab's close control. */
     closeShortcut?: KeyboardShortcut;
-    /** Reveal close over the title's trailing edge instead of reserving a lane. */
+    /** Draw close, and what the tab is doing, over the title's end instead of in a lane beside it. */
     closePresentation?: "trailing" | "overlay";
     /** Controlled reveal for a tab whose close affordance should stay discoverable. */
     closeRevealedId?: string;
@@ -447,8 +438,8 @@ function tabShift(drag: TabDrag, index: number): number {
 /**
  * C-025 Tabs — horizontal tab bar on a bottom hairline. Each tab is a `role=tab`
  * button that optionally carries a leading Icon and a trailing CountBadge; the
- * active tab is told by its label and icon in the primary text color alone, and
- * the one under the pointer stands in a bubble. Sizes 32/40/48 high.
+ * active tab stands in the selected fill with its label and icon in the primary
+ * text color, and the one under the pointer in a hover bubble. Sizes 32/40/48 high.
  * With `onClose` each tab also carries a close control that reveals on hover,
  * and with `onReorder` the tabs can be dragged into a different order: the
  * dragged tab follows the pointer while its neighbours slide aside, and the new
@@ -934,6 +925,9 @@ export function Tabs(props: TabsProps) {
                                 <Icon name="mic" size={12} />
                             </span>
                         ) : null}
+                        {tab.changes && (tab.changes.added > 0 || tab.changes.deleted > 0) ? (
+                            <ChangeStats added={tab.changes.added} deleted={tab.changes.deleted} />
+                        ) : null}
                         {tab.badge !== undefined ? (
                             <CountBadge
                                 className="happy-tabs__tab-badge"
@@ -951,7 +945,7 @@ export function Tabs(props: TabsProps) {
                                closable. The close control wins whenever it is
                                revealed, so reaching for it is never a race
                                against a spinner appearing under the pointer. */
-                            local.onClose !== undefined || tab.busy !== undefined || activity ? (
+                            closable || tab.busy !== undefined || activity ? (
                                 <span
                                     className="happy-tabs__tab-trailing"
                                     data-happy-desktop-ui="tab-trailing"

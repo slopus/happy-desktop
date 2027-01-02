@@ -40,6 +40,12 @@ export default translation<"ko", typeof en>()({
         liveActivities: "진행 중인 활동",
     },
     activityPanel: {
+        sections: "활동 섹션",
+        threads: "스레드",
+        files: "파일",
+        context: "컨텍스트",
+        contextEmpty: "아직 작업 파일이 없습니다.",
+        threadsEmpty: "아직 스레드가 없습니다.",
         goalStatus: {
             active: "진행 중",
             blocked: "막힘",

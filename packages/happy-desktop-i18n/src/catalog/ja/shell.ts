@@ -763,7 +763,6 @@ export default translation<"ja", typeof en>()({
     systemNotification: "システム通知",
     tabs: {
         closeTab: "タブを閉じる",
-        pinned: "ピン留め",
         moveTo: "{place}に移動",
         moved: "{name}を{place}に移動しました",
     },

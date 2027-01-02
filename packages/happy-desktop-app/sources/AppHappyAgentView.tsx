@@ -175,6 +175,7 @@ import {
     happyAgentSidebarTree,
     happyAgentTabsOrdered,
     happyAgentLayoutOwnerEntry,
+    HAPPY_AGENT_TASK_CONTEXT_PATH,
     happyAgentTaskFileDisplayPath,
     happyAgentTaskLayoutFilePathValid,
     happyAgentTaskLayoutSideCollapsedSet,
@@ -320,6 +321,7 @@ import type {
     HappyAgentProvidersStore,
     HappyAgentSessionLocation,
     HappyAgentVoiceSettingsStore,
+    HappyAgentActivitySection,
     HappyAgentBot,
     HappyAgentChiefOfStaff,
     HappyAgentBotCreating,
@@ -510,8 +512,11 @@ import {
     ReviewStream,
     HappyAgentActivityHeading,
     HappyAgentActivityPanel,
+    HappyAgentActivitySections,
+    HappyAgentComputePanel,
     type HappyAgentActivityCompute,
     type HappyAgentActivityRepository,
+    HappyAgentThreadsPanel,
     fileTreeBuild,
     fileTreeExpanded,
     fileTreeFlatten,
@@ -2990,8 +2995,8 @@ interface HappyAgentPanelShared {
 }
 
 /**
- * Whether a cloud task hides one of this viewer's own side views: its Files,
- * and a file a shared tab could show instead. What no shared tab can show —
+ * Whether a cloud task draws one of this viewer's own side views elsewhere:
+ * Activity, which is its pane's own, and a file a shared tab could show instead. What no shared tab can show —
  * a file read through a link out of the task's tree, a file named by a path
  * a tab cannot hold, the edits made to a file outside the task's folder —
  * is still shown here.
@@ -3001,7 +3006,7 @@ function taskPanelViewHidden(
     panelFile: HappyAgentFileTabSnapshot | undefined,
 ): boolean {
     return (
-        id === "files" ||
+        id === "activity" ||
         (id === HAPPY_AGENT_PANEL_FILE_VIEW_ID &&
             panelFile !== undefined &&
             panelFile.linked === undefined &&
@@ -3028,16 +3033,13 @@ export function workspaceCloseTargetFind(
     checkoutClosed: boolean,
 ): { type: "view"; viewId: string } | { type: "pane" } | { type: "main" } {
     if (focusedPane !== "side" || !panel.open || checkoutClosed) return { type: "main" };
-    const viewId =
-        panelCloseTargetFind(panel) ??
-        (panel.activeViewId === "files" && panel.filesViewOpen ? "files" : undefined);
+    const viewId = panelCloseTargetFind(panel);
     return viewId === undefined ? { type: "pane" } : { type: "view", viewId };
 }
 
 function panelCloseTargetFind(panel: HappyAgentPanelSnapshot): string | undefined {
-    if (!panel.open || panel.activeViewId === "files" || panel.activeViewId === "artifacts")
+    if (!panel.open || panel.activeViewId === "activity" || panel.activeViewId === "artifacts")
         return undefined;
-    if (panel.activeViewId === "activity") return "activity";
     if (panel.activeViewId === "usage") return "usage";
     if (panel.activeViewId === "devices") return "devices";
     if (panel.activeViewId === "preview") return panel.previewEntryId ? "preview" : undefined;
@@ -3241,11 +3243,11 @@ function taskTabMenuCloseItem() {
         label: t().app.tabs.close,
     } as const satisfies MenuItem;
 }
-function taskTabMenuRevealFilesItem() {
+function taskTabMenuRevealFilesItem(context = false) {
     return {
         kind: "item",
         id: "task-tab-reveal-files",
-        label: t().app.tabs.revealInFiles,
+        label: context ? t().app.tabs.revealInContext : t().app.tabs.revealInFiles,
         icon: "files",
     } as const satisfies MenuItem;
 }
@@ -5485,6 +5487,53 @@ function activitySettingsDialogsOf(
         ...(plugins && onPluginOpen ? { onPluginOpen } : {}),
         ...(onSettingsSectionOpen ? { onSecretsOpen: () => onSettingsSectionOpen("secrets") } : {}),
     };
+}
+
+/**
+ * The open conversation's active subtasks as the sidebar rows they are, without
+ * the conversation itself: its own at the top level, each followed by its own.
+ * One the sidebar gives no repository or project face wears the live
+ * placeholder its ID picks. Absent for a conversation no bot or task holds.
+ */
+function activityThreadsOf(
+    bots: readonly HappyAgentBot[],
+    tasks: readonly HappyAgentTask[],
+    chatId: string | undefined,
+    projects: readonly HappyAgentProjectGroup[],
+    repositories: TaskRepositories | undefined,
+): readonly SidebarItem[] | undefined {
+    const rowsIn = (
+        root: HappyAgentBot | HappyAgentTask,
+        listed: readonly HappyAgentTaskRepository[] | undefined,
+    ): readonly SidebarItem[] | undefined => {
+        const open = [root, ...happyAgentBotSubtasks([root])].find(
+            (entry) => entry.conversation.id === chatId,
+        );
+        return open === undefined
+            ? undefined
+            : botSubtaskSidebarItems(
+                  open.subtasks,
+                  projects,
+                  false,
+                  "shown",
+                  0,
+                  repositories,
+                  listed,
+              ).map((item) =>
+                  item.repositories?.length || item.contextAvatars?.length
+                      ? item
+                      : { ...item, kind: "project" as const, placeholderSeed: item.id },
+              );
+    };
+    for (const bot of bots) {
+        const rows = rowsIn(bot, undefined);
+        if (rows) return rows;
+    }
+    for (const task of tasks) {
+        const rows = rowsIn(task, repositories?.tasks.get(task.id));
+        if (rows) return rows;
+    }
+    return undefined;
 }
 
 /** A repository the Activity tab lists, with the repository it is a checkout of. */
@@ -8231,7 +8280,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return;
         }
         const destination = rowDestination(happyAgent, row.id);
-        workspaceChangesShowOnOpen(
+        workspaceFilesShowOnOpen(
             happyAgent.session?.workspace,
             happyAgent.projects
                 .flatMap((project) => [project, ...project.worktrees])
@@ -14964,6 +15013,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         !displayedMainTool && activeReview === undefined && displayedFile === undefined;
     const openInRecent = workspace.openInRecent;
     const conversation = workspace.conversation;
+    // Files are a computer's, so a chat in the cloud has them only while it is
+    // joined to one. A chat on a machine of the reader's states no compute, and
+    // always has its folder.
+    const openCompute = conversation.type === "ready" ? conversation.value.compute : undefined;
+    const filesShown =
+        openCompute === undefined ? layoutOwner === undefined : openCompute.kind === "computer";
     // The messages pinned in the chat main shows, on a server that keeps them.
     const chatPinsStore =
         props.chatId === undefined
@@ -15241,7 +15296,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                 ? t().app.tabs.showSource
                                 : taskTabViewLabel(view),
                     });
-            if (tab.agentId === taskOwnAgentId) items.push(taskTabMenuRevealFilesItem());
+            // A computer's file is listed only while one is joined.
+            const context = tab.path.startsWith(`${HAPPY_AGENT_TASK_CONTEXT_PATH}/`);
+            if (tab.agentId === taskOwnAgentId && (context || filesShown))
+                items.push(taskTabMenuRevealFilesItem(context));
         }
         if (!(tab.kind === "chat" && tab.agentId === taskOwnAgentId)) {
             if (items.length > 0) items.push({ kind: "separator" });
@@ -15262,14 +15320,16 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 view: itemId.slice(TASK_TAB_MENU_VIEW.length) as HappyAgentFileTabKind,
             });
         else if (tab.kind === "file" && itemId === taskTabMenuRevealFilesItem().id) {
-            // Files opens on every file, its folders open down to this one,
-            // which it marks for this viewer.
+            // Files opens on every file, or Context on the task's own, its
+            // folders open down to this one, which it marks for this viewer.
             if (openGroup) props.workspace.fileScopeUpdate(openGroup.id, "all");
             const parts = tab.path.split("/");
             for (let end = 1; end < parts.length; end += 1)
                 props.workspace.fileTreeExpandedUpdate(parts.slice(0, end).join("/"), true);
             props.workspace.panel.filesRevealPathSet(tab.path);
-            taskTabOpen({ kind: "files", agentId: tab.agentId });
+            taskActivityShow(
+                tab.path.startsWith(`${HAPPY_AGENT_TASK_CONTEXT_PATH}/`) ? "context" : "files",
+            );
         }
     };
     /**
@@ -15491,7 +15551,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             const group = rows
                 .flatMap((project) => [project, ...project.worktrees])
                 .find((candidate) => candidate.id === target.groupId);
-            workspaceChangesShowOnOpen(props.workspace, group);
+            workspaceFilesShowOnOpen(props.workspace, group);
             const kind = fileTabKind(target.path);
             if (pin) props.workspace.fileOpen(target.groupId, target.path, kind);
             props.onFileSelect(
@@ -15528,52 +15588,35 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (pin) props.workspace.fileOpen(openGroup.id, path, kind);
         props.onFileSelect(openGroup.id, props.chatId, path, kind);
     };
-    // The places this chat changed files, its own first.
-    const floatyOwnPlace =
-        openGroup === undefined
-            ? undefined
-            : workFloatyOwnPlace(openGroup, rows, panelChanges, floatyFromGit);
     // A workspace the card names opens the way its sidebar row does: where it
     // was left, or on its newest chat, with its changes beside it.
     const workspaceOpen = (groupId: HappyAgentGroupId) => {
         const group = rows
             .flatMap((project) => [project, ...project.worktrees])
             .find((candidate) => candidate.id === groupId);
-        workspaceChangesShowOnOpen(props.workspace, group);
+        workspaceFilesShowOnOpen(props.workspace, group);
         props.onChatSelect(
             groupId,
             props.workspace.get().groupResume?.get(groupId) ?? group?.conversations[0]?.id,
         );
     };
-    // A task's Activity always lists its Files, which open from there, with
-    // what changed counted once anything has: the count its sidebar row
-    // wears, so the two never disagree. A task no listing covers counts what
-    // this chat's own edits changed.
-    const floatyTaskStats =
-        layoutOwner === undefined
-            ? undefined
-            : layoutOwnerChangeStats(props.taskRepositories, layoutOwner);
-    const floatyTaskTrailing: WorkFloatyRow["trailing"] =
-        props.taskRepositories === undefined
-            ? floatyOwnPlace?.row.trailing
-            : floatyTaskStats && { type: "changes", ...floatyTaskStats };
-    const floatyTaskFiles: WorkFloatyPlace | undefined =
-        taskPanes === undefined || taskOwnAgentId === undefined || openGroup === undefined
-            ? undefined
+    // What changed, told on Activity's Files tab: for a task the count its
+    // sidebar row wears, so the two never disagree. A task no listing covers,
+    // and any other chat, counts what the panel lists as changed.
+    const activityFileChanges =
+        layoutOwner !== undefined && props.taskRepositories !== undefined
+            ? layoutOwnerChangeStats(props.taskRepositories, layoutOwner)
             : {
-                  row: {
-                      id: `place:${openGroup.id}`,
-                      label: t().app.view.files,
-                      mark: { type: "folder" },
-                      ...(floatyTaskTrailing ? { trailing: floatyTaskTrailing } : {}),
-                  },
+                  added: panelChanges.reduce((sum, change) => sum + (change.addedLines ?? 0), 0),
+                  deleted: panelChanges.reduce(
+                      (sum, change) => sum + (change.deletedLines ?? 0),
+                      0,
+                  ),
               };
-    const floatyPlaces: readonly WorkFloatyPlace[] = [
-        ...(floatyTaskFiles ? [floatyTaskFiles] : floatyOwnPlace ? [floatyOwnPlace] : []),
-        ...(props.chatId === undefined
+    const floatyPlaces: readonly WorkFloatyPlace[] =
+        props.chatId === undefined
             ? []
-            : workFloatyCreatedPlaces(rows, props.chatId, openGroup?.id)),
-    ];
+            : workFloatyCreatedPlaces(rows, props.chatId, openGroup?.id);
     // What this chat has published. Read while the chat is open, since the
     // panel's Activity tab shows itself once there is any.
     const floatyArtifacts = props.onArtifactOpen ? props.artifacts : undefined;
@@ -15626,8 +15669,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         previewStore !== undefined && taskPanes !== undefined && previewItems.length > 0;
     const activityGroupsOf = (
         store: import("happy-desktop-state").HappyAgentActivitiesAgentStore | undefined,
+        ownOnly: boolean,
     ) => (
         <HappyAgentActivityGroupsSurface
+            ownOnly={ownOnly}
             clock={props.clock}
             {...(props.onActivityAgentOpen ? { onAgentOpen: props.onActivityAgentOpen } : {})}
             {...(previewsLead && previewStore
@@ -15640,6 +15685,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             store={store}
             workspace={props.workspace}
         />
+    );
+    const activityThreads = activityThreadsOf(
+        workspace.list.bots,
+        tasksOpenable(workspace.list),
+        props.chatId,
+        rows,
+        props.taskRepositories,
     );
     const workList =
         floatyPlaces.length > 0 || floatyOutputs.length > 0 ? (
@@ -15657,14 +15709,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 history={floatyOutputs.slice(FLOATY_ARTIFACTS)}
                 onRowOpen={(id) => {
                     const place = floatyPlaces.find((candidate) => candidate.row.id === id);
-                    if (place?.workspaceId !== undefined) workspaceOpen(place.workspaceId);
-                    else if (place) {
-                        if (openGroup && floatyOwnPlace)
-                            props.workspace.fileScopeUpdate(openGroup.id, "changed");
-                        if (taskOwnAgentId !== undefined && taskPanes !== undefined)
-                            taskTabOpen({ kind: "files", agentId: taskOwnAgentId });
-                        else props.workspace.panel.filesSelect();
-                    } else if (id.startsWith(FLOATY_ARTIFACT_PREFIX)) {
+                    if (place) workspaceOpen(place.workspaceId);
+                    else if (id.startsWith(FLOATY_ARTIFACT_PREFIX)) {
                         const artifactId = id.slice(
                             FLOATY_ARTIFACT_PREFIX.length,
                         ) as HappyAgentArtifactId;
@@ -15792,8 +15838,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         sideFocusRepair();
     };
     const panelViewCloseRun = (viewId: string) => {
-        if (viewId === "files") props.workspace.panel.filesClose();
-        else if (viewId === "activity") return;
+        if (viewId === "activity") return;
         else if (viewId === "usage") props.workspace.usagePanelClose();
         else if (viewId === "devices") props.workspace.panel.devicesClose();
         else if (viewId === "preview") props.workspace.panel.previewClose();
@@ -16753,8 +16798,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const deviceBridges =
         deviceBridgeSupport && openGroup ? props.workspace.deviceBridges(openGroup.id) : undefined;
 
-    // The open checkout's Files view, drawn by the panel for a local project
-    // and by a task's shared Files tab.
+    // The open checkout's Files, which Activity's Files section draws.
     const filesView: HappyAgentFilesViewProps = {
         changes: panelChanges,
         ...(openGroup?.changesStatus === undefined || !floatyFromGit
@@ -16880,8 +16924,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 };
             case "browser":
                 return { id, closable, icon: "globe", label: taskBrowserLabel(tab.url) };
-            case "files":
-                return { id, closable, icon: "files", label: t().app.view.files };
             case "file":
                 return {
                     id,
@@ -16913,19 +16955,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         <EmptyState
             action={{ label: t().app.tabs.close, onClick: () => taskTabClose(tab.id) }}
             description={t().app.view.tabAgentGone}
-            icon={
-                tab.kind === "chat"
-                    ? "chat"
-                    : tab.kind === "files"
-                      ? "files"
-                      : tab.kind === "preview"
-                        ? "laptop"
-                        : "doc"
-            }
+            icon={tab.kind === "chat" ? "chat" : tab.kind === "preview" ? "laptop" : "doc"}
             size="panel"
-            title={
-                tab.kind === "chat" ? t().app.view.chatUnavailable : t().app.view.filesUnavailable
-            }
+            title={t().app.view.chatUnavailable}
         />
     );
     /**
@@ -17035,32 +17067,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         }
                     />
                 );
-            case "files": {
-                if (tab.agentId === taskOwnAgentId)
-                    return <HappyAgentFilesView {...filesView} pane={chrome} />;
-                const subtask = taskSubtaskOf(tab.agentId);
-                if (subtask === undefined) return framed(taskTabMissing(tab));
-                // Only the open chat's folder is listed here; another agent's
-                // is listed in its own chat.
-                return framed(
-                    <EmptyState
-                        action={{
-                            label: t().app.view.openItsChat,
-                            onClick: () => props.onChatSelect(subtask.workspaceId, tab.agentId),
-                        }}
-                        description={t().app.view.filesInOwnChat({
-                            name: subtask.conversation.title,
-                        })}
-                        icon="files"
-                        secondaryAction={{
-                            label: t().app.tabs.close,
-                            onClick: () => taskTabClose(tab.id),
-                        }}
-                        size="panel"
-                        title={t().app.view.filesOfAnotherAgent}
-                    />,
-                );
-            }
             case "file": {
                 const groupId =
                     tab.agentId === taskOwnAgentId || taskSubtaskOf(tab.agentId) !== undefined
@@ -17320,16 +17326,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     } satisfies BrowserStartTool,
                                 ]
                               : []),
-                          ...(owner === undefined
-                              ? []
-                              : [
-                                    {
-                                        id: "files",
-                                        icon: "files",
-                                        label: t().app.view.files,
-                                        onSelect: () => add({ kind: "files", agentId: owner }),
-                                    } satisfies BrowserStartTool,
-                                ]),
                       ];
                   })(),
                   addPlace: browserPlaceProps(
@@ -17711,14 +17707,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (target === undefined) documentFileLinkOpen(link);
         else placeStore.peekOpen(target);
     };
-    // The header's activity status shows the side pane on its Activity tab,
+    // Shows the side pane on its Activity tab, at one of its sections,
     // unfolding the layout's pane where it is folded.
-    const taskActivityShow = () => {
+    const taskActivityShow = (section: HappyAgentActivitySection) => {
         if (taskPanes?.side !== undefined)
             taskLayoutChange((stored, own) =>
                 happyAgentTaskLayoutSideCollapsedSet(stored, own, false),
             );
-        props.workspace.activityPanelOpen();
+        props.workspace.activityPanelOpen(section);
     };
     // Who else is looking at the chat main shows, and the link to it.
     const taskShareNoun = taskOwnAgentId === undefined ? undefined : tabAgentNoun(taskOwnAgentId);
@@ -17788,7 +17784,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             ) : null}
             {activityStore !== undefined ? (
                 <HappyAgentActivityHeaderStatusSurface
-                    onOpen={taskActivityShow}
+                    onOpen={() => taskActivityShow("threads")}
                     store={activityStore}
                 />
             ) : null}
@@ -17947,6 +17943,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                             {...(taskSideShared ? { shared: taskSideShared } : {})}
                             {...(startRefused ? { startRefused } : {})}
                             {...filesView}
+                            filesShown={filesShown}
+                            contextShown={layoutOwner !== undefined}
                             {...(openGroup ? { groupId: openGroup.id } : {})}
                             externalOpen={props.onExternalLinkOpen}
                             {...(panelCloseTarget ? { closeShortcut: APP_SHORTCUTS.tabClose } : {})}
@@ -18004,9 +18002,27 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                       ),
                                   }
                                 : {})}
+                            {...(activityThreads ? { threads: activityThreads } : {})}
+                            onThreadSelect={(threadId) => {
+                                const subtask = happyAgentBotSubtasks([
+                                    ...workspace.list.bots,
+                                    ...tasksOpenable(workspace.list),
+                                ]).find((entry) => entry.conversation.id === threadId);
+                                if (subtask)
+                                    props.onChatSelect(
+                                        subtask.workspaceId,
+                                        subtask.conversation.id,
+                                    );
+                            }}
+                            {...(activityFileChanges ? { fileChanges: activityFileChanges } : {})}
                             {...(workList ? { work: workList } : {})}
                             {...(activityStore || previewsLead
-                                ? { activityGroups: activityGroupsOf(activityStore) }
+                                ? {
+                                      activityGroups: activityGroupsOf(
+                                          activityStore,
+                                          activityThreads !== undefined,
+                                      ),
+                                  }
                                 : {})}
                             canStartBrowser={
                                 availability.online &&
@@ -20035,26 +20051,24 @@ const FLOATY_ARTIFACTS = 4;
 
 /**
  * Readies a workspace about to be opened to show its work: with uncommitted
- * changes, the panel opens on its Changes listing when the workspace arrives.
- * Without any it opens as it always does.
+ * changes, the panel opens on its files when the workspace arrives. Without
+ * any it opens as it always does.
  */
-function workspaceChangesShowOnOpen(
+function workspaceFilesShowOnOpen(
     workspace: HappyAgentWorkspaceStore | undefined,
     group: { readonly id: string; readonly changes?: readonly unknown[] } | undefined,
 ): void {
     if (!workspace || !group || (group.changes?.length ?? 0) === 0) return;
-    workspace.fileScopeUpdate(group.id as HappyAgentGroupId, "changed");
     workspace.panel.filesSelectOnArrival(group.id as HappyAgentGroupId);
 }
 
 /**
- * One place a chat changed files, as the floaty lists it. `workspaceId` is a
- * workspace of its own, which the row opens in place of this chat; absent, the
- * place is this chat's own, whose changes the panel beside it lists.
+ * One other workspace a chat changed files in, as the floaty lists it. Its row
+ * opens that workspace in place of this chat.
  */
 interface WorkFloatyPlace {
     readonly row: WorkFloatyRow;
-    readonly workspaceId?: HappyAgentGroupId;
+    readonly workspaceId: HappyAgentGroupId;
 }
 
 /** A project or worktree, by its project's picture and its own name, as its sidebar row reads. */
@@ -20084,42 +20098,6 @@ function workFloatyProjectPlace(
  * name, when Git keeps a diff of it, and otherwise the folder the
  * conversation's edits went to.
  */
-function workFloatyOwnPlace(
-    group: OpenGroup,
-    projects: readonly HappyAgentProjectGroup[],
-    changes: readonly HappyAgentPanelChange[],
-    fromGit: boolean,
-): WorkFloatyPlace | undefined {
-    if (changes.length === 0) return undefined;
-    const added = changes.reduce((sum, change) => sum + (change.addedLines ?? 0), 0);
-    const deleted = changes.reduce((sum, change) => sum + (change.deletedLines ?? 0), 0);
-    const project = fromGit
-        ? projects.find(
-              (candidate) =>
-                  candidate.id === group.id ||
-                  candidate.worktrees.some((worktree) => worktree.id === group.id),
-          )
-        : undefined;
-    if (project)
-        return {
-            row: workFloatyProjectPlace(
-                project,
-                project.worktrees.find((worktree) => worktree.id === group.id),
-                added,
-                deleted,
-            ),
-        };
-    const path = group.path.replace(/\/+$/u, "");
-    return {
-        row: {
-            id: `place:${group.id}`,
-            label: path.slice(path.lastIndexOf("/") + 1) || group.name,
-            mark: { type: "folder" },
-            trailing: { type: "changes", added, deleted },
-        },
-    };
-}
-
 /**
  * The checkouts a chat made that hold changes now, each as its project and
  * name. They are the chat's places by the record of who created them.
@@ -22429,6 +22407,8 @@ function workspaceFileTreeNodes(
     });
 }
 
+/** The task's own folder is no checkout, so Git says nothing about its files. */
+const NO_CHANGES_BY_PATH: ReadonlyMap<string, HappyAgentPanelChange> = new Map();
 const changeTiersEmpty: HappyAgentChangeTiersSnapshot = { tiers: [] };
 const changeTiersNone = (): HappyAgentChangeTiersSnapshot => changeTiersEmpty;
 const changeTiersNoSubscribe = (): (() => void) => () => undefined;
@@ -22730,7 +22710,49 @@ function HappyAgentFilesView(props: HappyAgentFilesViewProps) {
             }}
             scope={props.scope}
             selectedId={props.selectedPath}
-            {...(props.pane ? { pane: props.pane } : {})}
+        />
+    );
+}
+
+/**
+ * Activity's Context section: the folder a task's agents share, which the
+ * server keeps, so it is there with or without a computer.
+ */
+function HappyAgentContextView(props: HappyAgentFilesViewProps) {
+    const root = props.workspaceFiles?.directories.get(HAPPY_AGENT_TASK_CONTEXT_PATH);
+    const nodes = workspaceFileTreeNodes(
+        props.workspaceFiles,
+        HAPPY_AGENT_TASK_CONTEXT_PATH,
+        { opened: props.expanded, closed: props.collapsed, defaultDepth: 0 },
+        NO_CHANGES_BY_PATH,
+    );
+    return (
+        <FileBrowser
+            count={undefined}
+            emptyLabel={
+                root?.error ? t().app.files.loadFailed : t().conversation.activityPanel.contextEmpty
+            }
+            label={t().conversation.activityPanel.context}
+            layout="tree"
+            loading={
+                root === undefined ||
+                (root.loading && !root.refreshing && root.entries.length === 0)
+            }
+            nodes={nodes}
+            {...(props.happyAgentAvailability === undefined
+                ? { onOpen: props.onFileOpen }
+                : {
+                      fileActionsUnavailable:
+                          props.happyAgentAvailabilityReason ?? t().app.files.reconnectToOpen,
+                  })}
+            onDirectoryPrefetch={props.onDirectoryPrefetch}
+            onDownload={props.onFileDownload}
+            onFilePrefetch={props.onFilePreprocess}
+            onLoadMore={props.onLoadMore}
+            onSelect={props.onFileSelect}
+            onToggle={props.onToggle}
+            scope="all"
+            selectedId={props.selectedPath}
         />
     );
 }
@@ -22740,8 +22762,6 @@ function HappyAgentFilesView(props: HappyAgentFilesViewProps) {
  * changes and tree, and where a row opens.
  */
 interface HappyAgentFilesViewProps {
-    /** The header a task's pane gives the listing; absent, it draws its own controls. */
-    pane?: PaneHeaderChrome;
     changes: readonly HappyAgentPanelChange[];
     changesStatus?: OpenGroup["changesStatus"];
     /**
@@ -22802,7 +22822,21 @@ function HappyAgentPanelBody(
         repositories?: readonly ActivityRepositoryRow[];
         /** Settings' own dialogs, opened from the computer's and repositories' rows. */
         settingsDialogs?: ActivitySettingsDialogs;
-        /** What the work changed and published, leading the Activity tab when there is any. */
+        /**
+         * The open chat's active subtasks, which are all Threads lists beside
+         * the chat's own activity. Absent for a chat no bot or task holds,
+         * whose goal, tasks, agents and terminals are listed instead.
+         */
+        threads?: readonly SidebarItem[];
+        /** Opens one subtask's chat. */
+        onThreadSelect: (threadId: string) => void;
+        /** Whether the open chat has files of a computer or folder to browse. */
+        filesShown: boolean;
+        /** Whether the open chat is a task's, whose agents share a folder. */
+        contextShown: boolean;
+        /** What changed, told on Activity's Files tab. */
+        fileChanges?: { readonly added: number; readonly deleted: number };
+        /** The other workspaces the chat changed and what it published, when there are any. */
         work?: ReactNode;
         /** The open conversation's agent's activities, leading the Activity tab. */
         activityGroups?: ReactNode;
@@ -22884,8 +22918,8 @@ function HappyAgentPanelBody(
     // Only the tabs this side is holding: one the reader moved into the main
     // content is drawn there, and the panel neither lists it nor renders it.
     const panelTools = toolTabsPlaced(props.panel, "panel");
-    // A cloud task shows Files and its files as shared tabs, never as views
-    // of this viewer's own; one left open here is not drawn. A file read
+    // A cloud task shows its files as shared tabs, never as views of this
+    // viewer's own; one left open here is not drawn. A file read
     // through a link out of the task's tree is still previewed here.
     const localHidden = (id: string): boolean =>
         props.shared !== undefined && taskPanelViewHidden(id, props.panelFile);
@@ -22903,11 +22937,34 @@ function HappyAgentPanelBody(
     const titlesStore = props.artifacts?.artifacts.titles() ?? artifactTitlesStoreNoop;
     const titles = useSyncExternalStore(titlesStore.subscribe, titlesStore.get, titlesStore.get);
     // The computer and the repositories Activity lists open the dialogs
-    // Settings opens for them, read from Settings' own stores while Activity
+    // Settings opens for them, read from Settings' own stores while Compute
     // is in front: a row opens once its store lists what it names.
     const dialogs = props.settingsDialogs;
+    const activityBackgroundProcesses = props.activity
+        ? props.activity.backgroundProcesses.filter((process) =>
+              props.activity?.detachedBackgroundProcessIds.has(process.id),
+          )
+        : [];
+    // A bot's or task's running terminals are listed with its computer.
+    const computeTerminals = props.threads
+        ? activityBackgroundProcesses.filter((process) => process.status === "running")
+        : [];
+    const computeShown =
+        props.activity?.compute !== undefined ||
+        (props.repositories?.length ?? 0) > 0 ||
+        computeTerminals.length > 0;
+    const sectionsShown: Readonly<Record<HappyAgentActivitySection, boolean>> = {
+        threads: true,
+        files: props.filesShown,
+        context: props.contextShown,
+        compute: computeShown,
+    };
+    const activitySection = sectionsShown[props.panel.activitySection]
+        ? props.panel.activitySection
+        : "threads";
+    const computeFront = activeViewId === "activity" && activitySection === "compute";
     const activityCompute =
-        activeViewId === "activity" && props.activity?.compute?.kind === "computer"
+        computeFront && props.activity?.compute?.kind === "computer"
             ? props.activity.compute
             : undefined;
     const computeStore =
@@ -22918,7 +22975,7 @@ function HappyAgentPanelBody(
         computeStore.get,
     );
     const repositoriesStore =
-        (activeViewId === "activity" && (props.repositories?.length ?? 0) > 0
+        (computeFront && (props.repositories?.length ?? 0) > 0
             ? dialogs?.repositories
             : undefined) ?? happyAgentRepositoriesStoreNoop;
     const repositories = useSyncExternalStore(
@@ -22955,11 +23012,6 @@ function HappyAgentPanelBody(
         artifactView === undefined
             ? t().app.attachments.artifact
             : artifactTabLabelOf(titles, titlesStore, artifactView.artifactId);
-    const activityBackgroundProcesses = props.activity
-        ? props.activity.backgroundProcesses.filter((process) =>
-              props.activity?.detachedBackgroundProcessIds.has(process.id),
-          )
-        : [];
     // Activity is always first, after only what a task holds: it never closes,
     // so the pane is never empty.
     const activityTab: TabItem = {
@@ -22970,9 +23022,6 @@ function HappyAgentPanelBody(
         label: t().app.rows.activity,
     };
     const baseTabs: TabItem[] = [
-        ...(props.panel.filesViewOpen && !localHidden("files")
-            ? [{ closable: true, icon: "files" as const, id: "files", label: t().app.view.files }]
-            : []),
         ...(props.artifacts
             ? [
                   {
@@ -23142,7 +23191,6 @@ function HappyAgentPanelBody(
                         }
                         if (shared?.content?.tab.id === tabId) shared.content.onSelect();
                         else if (tabId === "start") shared?.onStart();
-                        else if (tabId === "files") props.store.filesSelect();
                         else if (tabId === "artifacts") props.store.artifactsSelect();
                         else if (tabId === "activity") props.onActivityOpen();
                         else if (tabId === "usage") props.onUsageOpen();
@@ -23191,7 +23239,6 @@ function HappyAgentPanelBody(
                     // leaves a task's side pane.
                     transferable={(tab) =>
                         shared === undefined &&
-                        tab.id !== "files" &&
                         tab.id !== "artifacts" &&
                         tab.id !== "activity" &&
                         tab.id !== "start" &&
@@ -23325,9 +23372,7 @@ function HappyAgentPanelBody(
                         tabs={panelTools}
                         workspace={props.workspace}
                     />
-                    {activeViewId === "files" ? (
-                        <HappyAgentFilesView {...props} />
-                    ) : activeViewId === "artifacts" ? (
+                    {activeViewId === "artifacts" ? (
                         props.artifacts ? (
                             <HappyAgentArtifactsPanelSurface
                                 artifacts={props.artifacts.artifacts}
@@ -23371,51 +23416,80 @@ function HappyAgentPanelBody(
                             }}
                         />
                     ) : activeViewId === "activity" ? (
-                        <HappyAgentActivityPanel
-                            backgroundProcesses={activityBackgroundProcesses}
-                            {...(props.activity?.compute
-                                ? { compute: activityComputeOf(props.activity.compute) }
-                                : {})}
-                            {...(activityRepositories
-                                ? {
-                                      repositories: activityRepositories,
-                                      onRepositoryOpen: (id: string) => {
-                                          const row = activityRepositories.find(
-                                              (repository) => repository.id === id,
-                                          );
-                                          if (row)
-                                              repositoriesStore.repositoryOpen(row.repositoryId);
-                                      },
-                                  }
-                                : {})}
-                            {...(computeOpenable && activityCompute
-                                ? {
-                                      onComputeOpen: () =>
-                                          computeStore.machineDetailOpen(
-                                              activityCompute.computerId,
-                                          ),
-                                  }
-                                : {})}
-                            {...(props.activity?.goal ? { goal: props.activity.goal } : {})}
-                            {...(props.work === undefined && props.activityGroups === undefined
-                                ? {}
-                                : {
-                                      leading: (
-                                          <>
-                                              {props.activityGroups}
-                                              {props.work}
-                                          </>
-                                      ),
-                                  })}
-                            now={props.now}
-                            onBackgroundProcessStop={props.onActivityProcessStop}
-                            finishedSessionId={props.activity?.conversationId}
-                            onFinishedOpen={props.onActivityCommandsRead}
-                            onSubagentSelect={props.onSubagentSelect}
-                            placement="panel"
-                            subagents={props.activity?.subagents ?? []}
-                            tasks={props.activity?.tasks ?? []}
-                        />
+                        <HappyAgentActivitySections
+                            computeShown={computeShown}
+                            contextShown={props.contextShown}
+                            filesShown={props.filesShown}
+                            {...(props.fileChanges ? { fileChanges: props.fileChanges } : {})}
+                            onSectionSelect={(section) => props.store.activitySelect(section)}
+                            section={activitySection}
+                        >
+                            {activitySection === "files" ? (
+                                <HappyAgentFilesView {...props} />
+                            ) : activitySection === "context" ? (
+                                <HappyAgentContextView {...props} />
+                            ) : activitySection === "compute" ? (
+                                <HappyAgentComputePanel
+                                    terminals={computeTerminals}
+                                    onTerminalStop={props.onActivityProcessStop}
+                                    {...(props.activity?.compute
+                                        ? { compute: activityComputeOf(props.activity.compute) }
+                                        : {})}
+                                    {...(activityRepositories
+                                        ? {
+                                              repositories: activityRepositories,
+                                              onRepositoryOpen: (id: string) => {
+                                                  const row = activityRepositories.find(
+                                                      (repository) => repository.id === id,
+                                                  );
+                                                  if (row)
+                                                      repositoriesStore.repositoryOpen(
+                                                          row.repositoryId,
+                                                      );
+                                              },
+                                          }
+                                        : {})}
+                                    {...(computeOpenable && activityCompute
+                                        ? {
+                                              onComputeOpen: () =>
+                                                  computeStore.machineDetailOpen(
+                                                      activityCompute.computerId,
+                                                  ),
+                                          }
+                                        : {})}
+                                />
+                            ) : props.threads ? (
+                                <HappyAgentThreadsPanel
+                                    activity={props.activityGroups}
+                                    onThreadSelect={props.onThreadSelect}
+                                    threads={props.threads}
+                                />
+                            ) : (
+                                <HappyAgentActivityPanel
+                                    backgroundProcesses={activityBackgroundProcesses}
+                                    {...(props.activity?.goal ? { goal: props.activity.goal } : {})}
+                                    {...(props.work === undefined &&
+                                    props.activityGroups === undefined
+                                        ? {}
+                                        : {
+                                              leading: (
+                                                  <>
+                                                      {props.activityGroups}
+                                                      {props.work}
+                                                  </>
+                                              ),
+                                          })}
+                                    now={props.now}
+                                    onBackgroundProcessStop={props.onActivityProcessStop}
+                                    finishedSessionId={props.activity?.conversationId}
+                                    onFinishedOpen={props.onActivityCommandsRead}
+                                    onSubagentSelect={props.onSubagentSelect}
+                                    placement="panel"
+                                    subagents={props.activity?.subagents ?? []}
+                                    tasks={props.activity?.tasks ?? []}
+                                />
+                            )}
+                        </HappyAgentActivitySections>
                     ) : activeViewId === "usage" ? (
                         props.activity ? (
                             <HappyAgentUsagePanel

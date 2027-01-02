@@ -856,7 +856,6 @@ export default translation<"ca", typeof en>()({
     systemNotification: "Notificació del sistema",
     tabs: {
         closeTab: "Tanca la pestanya",
-        pinned: "Fixades",
         moveTo: "Mou a {place}",
         moved: "«{name}» s'ha mogut a {place}",
     },

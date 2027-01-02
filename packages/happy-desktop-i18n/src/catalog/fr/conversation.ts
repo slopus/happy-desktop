@@ -60,6 +60,12 @@ export default translation<"fr", typeof en>()({
         liveActivities: "Activités en direct",
     },
     activityPanel: {
+        sections: "Sections de l’activité",
+        threads: "Fils",
+        files: "Fichiers",
+        context: "Contexte",
+        contextEmpty: "Aucun fichier de la tâche pour l’instant.",
+        threadsEmpty: "Aucun fil pour l’instant.",
         goalStatus: {
             active: "Actif",
             blocked: "Bloqué",

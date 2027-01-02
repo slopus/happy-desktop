@@ -801,7 +801,6 @@ export default translation<"de", typeof en>()({
     systemNotification: "Systembenachrichtigung",
     tabs: {
         closeTab: "Tab schließen",
-        pinned: "Angeheftet",
         moveTo: "Verschieben nach: {place}",
         moved: "{name} verschoben nach: {place}",
     },
