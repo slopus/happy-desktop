@@ -1123,6 +1123,12 @@ export default translation<"ru", typeof en>()({
         image: "изображение",
         openNamed: "Открыть «{name}»",
         openImage: "Открыть изображение",
+        moreImages: plural({
+            one: "ещё {count} изображение",
+            few: "ещё {count} изображения",
+            many: "ещё {count} изображений",
+            other: "ещё {count} изображения",
+        }),
         viewProfile: "Профиль: {name}",
         generationFailed: "Не удалось сгенерировать",
         pinned: "Закреплено",

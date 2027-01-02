@@ -987,6 +987,7 @@ export default translation<"ja", typeof en>()({
         image: "画像",
         openNamed: "{name}を開く",
         openImage: "画像を開く",
+        moreImages: plural({ other: "ほか{count}枚の画像" }),
         viewProfile: "{name}のプロフィールを表示",
         generationFailed: "生成に失敗しました",
         pinned: "ピン留め済み",

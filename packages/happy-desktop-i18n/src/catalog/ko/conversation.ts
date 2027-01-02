@@ -983,6 +983,7 @@ export default translation<"ko", typeof en>()({
         image: "이미지",
         openNamed: "{name} 열기",
         openImage: "이미지 열기",
+        moreImages: plural({ other: "이미지 {count}개 더" }),
         viewProfile: "{name}님의 프로필 보기",
         generationFailed: "생성 실패",
         pinned: "고정됨",

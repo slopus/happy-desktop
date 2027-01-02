@@ -993,6 +993,7 @@ export default source({
         image: "image",
         openNamed: "Open {name}",
         openImage: "Open image",
+        moreImages: plural({ one: "{count} more image", other: "{count} more images" }),
         viewProfile: "View {name}’s profile",
         generationFailed: "Generation failed",
         pinned: "Pinned",

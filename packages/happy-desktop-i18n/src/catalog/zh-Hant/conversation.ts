@@ -979,6 +979,7 @@ export default translation<"zh-Hant", typeof en>()({
         image: "圖片",
         openNamed: "打開 {name}",
         openImage: "打開圖片",
+        moreImages: plural({ other: "另外 {count} 張圖片" }),
         viewProfile: "檢視 {name} 的個人檔案",
         generationFailed: "產生失敗",
         pinned: "已釘選",

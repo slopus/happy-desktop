@@ -2052,6 +2052,24 @@ button.happy-message__forwarded:focus-visible {
     pointer-events: none;
 }
 
+/* The last photo shown says how many more the message has, as the phone apps
+   do: "+N" over the photo, darkened. The viewer pages through them all. */
+.happy-message__media-more {
+    /* Absolute: a layer over the picture's own box. */
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--overlay-panel);
+    color: var(--happy-media-time-text);
+    font-family: var(--happy-font-ui);
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 28px;
+    pointer-events: none;
+}
+
 /* The hairline is drawn over the photo so it never shrinks the photo's box,
    which would letterbox a wide photo inside a tile at its own shape. */
 .happy-message__media-item::after {

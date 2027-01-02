@@ -135,7 +135,25 @@ export function MessageMediaItem(props: {
     time?: string;
     /** What follows the time in its pill, such as an own message's ticks. */
     timeTrailing?: ReactNode;
+    /** How many of the message's pictures past this one aren't shown, said over it as "+N". */
+    more?: number;
 }) {
+    const moreLabel = props.more
+        ? t().conversation.message.moreImages({ count: props.more })
+        : undefined;
+    const openLabel = props.image.alt
+        ? t().conversation.message.openNamed({ name: props.image.alt })
+        : t().conversation.message.openImage;
+    const more = moreLabel ? (
+        <span
+            aria-label={moreLabel}
+            className="happy-message__media-more"
+            data-happy-desktop-ui="message-media-more"
+            role="img"
+        >
+            {`+${String(props.more)}`}
+        </span>
+    ) : null;
     const time = props.time ? (
         <span className="happy-message__media-time" data-happy-desktop-ui="message-media-time">
             {props.time}
@@ -186,21 +204,19 @@ export function MessageMediaItem(props: {
     return props.onOpen ? (
         <button
             {...shared}
-            aria-label={
-                props.image.alt
-                    ? t().conversation.message.openNamed({ name: props.image.alt })
-                    : t().conversation.message.openImage
-            }
+            aria-label={moreLabel ? `${openLabel}, ${moreLabel}` : openLabel}
             data-interactive=""
             onClick={() => props.onOpen?.(props.image.id)}
             type="button"
         >
             {content}
+            {more}
             {time}
         </button>
     ) : (
         <div {...shared}>
             {content}
+            {more}
             {time}
         </div>
     );
@@ -1096,6 +1112,7 @@ export function Message(props: MessageProps) {
             (local.automated && (Boolean(local.images?.length) || hasAttachments())));
     const ownActions = local.own && local.ownActions ? local.ownActions : null;
     const shownImages = local.images?.slice(0, MESSAGE_MEDIA_MAX) ?? [];
+    const moreImages = (local.images?.length ?? 0) - shownImages.length;
     const mediaPlan = mediaJustifiedPlan(shownImages, MESSAGE_MEDIA_LIMITS);
     const groupedIncomingLine =
         !local.own && (grouped() || peerIncoming) && bodyNode !== null ? (
@@ -1293,6 +1310,9 @@ export function Message(props: MessageProps) {
                                 onContextMenu={local.imageContextMenu?.(shownImages[position]!.id)}
                                 onOpen={local.onImageOpen}
                                 style={style}
+                                {...(position === shownImages.length - 1
+                                    ? { more: moreImages }
+                                    : {})}
                                 /* Among people a message of only pictures has
                                    no bubble to keep its time in, so the last
                                    picture carries it. */

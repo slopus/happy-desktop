@@ -1073,6 +1073,11 @@ export default translation<"pt", typeof en>()({
         image: "imagem",
         openNamed: "Abrir {name}",
         openImage: "Abrir imagem",
+        moreImages: plural({
+            one: "mais {count} imagem",
+            many: "mais {count} de imagens",
+            other: "mais {count} imagens",
+        }),
         viewProfile: "Ver perfil de {name}",
         generationFailed: "Falha na geração",
         pinned: "Fixada",

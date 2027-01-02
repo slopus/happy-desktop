@@ -1124,6 +1124,12 @@ export default translation<"pl", typeof en>()({
         image: "obraz",
         openNamed: "Otwórz „{name}”",
         openImage: "Otwórz obraz",
+        moreImages: plural({
+            one: "jeszcze {count} obraz",
+            few: "jeszcze {count} obrazy",
+            many: "jeszcze {count} obrazów",
+            other: "jeszcze {count} obrazu",
+        }),
         viewProfile: "Profil: {name}",
         generationFailed: "Generowanie nie powiodło się",
         pinned: "Przypięte",

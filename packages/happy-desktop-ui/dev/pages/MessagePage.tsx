@@ -393,7 +393,7 @@ export function MessagePage() {
                     {channelFrame(
                         <Message
                             author="Nora Kim"
-                            body="Six exports; a message shows the first four:"
+                            body="Six exports; a message shows the first four and counts the rest:"
                             images={[
                                 mediaImagePanorama,
                                 mediaImageSquare,

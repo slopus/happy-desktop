@@ -979,6 +979,7 @@ export default translation<"zh-Hans", typeof en>()({
         image: "图片",
         openNamed: "打开 {name}",
         openImage: "打开图片",
+        moreImages: plural({ other: "另外 {count} 张图片" }),
         viewProfile: "查看 {name} 的个人资料",
         generationFailed: "生成失败",
         pinned: "已置顶",

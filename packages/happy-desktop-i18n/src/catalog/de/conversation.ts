@@ -1009,6 +1009,7 @@ export default translation<"de", typeof en>()({
         image: "Bild",
         openNamed: "{name} öffnen",
         openImage: "Bild öffnen",
+        moreImages: plural({ one: "{count} weiteres Bild", other: "{count} weitere Bilder" }),
         viewProfile: "Profil von {name} ansehen",
         generationFailed: "Erzeugung fehlgeschlagen",
         pinned: "Angeheftet",

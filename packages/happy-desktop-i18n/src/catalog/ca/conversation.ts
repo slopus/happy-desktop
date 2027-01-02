@@ -1074,6 +1074,11 @@ export default translation<"ca", typeof en>()({
         image: "imatge",
         openNamed: "Obre «{name}»",
         openImage: "Obre la imatge",
+        moreImages: plural({
+            one: "{count} imatge més",
+            many: "{count} d'imatges més",
+            other: "{count} imatges més",
+        }),
         viewProfile: "Mostra el perfil de {name}",
         generationFailed: "No s'ha pogut generar",
         pinned: "Fixat",
