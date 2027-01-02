@@ -27,6 +27,11 @@ export type HappyAgentCreateTaskPageProps = {
      * and a word about why reports matter. Defaults to an ordinary task.
      */
     purpose?: "task" | "bugReport";
+    /**
+     * The task is made on Happy Cloud, where the code it reaches is in
+     * repositories; on a Happy Agent it is in projects, which are folders.
+     */
+    happyCloud?: boolean;
     /** A refused creation, stated here rather than thrown away. */
     error?: string;
     /** Why the task cannot currently be made on its Happy Agent. */
@@ -83,7 +88,7 @@ export type HappyAgentCreateTaskPageProps = {
  * Props only, and every state is directly renderable: fresh, one the machine
  * refused, one whose Happy Agent is away, a bug report, and a private thread.
  */
-function purposes(projects = false) {
+function purposes(happyCloud = false) {
     const words = t().shell.createTask;
     return {
         task: {
@@ -91,7 +96,7 @@ function purposes(projects = false) {
             motion: { play: "on-hover", rest: "start", still: magicWandStill },
             replayLabel: words.taskReplay,
             title: words.taskTitle,
-            lede: projects ? words.taskLedeRepositories : words.taskLede,
+            lede: happyCloud ? words.taskLedeRepositories : words.taskLede,
         },
         bugReport: {
             scene: "crow-eating-worm",
@@ -122,14 +127,9 @@ function newTabHeadings(): Record<Exclude<NewTabKind, "thread">, { title: string
 export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
     if (props.newTab) return <NewTabPage {...props} newTab={props.newTab} />;
     const privacy = props.privacy;
-    const purpose =
-        purposes()[
-            props.purpose === "bugReport"
-                ? "bugReport"
-                : privacy?.private === true
-                  ? "private"
-                  : "task"
-        ];
+    const purpose = purposes(props.happyCloud)[
+        props.purpose === "bugReport" ? "bugReport" : privacy?.private === true ? "private" : "task"
+    ];
     return (
         <div
             className={["happy-agent-create-task", props.className].filter(Boolean).join(" ")}
@@ -245,10 +245,7 @@ function NewTabPage(
     const kind = props.newTab.kind;
     const heading =
         kind === "thread"
-            ? // Where projects are offered, the word means those alone.
-              purposes(props.newTab.project !== undefined)[
-                  privacy?.private === true ? "private" : "task"
-              ]
+            ? purposes(props.happyCloud)[privacy?.private === true ? "private" : "task"]
             : newTabHeadings()[kind];
     const timer = privacy ? (
         // Held while the thread is shared, unseen and out of reach, so the

@@ -266,6 +266,7 @@ function newTabScreen(
             }
             emptyContent={
                 <HappyAgentCreateTaskPage
+                    happyCloud
                     {...(homeCards ? { homeCards: { cards: HOME_CARDS, onAction: noop } } : {})}
                     newTab={picker}
                 />

@@ -9951,6 +9951,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 >
                     <HappyAgentCreateTaskSurface
                         purpose={props.bugReportCreateOpen ? "bugReport" : "task"}
+                        happyCloud={active.happyCloud === true}
                         happyAgentOnline={activeHappyAgentOnline}
                         providerUsage={active.session.providerUsage}
                         models={active.session.models}
@@ -10574,6 +10575,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <HappyAgentWorkspaceSurface
                     place={workspacePlace}
+                    happyCloud={active.happyCloud === true}
                     {...(sharesStore ? { shares: sharesStore } : {})}
                     {...(peopleShareStore ? { peopleShare: peopleShareStore } : {})}
                     {...(messaging.viewerId === undefined
@@ -12698,8 +12700,8 @@ function artifactFace(
 /**
  * Every place the catalog can be narrowed to: each kind of place, then each
  * bot, task, project, and workspace this window lists, by the name it lists
- * it under. Nothing on Happy Cloud is made in a project root, so there that
- * choice would only ever empty the list; a project there is a task.
+ * it under. Nothing on Happy Cloud is made in a project root or a workspace, so
+ * there those choices would only ever empty the list; a project there is a task.
  */
 function artifactSourceChoices(
     places: HappyAgentArtifactPlaces,
@@ -12708,8 +12710,12 @@ function artifactSourceChoices(
     return [
         { kind: "bot", label: t().app.view.anyBot },
         { kind: "task", label: t().app.view.anyTask },
-        ...(happyCloud ? [] : [{ kind: "project" as const, label: t().app.view.anyProjectRoot }]),
-        { kind: "workspace", label: t().app.view.anyWorkspace },
+        ...(happyCloud
+            ? []
+            : [
+                  { kind: "project" as const, label: t().app.view.anyProjectRoot },
+                  { kind: "workspace" as const, label: t().app.view.anyWorkspace },
+              ]),
         { kind: "agent", label: t().app.view.anyOtherConversation },
         ...places.bots.map((bot) => ({ kind: "bot" as const, id: bot.id, label: bot.name })),
         ...places.tasks.map((task) => ({ kind: "task" as const, id: task.id, label: task.name })),
@@ -14639,6 +14645,8 @@ function HappyAgentArtifactsPanelSurface(props: {
 }
 
 interface HappyAgentWorkspaceSurfaceProps {
+    /** The open conversation is a Happy Cloud server's. */
+    happyCloud: boolean;
     /** What a Happy Cloud server's tasks hold, which the open task's page shows. */
     taskContents?: HappyAgentTaskContents;
     /** A Happy Cloud server's projects; absent where it has none. */
@@ -17130,6 +17138,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                         // one offers the server's home cards under it; each
                         // starts a chat of its own.
                         <HappyAgentCreateTaskPage
+                            happyCloud={props.happyCloud}
                             {...(newTabPicker ? { newTab: newTabPicker } : {})}
                             {...(props.homeCards && openTask.private !== true
                                 ? {
@@ -22908,6 +22917,8 @@ function HappyAgentCreateBotSurface(props: {
 function HappyAgentCreateTaskSurface(props: {
     /** Which draft the route addresses; the other purpose's is never shown here. */
     purpose: HappyAgentTaskCreatePurpose;
+    /** The task is made on a Happy Cloud server. */
+    happyCloud: boolean;
     happyAgentOnline: () => boolean;
     providerUsage?: HappyAgentProviderUsageStore;
     /** This Happy Agent's models, whose pins the model picker lists and changes. */
@@ -23019,6 +23030,7 @@ function HappyAgentCreateTaskSurface(props: {
             }
             emptyContent={
                 <HappyAgentCreateTaskPage
+                    happyCloud={props.happyCloud}
                     purpose={taskCreate.purpose}
                     {...(taskCreate.error === undefined ? {} : { error: taskCreate.error })}
                     {...(props.unavailable === undefined
