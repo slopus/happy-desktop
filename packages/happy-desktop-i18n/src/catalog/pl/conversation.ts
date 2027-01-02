@@ -65,7 +65,6 @@ export default translation<"pl", typeof en>()({
         liveActivities: "Bieżące działania",
     },
     activityPanel: {
-        sections: "Sekcje aktywności",
         threads: "Wątki",
         files: "Pliki",
         context: "Kontekst",

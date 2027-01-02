@@ -40,7 +40,6 @@ export default translation<"ko", typeof en>()({
         liveActivities: "진행 중인 활동",
     },
     activityPanel: {
-        sections: "활동 섹션",
         threads: "스레드",
         files: "파일",
         context: "컨텍스트",

@@ -42,7 +42,6 @@ export default translation<"ja", typeof en>()({
         liveActivities: "ライブアクティビティ",
     },
     activityPanel: {
-        sections: "アクティビティのセクション",
         threads: "スレッド",
         files: "ファイル",
         context: "コンテキスト",

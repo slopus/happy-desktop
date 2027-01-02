@@ -3,10 +3,9 @@ import type { HappyAgentActivitySection } from "happy-desktop-state";
 import { FileBrowser } from "../../src/FileBrowser";
 import { HappyAgentActivitySections } from "../../src/HappyAgentActivitySections";
 import { HappyAgentComputePanel } from "../../src/HappyAgentComputePanel";
-import { HappyAgentThreadsPanel } from "../../src/HappyAgentThreadsPanel";
 import { TabbedPane } from "../../src/TabbedPane";
 import { ComponentPage, Specimen } from "../kit";
-import { threadRows } from "./HappyAgentThreadsPanelPage";
+import { ThreadsFixture } from "./HappyAgentThreadsPanelPage";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "C-428";
@@ -22,6 +21,7 @@ function SidePane(props: {
     return (
         <TabbedPane
             activeId={front}
+            barUnruled={front === "activity"}
             closePresentation="overlay"
             onClose={() => undefined}
             onSelect={setFront}
@@ -44,7 +44,7 @@ function SidePane(props: {
                 section={section}
             >
                 {section === "threads" ? (
-                    <HappyAgentThreadsPanel onThreadSelect={() => undefined} threads={threadRows} />
+                    <ThreadsFixture />
                 ) : section === "context" ? (
                     <FileBrowser
                         count={undefined}
@@ -103,7 +103,7 @@ export function HappyAgentActivitySectionsPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="The second level of tabs under a side pane's Activity tab: threads, files, context and compute. Files tells the lines changed and is there only while a computer is joined; Context is the folder a task's agents share."
+            summary="The second level of tabs under a side pane's Activity tab: threads, context, compute and files. Files tells the lines changed and is there only while a computer is joined; Context is the folder a task's agents share."
             title="HappyAgentActivitySections"
         >
             <Specimen detail="380 px pane" label="Threads" number="00" stage="surface">

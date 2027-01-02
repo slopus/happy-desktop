@@ -42,7 +42,6 @@ export default source({
         liveActivities: "Live activities",
     },
     activityPanel: {
-        sections: "Activity sections",
         threads: "Threads",
         files: "Files",
         context: "Context",

@@ -162,47 +162,26 @@
     list-style: none;
 }
 
-/* A task's threads: its live activity, then its tree in the sidebar's rows. */
-.happy-agent-threads {
-    gap: 12px;
-}
-
-.happy-agent-threads__empty {
-    margin: 0;
-    padding: 0 var(--happy-panel-row-padding);
-    color: var(--text-secondary);
-    font-family: var(--happy-font-ui);
-    font-size: 13px;
-    line-height: 20px;
-}
-
-.happy-agent-threads__empty:not(:only-child) {
-    display: none;
-}
-
-/* The second level of tabs, over the section it chooses. */
-.happy-agent-activity-sections {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
+/* A task's threads: the sidebar without its chrome, filling the pane. */
+.happy-sidebar.happy-agent-threads {
+    --happy-sidebar-floor: 0px;
+    flex: 1 1 0%;
     width: 100%;
     min-width: 0;
     min-height: 0;
-    height: 100%;
+    background: transparent;
 }
 
-/* Inset as the pane's own strip is, so the two levels share a left edge. */
-.happy-agent-activity-sections__tabs {
-    flex: none;
-    padding-inline: 6px;
+.happy-agent-threads > .happy-sidebar__header {
+    display: none;
 }
 
-.happy-agent-activity-sections__body {
-    display: flex;
-    flex: 1 1 0%;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
+/* A live activity says enough by itself: nothing adds that there are no threads. */
+.happy-agent-threads
+    .happy-sidebar__body-accessory:not(:empty)
+    + .happy-sidebar__section
+    > .happy-sidebar__empty {
+    display: none;
 }
 
 @container (max-width: 300px) {

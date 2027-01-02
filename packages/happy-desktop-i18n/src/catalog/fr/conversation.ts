@@ -60,7 +60,6 @@ export default translation<"fr", typeof en>()({
         liveActivities: "Activités en direct",
     },
     activityPanel: {
-        sections: "Sections de l’activité",
         threads: "Fils",
         files: "Fichiers",
         context: "Contexte",

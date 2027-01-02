@@ -42,7 +42,6 @@ export default translation<"zh-Hans", typeof en>()({
         liveActivities: "实时活动",
     },
     activityPanel: {
-        sections: "活动分区",
         threads: "线程",
         files: "文件",
         context: "上下文",

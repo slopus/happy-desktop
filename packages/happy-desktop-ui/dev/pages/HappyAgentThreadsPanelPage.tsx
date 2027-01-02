@@ -1,6 +1,7 @@
+import { useState, type ReactNode } from "react";
 import { HappyAgentActivityGroups } from "../../src/HappyAgentActivityGroups";
 import { HappyAgentThreadsPanel } from "../../src/HappyAgentThreadsPanel";
-import type { SidebarItem } from "../../src/Sidebar";
+import type { SidebarItem, SidebarReorder } from "../../src/Sidebar";
 import { releaseDocument } from "../activityFixtures";
 import { ComponentPage, Specimen } from "../kit";
 
@@ -10,47 +11,75 @@ export const componentNumber = "C-429";
 /** Every time is told against this moment, so each capture is the same. */
 const NOW = 1_760_100_000_000;
 
-const photo = (name: string) => new URL(`../assets/repo-photo-${name}.webp`, import.meta.url).href;
-
-/** A task's tree without the task: two in a repository, and two free to work in any. */
+/** A task's tree without the task: its own subtasks, one with a subtask of its own. */
 export const threadRows: readonly SidebarItem[] = [
     {
         id: "server",
         kind: "workspace",
         label: "Server: stream activity sections",
         labelShimmer: false,
+        markHidden: true,
         depth: 0,
         status: "working",
-        repositories: [{ id: "happy-cluster", name: "happy-cluster", imageUrl: photo("rocket") }],
         changeStats: { added: 57, deleted: 7 },
     },
     {
         id: "migration",
-        kind: "project",
+        kind: "workspace",
         label: "Write the migration",
         labelShimmer: false,
+        markHidden: true,
         depth: 1,
         status: "waiting",
-        placeholderSeed: "migration",
     },
     {
         id: "desktop",
         kind: "workspace",
         label: "Desktop: second level of tabs",
         labelShimmer: false,
+        markHidden: true,
         depth: 0,
         status: "awaitingInput",
-        repositories: [{ id: "happy-desktop", name: "happy-desktop", imageUrl: photo("sprout") }],
     },
     {
         id: "review",
-        kind: "project",
+        kind: "workspace",
         label: "Review",
         labelShimmer: false,
+        markHidden: true,
         depth: 0,
-        placeholderSeed: "review",
     },
 ];
+
+/** Puts one thread, with what is under it, after a sibling or first among them. */
+function threadMove(rows: readonly SidebarItem[], move: SidebarReorder): readonly SidebarItem[] {
+    const endOf = (index: number) => {
+        let end = index + 1;
+        while (end < rows.length && (rows[end]!.depth ?? 0) > (rows[index]!.depth ?? 0)) end += 1;
+        return end;
+    };
+    const from = rows.findIndex((row) => row.id === move.id);
+    const moved = rows.slice(from, endOf(from));
+    const at =
+        move.afterId === null
+            ? rows.findIndex((row) => row.id === move.parentId) + 1
+            : endOf(rows.findIndex((row) => row.id === move.afterId));
+    const kept = (part: readonly SidebarItem[]) => part.filter((row) => !moved.includes(row));
+    return [...kept(rows.slice(0, at)), ...moved, ...kept(rows.slice(at))];
+}
+
+/** The threads with their order held, so a drop stays where it is let go. */
+export function ThreadsFixture(props: { activity?: ReactNode }) {
+    const [rows, setRows] = useState(threadRows);
+    return (
+        <HappyAgentThreadsPanel
+            {...(props.activity ? { activity: props.activity } : {})}
+            onThreadReorder={(move) => setRows((current) => threadMove(current, move))}
+            onThreadSelect={() => undefined}
+            threads={rows}
+        />
+    );
+}
 
 const activity = (
     <HappyAgentActivityGroups
@@ -79,12 +108,12 @@ export function HappyAgentThreadsPanelPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Activity's Threads section for a task: its own live activity when it has one, then its task tree without the task itself, in the sidebar's own rows and under no headings."
+            summary="Activity's Threads section for a task: its own live activity when it has one, then its task tree without the task itself, in the sidebar's own rows without avatars or headings, dragged into order as they are there."
             title="HappyAgentThreadsPanel"
         >
             <Specimen detail="380 px pane" label="Threads" number="00" stage="surface">
                 <div style={{ display: "flex", height: 240, width: 380 }}>
-                    <HappyAgentThreadsPanel onThreadSelect={() => undefined} threads={threadRows} />
+                    <ThreadsFixture />
                 </div>
             </Specimen>
             <Specimen
@@ -94,16 +123,12 @@ export function HappyAgentThreadsPanelPage() {
                 stage="surface"
             >
                 <div style={{ display: "flex", height: 560, width: 380 }}>
-                    <HappyAgentThreadsPanel
-                        activity={activity}
-                        onThreadSelect={() => undefined}
-                        threads={threadRows}
-                    />
+                    <ThreadsFixture activity={activity} />
                 </div>
             </Specimen>
             <Specimen detail="250 px pane" label="Narrow" number="02" stage="surface">
                 <div style={{ display: "flex", height: 240, width: 250 }}>
-                    <HappyAgentThreadsPanel onThreadSelect={() => undefined} threads={threadRows} />
+                    <ThreadsFixture />
                 </div>
             </Specimen>
             <Specimen detail="no subtask and no activity" label="Empty" number="03" stage="surface">

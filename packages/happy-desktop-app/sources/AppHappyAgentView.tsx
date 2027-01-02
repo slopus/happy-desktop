@@ -5500,8 +5500,7 @@ function activitySettingsDialogsOf(
 /**
  * The open conversation's active subtasks as the sidebar rows they are, without
  * the conversation itself: its own at the top level, each followed by its own.
- * One the sidebar gives no repository or project face wears the live
- * placeholder its ID picks. Absent for a conversation no bot or task holds.
+ * They are all threads, so none wears a mark of what it works in. Absent for a conversation no bot or task holds.
  */
 function activityThreadsOf(
     bots: readonly HappyAgentBot[],
@@ -5527,10 +5526,11 @@ function activityThreadsOf(
                   0,
                   repositories,
                   listed,
-              ).map((item) =>
-                  item.repositories?.length || item.contextAvatars?.length
-                      ? item
-                      : { ...item, kind: "project" as const, placeholderSeed: item.id },
+              ).map(
+                  ({ repositories: _repositories, contextAvatars: _contextAvatars, ...item }) => ({
+                      ...item,
+                      markHidden: true,
+                  }),
               );
     };
     for (const bot of bots) {
@@ -18043,6 +18043,24 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                   }
                                 : {})}
                             {...(activityThreads ? { threads: activityThreads } : {})}
+                            // Only a listed bot's or joined task's tree is
+                            // ordered from here, as in the sidebar.
+                            {...(availability.online &&
+                            happyAgentBotSubtasks([
+                                ...workspace.list.bots,
+                                ...workspace.list.tasks,
+                            ]).some((entry) => entry.conversation.id === activityThreads?.[0]?.id)
+                                ? {
+                                      onThreadReorder: (move: SidebarReorder) => {
+                                          void props.workspace
+                                              .subtaskReorder(
+                                                  move.id as HappyAgentSessionId,
+                                                  move.afterId as HappyAgentSessionId | null,
+                                              )
+                                              .catch(() => undefined);
+                                      },
+                                  }
+                                : {})}
                             onThreadSelect={(threadId) => {
                                 const subtask = happyAgentBotSubtasks([
                                     ...workspace.list.bots,
@@ -22876,6 +22894,8 @@ function HappyAgentPanelBody(
         filesShown: boolean;
         /** Whether the open chat is a task's, whose agents share a folder. */
         contextShown: boolean;
+        /** Moves a subtask among its siblings; absent where the order is not the reader's to change. */
+        onThreadReorder?: (move: SidebarReorder) => void;
         /** What changed, told on Activity's Files tab. */
         fileChanges?: { readonly added: number; readonly deleted: number };
         /** The other workspaces the chat changed and what it published, when there are any. */
@@ -23199,6 +23219,8 @@ function HappyAgentPanelBody(
                         ) : undefined
                     }
                     activeId={props.shared?.front ?? activeViewId}
+                    // Activity opens with a strip of its own.
+                    barUnruled={(props.shared?.front ?? activeViewId) === "activity"}
                     viewLane={shared?.front ? shared.frontMenu : activeViewId === "artifact"}
                     // A task's side pane always holds Activity, so it always
                     // shows its strip, in the band the pane holds clear.
@@ -23504,6 +23526,9 @@ function HappyAgentPanelBody(
                                 <HappyAgentThreadsPanel
                                     activity={props.activityGroups}
                                     onThreadSelect={props.onThreadSelect}
+                                    {...(props.onThreadReorder
+                                        ? { onThreadReorder: props.onThreadReorder }
+                                        : {})}
                                     threads={props.threads}
                                 />
                             ) : (

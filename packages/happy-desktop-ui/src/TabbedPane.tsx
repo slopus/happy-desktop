@@ -153,6 +153,11 @@ export type TabbedPaneProps = {
      * edge then moves nothing when a strip arrives over it or goes.
      */
     barFloat?: boolean;
+    /**
+     * Draws no line under the bar, for a pane whose body opens with a strip
+     * of its own: the two rows of tabs then read as one head.
+     */
+    barUnruled?: boolean;
 };
 
 /**
@@ -449,6 +454,7 @@ export function TabbedPane(props: TabbedPaneProps) {
         "barHeld",
         "barHidden",
         "barOverlay",
+        "barUnruled",
         "children",
         "className",
         "closeLabel",
@@ -533,6 +539,7 @@ export function TabbedPane(props: TabbedPaneProps) {
             data-bar-hidden={barHidden ? "" : undefined}
             data-bar-leading={local.leading ? "" : undefined}
             data-bar-overlay={local.barOverlay ? "" : undefined}
+            data-bar-unruled={local.barUnruled ? "" : undefined}
             data-happy-desktop-ui="tabbed-pane"
             data-size={local.size ?? "small"}
             data-tab-sizing={local.tabSizing ?? "equal"}

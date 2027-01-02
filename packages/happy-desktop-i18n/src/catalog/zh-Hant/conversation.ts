@@ -42,7 +42,6 @@ export default translation<"zh-Hant", typeof en>()({
         liveActivities: "即時活動",
     },
     activityPanel: {
-        sections: "活動分區",
         threads: "討論串",
         files: "檔案",
         context: "上下文",

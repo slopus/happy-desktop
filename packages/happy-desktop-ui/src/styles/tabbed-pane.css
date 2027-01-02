@@ -36,6 +36,10 @@
     box-shadow: inset 0 -1px var(--divider);
 }
 
+.happy-tabbed-pane[data-bar-unruled] > .happy-tabbed-pane__bar {
+    box-shadow: none;
+}
+
 /* The bar's height is a property of the pane, so an overlaid bar's body can
    hold exactly that much clear at its top. */
 .happy-tabbed-pane__bar {

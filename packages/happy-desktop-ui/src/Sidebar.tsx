@@ -139,6 +139,8 @@ export type SidebarItem = {
      * fans out into a list of them when the pointer rests on it.
      */
     repositories?: readonly RepositoryStackEntry[];
+    /** A list of nothing but one kind of thing: no row wears a mark before its name. */
+    markHidden?: boolean;
     /** The row's glyph. A `person`/`agent`/`project` row paints it inside the avatar tile. */
     icon?: IconName;
     /**
@@ -870,6 +872,7 @@ function leadingIcon(item: SidebarItem): IconName {
  * carries it.
  */
 function showsLeadingSlot(item: SidebarItem): boolean {
+    if (item.markHidden) return false;
     if (item.contextAvatars?.length || item.repositories?.length) return true;
     if ((item.depth ?? 0) === 0) return true;
     if (item.kind === "person" || item.kind === "agent" || item.kind === "project") return true;
@@ -3101,6 +3104,7 @@ function SidebarRow({
             data-depth={depth() > 0 ? String(depth()) : undefined}
             data-item-id={item().id}
             data-kind={item().kind}
+            data-mark-hidden={item().markHidden ? "" : undefined}
             data-mentioned={mentioned() ? "" : undefined}
             data-happy-desktop-ui={props.half ? "sidebar-split-face" : "sidebar-item"}
             data-lifecycle={lifecycle()}
@@ -3759,34 +3763,6 @@ function SidebarSectionActions({
                 ) : null}
             </button>
         ) : null,
-    );
-}
-
-/**
- * SidebarRows — the sidebar's rows outside the sidebar: the same faces,
- * branches, status marks and counts, on whatever surface holds them. It lists
- * and opens; arranging, folding and menus stay the sidebar's.
- */
-export function SidebarRows(props: {
-    items: readonly SidebarItem[];
-    onItemSelect: (id: string) => void;
-    "aria-label"?: string;
-}) {
-    return (
-        <nav
-            aria-label={props["aria-label"]}
-            className="happy-sidebar happy-sidebar-rows"
-            data-happy-desktop-ui="sidebar-rows"
-        >
-            {props.items.map((item) => (
-                <SidebarRow
-                    active={false}
-                    item={item}
-                    key={item.id}
-                    onSelect={props.onItemSelect}
-                />
-            ))}
-        </nav>
     );
 }
 

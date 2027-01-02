@@ -1,7 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { t } from "happy-desktop-i18n";
-import { ScrollArea } from "./Scrollbar";
-import { SidebarRows, type SidebarItem } from "./Sidebar";
+import { Sidebar, type SidebarItem, type SidebarReorder } from "./Sidebar";
 
 export type HappyAgentThreadsPanelProps = {
     /** The open conversation's own live activity, over the threads; draws nothing when there is none. */
@@ -10,6 +9,8 @@ export type HappyAgentThreadsPanelProps = {
     threads: readonly SidebarItem[];
     /** Opens one thread's conversation, by its row's `id`. */
     onThreadSelect: (threadId: string) => void;
+    /** A thread was dragged to another place among its siblings; absent, they stay put. */
+    onThreadReorder?: (move: SidebarReorder) => void;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -17,34 +18,31 @@ export type HappyAgentThreadsPanelProps = {
 
 /**
  * C-429 HappyAgentThreadsPanel — Activity's Threads section for a task: what
- * it is doing now, then its task tree without the task itself, in the
- * sidebar's own rows and under no headings.
+ * it is doing now, then its task tree without the task itself. It is the
+ * sidebar with one unnamed section and no chrome, so a thread drags, drops and
+ * walks with the keyboard as its row there does.
  */
 export function HappyAgentThreadsPanel(props: HappyAgentThreadsPanelProps) {
     const words = t().conversation.activityPanel;
     return (
-        <ScrollArea
-            className={["happy-agent-activity-panel-scroll", props.className]
-                .filter(Boolean)
-                .join(" ")}
-            data-happy-desktop-ui="happy-agent-threads-panel"
+        <Sidebar
+            activeItemId=""
+            aria-label={words.threads}
+            bodyAccessory={props.activity}
+            className={["happy-agent-threads", props.className].filter(Boolean).join(" ")}
             data-testid={props["data-testid"]}
+            {...(props.onThreadReorder
+                ? { onItemReorder: (_sectionId, move) => props.onThreadReorder?.(move) }
+                : {})}
+            onItemSelect={props.onThreadSelect}
+            sections={[
+                {
+                    id: "threads",
+                    items: [...props.threads],
+                    empty: { description: words.threadsEmpty },
+                },
+            ]}
             style={props.style}
-            viewportClassName="happy-agent-activity-panel-scroll__viewport"
-        >
-            <div className="happy-agent-activity-panel-scroll__content happy-agent-threads">
-                {props.activity}
-                {props.threads.length > 0 ? (
-                    <SidebarRows
-                        aria-label={words.threads}
-                        items={props.threads}
-                        onItemSelect={props.onThreadSelect}
-                    />
-                ) : null}
-                {/* Shown by CSS only while nothing stands above it, since the
-                    activity decides for itself whether it draws. */}
-                <p className="happy-agent-threads__empty">{words.threadsEmpty}</p>
-            </div>
-        </ScrollArea>
+        />
     );
 }

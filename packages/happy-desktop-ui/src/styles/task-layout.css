@@ -500,10 +500,11 @@
     outline: none;
 }
 
+/* The pane's own strip alone: one inside its body stands below the controls. */
 .happy-task-layout[data-takeover]
     > .happy-task-layout__pane[data-pane="side"]
     > .happy-task-layout__pane-content
-    .happy-tabbed-pane__bar {
+    .happy-tabbed-pane__bar:not(.happy-tabbed-pane__body *) {
     padding-right: var(--happy-tabbed-pane-end-lane);
 }
 
