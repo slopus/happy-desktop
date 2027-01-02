@@ -1113,7 +1113,6 @@ export default translation<"ja", typeof en>()({
         signInEndedDescription:
             "このサーバーへのサインインが終了しました。作業を表示するにはサインインしてください。",
         signInFailed: "サインインできませんでした",
-        reportUnavailable: "ここから報告するには Happy Agent を接続してください。",
         messagingUnsupported: "このサーバーではメッセージ機能を利用できません。",
         automationsUnsupported: "このサーバーではオートメーションを実行できません。",
         automataUnsupported: "このサーバーではオートマトンを実行できません。",

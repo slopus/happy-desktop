@@ -34,8 +34,8 @@ decompressed file is 298,275 bytes with SHA-256
 `552afcb2eb6c648a6ba5356acdea938c11fb9d21df521230fe7b868a72e4e322`.
 The supplied file records no author or upstream license metadata.
 
-The scene means **a bug is being reported, so it can be eaten**. It heads the
-sidebar's bug report card and plays once each time the card opens.
+The scene means **a bug is being reported, so it can be eaten**. It plays
+once in the feedback card's thank-you, after a report was sent.
 
 ## Tickets
 

@@ -1099,7 +1099,6 @@ export default translation<"ko", typeof en>()({
         signInTitle: "이 서버에 로그인",
         signInEndedDescription: "이 서버에서 로그아웃되었어요. 작업을 보려면 다시 로그인하세요.",
         signInFailed: "로그인하지 못했어요",
-        reportUnavailable: "여기에서 보고하려면 Happy Agent를 연결하세요.",
         messagingUnsupported: "이 서버는 메시지 기능을 제공하지 않아요.",
         automationsUnsupported: "이 서버는 자동화를 실행하지 않아요.",
         automataUnsupported: "이 서버는 오토마톤을 실행하지 않아요.",

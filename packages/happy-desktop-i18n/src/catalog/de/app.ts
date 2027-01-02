@@ -1145,7 +1145,6 @@ export default translation<"de", typeof en>()({
         signInEndedDescription:
             "Deine Anmeldung bei diesem Server ist abgelaufen. Melde dich an, um seine Arbeit zu sehen.",
         signInFailed: "Anmeldung fehlgeschlagen",
-        reportUnavailable: "Verbinde einen Happy Agent, um von hier aus etwas zu melden.",
         messagingUnsupported: "Dieser Server bietet keine Nachrichten an.",
         automationsUnsupported: "Dieser Server führt keine Automatisierungen aus.",
         automataUnsupported: "Dieser Server führt keine Automaten aus.",

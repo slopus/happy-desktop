@@ -1192,7 +1192,6 @@ export default translation<"pt", typeof en>()({
         signInEndedDescription:
             "Seu login neste servidor expirou. Faça login para ver o trabalho dele.",
         signInFailed: "Não foi possível fazer login",
-        reportUnavailable: "Conecte um Happy Agent para enviar relatórios daqui.",
         messagingUnsupported: "Este servidor não oferece mensagens.",
         automationsUnsupported: "Este servidor não executa automações.",
         automataUnsupported: "Este servidor não executa autômatos.",

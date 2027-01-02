@@ -87,6 +87,8 @@ import {
     mobilePairingMethodStoreCreate,
     projectsVisibilityStoreOwnedCreate,
     statusBarStoreCreate,
+    feedbackStoreCreate,
+    type FeedbackStore,
     desktopNotificationsStoreCreate,
     gptLiveStoreCreate,
     gptLiveExperimentsConnect,
@@ -315,6 +317,7 @@ import { desktopLanguage } from "./desktopLanguage";
 import { desktopAvatarsAnimated } from "./desktopAvatarsAnimated";
 import { desktopToolCallsGrouped } from "./desktopToolCallsGrouped";
 import { desktopPowerSavingCreate, type DesktopPowerSaving } from "./desktopPowerSaving";
+import { desktopFeedbackPost } from "./desktopFeedback";
 import { desktopGptLivePersistence } from "./desktopGptLive";
 import { desktopGptLiveRuntimeCreate } from "./desktopGptLiveRuntime";
 import { desktopCloudSetupDisconnect, desktopLocalSetupRestart } from "./desktopOnboardingRestart";
@@ -385,6 +388,17 @@ function desktopBugReportHost(bridge: HappyDesktopBridge): {
         desktopVersion: __HAPPY_RENDERER_VERSION__,
         os: osVersion ? `${os} ${osVersion}` : os,
     };
+}
+
+let feedbackStore: FeedbackStore | undefined;
+/** The one report to the Happy team this window writes, whichever connection is on screen. */
+function desktopFeedbackStore(bridge: HappyDesktopBridge): FeedbackStore {
+    const host = desktopBugReportHost(bridge);
+    return (feedbackStore ??= feedbackStoreCreate({
+        appVersion: host.desktopVersion,
+        os: host.os,
+        post: desktopFeedbackPost,
+    }));
 }
 
 /** Opens a conversation in a window of its own, in a shell that has such windows. */
@@ -813,6 +827,7 @@ function HappyAgentBoundary(props: {
                 // packaged product supplies nothing and shows nothing.
                 buildIdentity: props.bridge.buildIdentity,
                 bugReportHost: desktopBugReportHost(props.bridge),
+                feedback: desktopFeedbackStore(props.bridge),
                 commandPalette: props.commandPalette,
                 connectionOnboarding: props.connectionOnboarding,
                 ...(props.daemon ? { daemon: props.daemon } : {}),
@@ -3108,6 +3123,7 @@ if (cloudWebJoinOpened) {
             ...(cloudWebSession
                 ? {
                       localHappyCloud: true,
+                      localHappyCloudName: cloudWebSession.serverName,
                       localLabel: cloudWebSession.serverName,
                       localWebOrigin: happyCloudWebOrigin(cloudWebSession.serverName),
                   }

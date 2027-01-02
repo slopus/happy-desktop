@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Sidebar, type SidebarItem, type SidebarSection } from "../../src/Sidebar";
 import { SidebarIconGrid } from "../../src/SidebarIconGrid";
 import { SidebarSpaceBar, type SidebarSpaceBarSpace } from "../../src/SidebarSpaceBar";
-import { SidebarBugReport } from "../../src/SidebarBugReport";
+import { FeedbackFixture } from "../feedbackFixtures";
 import { SidebarFooter } from "../../src/SidebarFooter";
 import { commandShortcut } from "../../src/keyboardShortcut";
 import { ComponentPage, Specimen } from "../kit";
@@ -163,14 +163,7 @@ function SpacesSidebar(props: { readonly spaceId: string }) {
             composeShortcut={commandShortcut("n")}
             footer={
                 <SidebarFooter
-                    bugReport={
-                        <SidebarBugReport
-                            discordUrl="https://discord.gg/happy"
-                            onLinkOpen={noop}
-                            onReport={async () => undefined}
-                            xPostUrl="https://x.com/happy"
-                        />
-                    }
+                    feedback={<FeedbackFixture />}
                     onSettingsOpen={noop}
                     theme={{ appearance: "light", mode: "system", onModeSelect: noop }}
                 />

@@ -4,10 +4,10 @@ import { formatHappyReferenceUrl } from "happy-desktop-state";
 export const BUG_REPORT_RECIPE_PATH = "~/.happy/docs/recipe/report-bug.md";
 
 /** The Happy Discord invite. */
-export const BUG_REPORT_DISCORD_URL = "https://discord.gg/fX9WBAhyfD";
+export const FEEDBACK_DISCORD_URL = "https://discord.gg/fX9WBAhyfD";
 
 /** A post on X addressed to the Happy team, for the person to finish. */
-export const BUG_REPORT_X_URL = `https://x.com/intent/post?text=${encodeURIComponent("@happy__eng ")}`;
+export const FEEDBACK_X_URL = `https://x.com/intent/post?text=${encodeURIComponent("@happy__eng ")}`;
 
 /** What the host knows about the app a bug report comes from. */
 export interface AppBugReportHost {

@@ -1218,7 +1218,6 @@ export default translation<"fr", typeof en>()({
         signInEndedDescription:
             "Votre session sur ce serveur a pris fin. Connectez-vous pour voir son travail.",
         signInFailed: "Échec de la connexion",
-        reportUnavailable: "Connectez un Happy Agent pour signaler un problème d’ici.",
         messagingUnsupported: "Ce serveur ne propose pas de messagerie.",
         automationsUnsupported: "Ce serveur n’exécute pas d’automatisations.",
         automataUnsupported: "Ce serveur n’exécute pas d’automates.",

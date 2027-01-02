@@ -1084,7 +1084,6 @@ export default translation<"zh-Hans", typeof en>()({
         signInTitle: "登录此服务器",
         signInEndedDescription: "你在此服务器的登录已失效。请登录以查看其工作。",
         signInFailed: "无法登录",
-        reportUnavailable: "连接 Happy Agent 后才能在此报告。",
         messagingUnsupported: "此服务器不提供消息功能。",
         automationsUnsupported: "此服务器不运行自动化。",
         automataUnsupported: "此服务器不运行自动机。",

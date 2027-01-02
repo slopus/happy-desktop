@@ -837,7 +837,13 @@ export function TaskLayout(props: TaskLayoutProps) {
                         // Under a peek it is out of reach with the rest of main.
                         inert={local.peek ? true : undefined}
                     >
-                        <HeaderPill appearance={pill} label={local.mainControls.label}>
+                        <HeaderPill
+                            appearance={pill}
+                            label={local.mainControls.label}
+                            {...(local.motionScope === undefined
+                                ? {}
+                                : { motionScope: local.motionScope })}
+                        >
                             {local.mainControls.content}
                         </HeaderPill>
                     </div>

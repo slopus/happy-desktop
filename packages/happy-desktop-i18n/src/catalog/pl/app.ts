@@ -1248,7 +1248,6 @@ export default translation<"pl", typeof en>()({
         signInEndedDescription:
             "Sesja logowania na tym serwerze wygasła. Zaloguj się, aby zobaczyć jego pracę.",
         signInFailed: "Nie udało się zalogować",
-        reportUnavailable: "Połącz Happy Agent, aby zgłaszać stąd.",
         messagingUnsupported: "Ten serwer nie obsługuje wiadomości.",
         automationsUnsupported: "Ten serwer nie uruchamia automatyzacji.",
         automataUnsupported: "Ten serwer nie uruchamia automatów.",
