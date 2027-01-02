@@ -12487,6 +12487,24 @@ export function happyAgentWorkspaceStoreCreate(
                     : "held";
                 if (!wanted()) return settle("superseded");
                 if (held === "missing") return settle("missing");
+                // Folded into its turn's steps, the message has no row until the turn opens.
+                const foldedIn = await chatAwait(
+                    store,
+                    (chat) =>
+                        messageEntryKeyOf(chat.entries, messageId) !== undefined
+                            ? { turnId: undefined }
+                            : ((turnId) => (turnId === undefined ? undefined : { turnId }))(
+                                  store.messageFinishedTurn(messageId),
+                              ),
+                    wanted,
+                );
+                if (!wanted()) return settle("superseded");
+                if (foldedIn === undefined) return settle("missing");
+                if (
+                    foldedIn.turnId !== undefined &&
+                    !store.get().expandedTurnIds.has(foldedIn.turnId)
+                )
+                    store.turnTraceToggle(foldedIn.turnId);
                 const rowKey = await chatAwait(
                     store,
                     (chat) => messageEntryKeyOf(chat.entries, messageId),

@@ -934,6 +934,8 @@ export interface HappyAgentChatStore {
     imageClose(): void;
     reasoningToggle(): void;
     turnTraceToggle(turnId: string): void;
+    /** The finished turn a loaded message belongs to, whose steps may be folded over it. */
+    messageFinishedTurn(messageId: string): string | undefined;
     messageExpandedSet(messageId: string, expanded: boolean): void;
     /** Begins a new visit with every completed turn folded, including manually opened turns. */
     turnTracesFold(): void;
@@ -2238,6 +2240,17 @@ export function happyAgentChatStoreCreate(
             else next.delete(messageId);
             expandedMessageIds = next;
             commit();
+        },
+        messageFinishedTurn(messageId) {
+            const elements = transcriptElements ?? [];
+            const turnId = elements.find(
+                (element) => "messageId" in element && element.messageId === messageId,
+            )?.groupId;
+            return elements.some(
+                (element) => element.kind === "group_end" && element.groupId === turnId,
+            )
+                ? turnId
+                : undefined;
         },
         turnTraceToggle(turnId) {
             if (expandedTurnIds.has(turnId)) {
