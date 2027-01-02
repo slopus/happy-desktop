@@ -120,6 +120,12 @@ export type HappyAgentCustomProviderModelsFailureKind =
     | "unreachable"
     | "invalid";
 
+/** What one real request through a saved custom provider came back with. */
+export type HappyAgentCustomProviderVerification =
+    | { readonly passed: true }
+    /** `message` is the server's own sentence, where it has one. */
+    | { readonly passed: false; readonly message: string | null };
+
 /**
  * What an endpoint answered when asked for its models: the list, sorted, or
  * why not, with the server's own fixed sentence to show.
@@ -168,9 +174,12 @@ export interface HappyAgentProviderCredentialsApi {
     customProviderRemove(scope: HappyAgentCloudScope, providerId: string): Promise<void>;
     /**
      * Runs one real request through a custom provider with its key. Only
-     * one that passes counts as connected; the server says nothing more.
+     * one that passes counts as connected.
      */
-    customProviderVerify(scope: HappyAgentCloudScope, providerId: string): Promise<boolean>;
+    customProviderVerify(
+        scope: HappyAgentCloudScope,
+        providerId: string,
+    ): Promise<HappyAgentCustomProviderVerification>;
     /** Asks an endpoint for the models it serves, through Happy Cloud. */
     customProviderModelsRead(
         scope: HappyAgentCloudScope,
@@ -328,6 +337,13 @@ const MODELS_FAILURE_KINDS: ReadonlySet<string> = new Set([
     "unreachable",
     "invalid",
 ]);
+
+function customProviderVerificationRead(value: unknown): HappyAgentCustomProviderVerification {
+    const answer = (value ?? {}) as Record<string, unknown>;
+    if (answer.status === "passed") return { passed: true };
+    const error = (answer.error ?? {}) as Record<string, unknown>;
+    return { passed: false, message: typeof error.message === "string" ? error.message : null };
+}
 
 function customProviderModelsAnswerRead(value: unknown): HappyAgentCustomProviderModelsAnswer {
     const answer = (value ?? {}) as Record<string, unknown>;
@@ -583,12 +599,10 @@ export function happyAgentProviderCredentialsApiCreate(options: {
             ),
         customProviderRemove: (scope, providerId) =>
             unit(send("DELETE", provider(scope, providerId))),
-        customProviderVerify: async (scope, providerId) => {
-            const answer = (await send("POST", `${provider(scope, providerId)}/verify`, {
-                level: "inference",
-            })) as { readonly status?: unknown } | undefined;
-            return answer?.status === "passed";
-        },
+        customProviderVerify: async (scope, providerId) =>
+            customProviderVerificationRead(
+                await send("POST", `${provider(scope, providerId)}/verify`, { level: "inference" }),
+            ),
         customProviderModelsRead: async (scope, query) =>
             customProviderModelsAnswerRead(
                 await send("POST", `${routes[scope]}/models`, {

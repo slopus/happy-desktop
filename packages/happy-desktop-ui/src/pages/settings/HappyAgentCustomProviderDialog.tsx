@@ -114,6 +114,8 @@ export interface HappyAgentCustomProviderDialogProps {
     readonly removing: boolean;
     /** Why reading, saving, or removing was refused. */
     readonly error?: string;
+    /** Why the last test of the provider, as it is stored, failed. */
+    readonly testFailed?: string;
     /** What a new provider starts with, such as the endpoint and key typed for a vendor's key. */
     readonly prefill?: { readonly baseUrl: string; readonly apiKey: string };
     /** The models the endpoint listed when last asked; absent until asked. */
@@ -516,6 +518,8 @@ function HappyAgentCustomProviderForm(props: HappyAgentCustomProviderDialogProps
                     >
                         {message}
                     </Banner>
+                ) : props.testFailed ? (
+                    <Banner tone="danger">{props.testFailed}</Banner>
                 ) : null}
                 <Box className="happy-agent-custom-provider__pair">
                     <TextField

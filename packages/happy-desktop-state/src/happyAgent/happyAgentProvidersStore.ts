@@ -14,7 +14,7 @@ import {
     type HappyAgentProviderCredentialsApi,
 } from "./happyAgentProviderCredentials.js";
 import { happyAgentModelCatalogProject } from "./happyAgentProject.js";
-import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
+import { deepEqual, happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 import type { HappyAgentModelCatalog, HappyAgentModelProvider } from "./happyAgentTypes.js";
 import { t } from "happy-desktop-i18n";
 
@@ -49,6 +49,8 @@ export interface HappyAgentCustomProviderEditor {
     readonly removing: boolean;
     /** Why reading, saving, or removing was refused. Cleared by the next attempt. */
     readonly error?: UserError;
+    /** Why the last test of the provider, as it is stored, failed, in the server's words. */
+    readonly testFailed?: string;
     /** The models the endpoint listed when last asked; absent until asked. */
     readonly modelList?: HappyAgentCustomProviderModelList;
     /**
@@ -375,6 +377,8 @@ export function happyAgentProvidersStoreCreate(
         api: HappyAgentProviderCredentialsApi,
         scope: HappyAgentCloudScope,
         providerId: string,
+        /** The provider as saved, which the test runs through. */
+        definition: HappyAgentCustomProviderDefinition,
     ) => {
         const checkSet = (check: HappyAgentCustomProviderCheck) => {
             const checks = new Map(store.getState().customProviderChecks);
@@ -383,11 +387,15 @@ export function happyAgentProvidersStoreCreate(
         };
         const attempt = (customCheckAttempts.get(providerId) ?? 0) + 1;
         customCheckAttempts.set(providerId, attempt);
+        customTestsFailed.delete(providerId);
         checkSet("checking");
         void api.customProviderVerify(scope, providerId).then(
-            (passed) => {
+            (answer) => {
                 if (disposed || customCheckAttempts.get(providerId) !== attempt) return;
-                checkSet(passed ? "passed" : "failed");
+                checkSet(answer.passed ? "passed" : "failed");
+                if (answer.passed || answer.message === null) return;
+                customTestsFailed.set(providerId, { definition, message: answer.message });
+                editorUpdate(providerId, editorTested);
             },
             () => {
                 if (disposed || customCheckAttempts.get(providerId) !== attempt) return;
@@ -396,6 +404,20 @@ export function happyAgentProvidersStoreCreate(
         );
     };
     const customCheckAttempts = new Map<string, number>();
+    /** Why the last test of a provider failed, with the provider it was run through. */
+    const customTestsFailed = new Map<
+        string,
+        { readonly definition: HappyAgentCustomProviderDefinition; readonly message: string }
+    >();
+    /** Says why its test failed, unless the provider has become another since. */
+    const editorTested = (
+        editor: HappyAgentCustomProviderEditor,
+    ): HappyAgentCustomProviderEditor => {
+        const failed = customTestsFailed.get(editor.providerId ?? "");
+        return failed && deepEqual(failed.definition, editor.definition)
+            ? { ...editor, testFailed: failed.message }
+            : editor;
+    };
 
     /** Replaces the open dialog's state, unless it has closed or moved to another provider. */
     const editorUpdate = (
@@ -597,7 +619,7 @@ export function happyAgentProvidersStoreCreate(
             void api.customProviderRead(scope, providerId).then(
                 (definition) => {
                     editorUpdate(providerId, (editor) =>
-                        editorClean(editor, { definition, loading: false }),
+                        editorTested(editorClean(editor, { definition, loading: false })),
                     );
                     // Its stored endpoint and key say what it serves, to pick more from.
                     if (store.getState().customProviderEditor?.providerId === providerId)
@@ -637,11 +659,11 @@ export function happyAgentProvidersStoreCreate(
             const key = editor.providerId;
             editorUpdate(key, (current) => editorClean(current, { saving: true }));
             void api.customProviderSave(editor.scope, id, input).then(
-                () => {
+                (definition) => {
                     editorUpdate(key, () => undefined);
                     if (disposed) return;
                     reread();
-                    customProviderCheck(api, editor.scope, id);
+                    customProviderCheck(api, editor.scope, id, definition);
                 },
                 (error: unknown) =>
                     editorUpdate(key, (current) => ({
@@ -659,6 +681,7 @@ export function happyAgentProvidersStoreCreate(
             editorUpdate(providerId, (current) => editorClean(current, { removing: true }));
             void api.customProviderRemove(editor.scope, providerId).then(
                 () => {
+                    customTestsFailed.delete(providerId);
                     editorUpdate(providerId, () => undefined);
                     if (!disposed) reread();
                 },

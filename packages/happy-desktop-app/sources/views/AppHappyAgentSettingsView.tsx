@@ -4405,6 +4405,7 @@ function customProviderDialogValues(
         removing: editor.removing,
         ...(editor.providerId === undefined ? {} : { providerId: editor.providerId }),
         ...(editor.error ? { error: editor.error.message } : {}),
+        ...(editor.testFailed ? { testFailed: editor.testFailed } : {}),
         ...(editor.prefill ? { prefill: editor.prefill } : {}),
         ...(editor.modelList ? { endpointModels: editor.modelList } : {}),
         ...(definition
